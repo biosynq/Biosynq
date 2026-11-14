@@ -1,0 +1,33 @@
+/* Contenitore delle carte (usato nella Home).
+   grid = griglia; auto-fill + minmax = "metti tante colonne quante ne entrano,
+   ognuna larga almeno 240px": su PC 3-4 carte per riga, su smartphone 1. */
+.griglia-carte {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px; /* spazio tra una carta e l'altra */
+}
+
+/* La singola carta */
+.carta-stazione {
+  background: white;
+  border: 1px solid #d5ddd2;
+  border-radius: 12px; /* angoli arrotondati */
+  padding: 16px;
+}
+
+.carta-stazione h3 {
+  margin: 0 0 4px; /* sopra 0, ai lati 0, sotto 4px */
+}
+
+.carta-sottotitolo {
+  margin: 0 0 12px;
+  color: #5f6b5f; /* grigio: informazione secondaria */
+}
+
+/* Elenco dei valori senza pallini e senza rientro */
+.carta-valori {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  line-height: 1.8;
+}
