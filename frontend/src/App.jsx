@@ -17,14 +17,14 @@ function App() {
         <nav>
           {/* Link al posto di <a>: cambia pagina senza ricaricare (SPA) */}
           <Link to="/">Home</Link> |{' '}
-          <Link to="/stazione">Stazione</Link> |{' '}
           <Link to="/login">Login</Link>
         </nav>
 
         {/* Parte che cambia: Routes mostra solo la Route che corrisponde all'indirizzo */}
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/stazione" element={<Stazione />} />
+          {/* :id = parte variabile dell'indirizzo (/stazione/1, /stazione/2, ...) */}
+          <Route path="/stazione/:id" element={<Stazione />} />
           <Route path="/login" element={<Login />} />
         </Routes>
 

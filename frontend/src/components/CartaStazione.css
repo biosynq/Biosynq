@@ -7,12 +7,38 @@
   gap: 16px; /* spazio tra una carta e l'altra */
 }
 
+/* Il link che avvolge la carta: tolgo sottolineatura e colore blu dei link */
+.carta-link {
+  text-decoration: none;
+  color: inherit; /* "eredita" il colore del testo normale */
+}
+
+/* Al passaggio del mouse la carta si solleva un po': si capisce che è cliccabile */
+.carta-link:hover .carta-stazione {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
 /* La singola carta */
 .carta-stazione {
   background: white;
   border: 1px solid #d5ddd2;
   border-radius: 12px; /* angoli arrotondati */
   padding: 16px;
+  border-left-width: 8px; /* striscia colorata a sinistra (il colore lo decide lo stato) */
+}
+
+/* Un colore per ogni stato: la classe la sceglie CartaStazione.jsx */
+.carta-verde { border-left-color: #2e7d32; }
+.carta-giallo { border-left-color: #f9a825; }
+.carta-rosso { border-left-color: #c62828; }
+.carta-sconosciuto { border-left-color: #9e9e9e; }
+
+/* Etichetta testuale dello stato, in alto */
+.carta-stato {
+  font-size: 0.85rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #5f6b5f;
 }
 
 .carta-stazione h3 {
