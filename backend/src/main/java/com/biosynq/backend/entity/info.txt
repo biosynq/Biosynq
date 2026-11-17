@@ -1,0 +1,1 @@
+Le 9 classi Java che rispecchiano le 9 tabelle di Supabase (Utente, Piano, Abbonamento, Campo, Stazione, Misura, Suggerimento, Coltura, StazioneColtura).

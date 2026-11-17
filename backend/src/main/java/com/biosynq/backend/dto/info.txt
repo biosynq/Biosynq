@@ -1,0 +1,1 @@
+I "moduli" JSON per parlare con l'ESP32 (RichiestaStazioneDto, RispostaRegistrazioneDto, RispostaComandiDto).

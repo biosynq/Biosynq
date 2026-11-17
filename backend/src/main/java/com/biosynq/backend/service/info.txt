@@ -1,0 +1,1 @@
+Il cervello del sistema (Registrazione station + generazione token, Heartbeat + consegna comandi one-shot, Salvataggio misure + calcolo colore Verde/Giallo/Rosso + Watchdog offline).
