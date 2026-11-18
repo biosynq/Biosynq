@@ -50,7 +50,7 @@ public class Stazione {
     private Integer intervalloMisurazioneMs = 3600000;             //di default legge i parametri ogni ora
 
     @Column(name = "intervallo_heartbeat_ms", nullable = false)
-    private Integer intervalloHeartbeatMs = 60000;
+    private Integer intervalloHeartbeatMs = 60000;             //serve a dire "sono vivo" ogni minuto, il valore temporale potrebbe variare
 
     @Column(name = "ultimo_contatto")
     private OffsetDateTime ultimoContatto;
