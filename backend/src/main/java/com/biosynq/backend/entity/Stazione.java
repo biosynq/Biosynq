@@ -47,10 +47,10 @@ public class Stazione {
     private BigDecimal mmPerScatto = new BigDecimal("0.2794");
 
     @Column(name = "intervallo_misurazione_ms", nullable = false)
-    private Integer intervalloMisurazioneMs = 36000000;             //di default legge i parametri ogni ora
+    private Integer intervalloMisurazioneMs = 3600000;             //di default legge i parametri ogni ora
 
     @Column(name = "intervallo_heartbeat_ms", nullable = false)
-    private Integer intervalloHeartbeatMs = 15000;
+    private Integer intervalloHeartbeatMs = 60000;
 
     @Column(name = "ultimo_contatto")
     private OffsetDateTime ultimoContatto;
