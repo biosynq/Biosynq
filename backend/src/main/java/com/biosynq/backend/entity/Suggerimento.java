@@ -32,7 +32,7 @@ public class Suggerimento {
     private String testo;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "parametri_passati")
+    @Column(name = "parametri_passati", nullable = false)
     private String parametriPassati; // JSON con i dati su cui si basa il suggerimento
 
     @Column(name = "letta", nullable = false)
