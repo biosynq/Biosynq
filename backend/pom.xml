@@ -71,6 +71,21 @@
 
 	<build>
 		<plugins>
+			<!-- Dice al compilatore di eseguire Lombok: da Java 23 in poi non lo fa più da solo,
+			     e senza questo @Data non genera i getter (il JSON esce vuoto: {}) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+							<version>${lombok.version}</version>
+						</path>
+					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
