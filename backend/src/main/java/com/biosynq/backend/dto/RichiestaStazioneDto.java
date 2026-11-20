@@ -45,4 +45,53 @@ public class RichiestaStazioneDto {
     // Taratura del pluviometro: quanti mm di pioggia vale ogni scatto (0.2794 di fabbrica).
     @JsonProperty("mm_per_scatto")
     private BigDecimal mmPerScatto;
+
+    // ===== Campi presenti in HEARTBEAT e DATI (dopo la registrazione) =====
+
+    // L'ID che il server ha assegnato alla stazione durante la registrazione.
+    @JsonProperty("id_stazione")
+    private Long idStazione;
+
+    // Il token segreto che il server ha consegnato alla stazione durante la registrazione.
+    // Insieme a mac e idStazione dimostra che il pacchetto arriva da una stazione autorizzata.
+    private String token;
+
+    // ===== Campi presenti SOLO nei DATI =====
+    // Ognuno può arrivare null se il sensore è guasto: per questo usiamo tutti i tipi wrapper.
+
+    // DHT11: temperatura (°C) e umidità (%) dell'aria.
+    @JsonProperty("temp_aria")
+    private Double tempAria;
+
+    @JsonProperty("umid_aria")
+    private Double umidAria;
+
+    // Sonda 7-in-1: temperatura (°C, anche negativa) e umidità (%) del suolo.
+    @JsonProperty("temp_suolo")
+    private Double tempSuolo;
+
+    @JsonProperty("umid_suolo")
+    private Double umidSuolo;
+
+    // Conducibilità elettrica del suolo in µS/cm (numero intero).
+    @JsonProperty("ec_suolo")
+    private Integer ecSuolo;
+
+    // pH del suolo: null anche se la sonda funziona ma il terreno è troppo secco (< 15%).
+    @JsonProperty("ph_suolo")
+    private Double phSuolo;
+
+    // Azoto, fosforo, potassio in mg/kg (interi, solo indicativi).
+    private Integer azoto;
+    private Integer fosforo;
+    private Integer potassio;
+
+    // Scatti del pluviometro dall'ultimo invio confermato (un incremento, non un totale). Mai null.
+    private Integer scatti;
+
+    @JsonProperty("dht_ok")
+    private Boolean dhtOk;
+
+    @JsonProperty("npk_ok")
+    private Boolean npkOk;
 }
