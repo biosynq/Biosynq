@@ -90,4 +90,40 @@ public class StazioneService {
         // 6) Risposta per l'ESP32: {"id_stazione": N, "token": "..."}
         return new RispostaRegistrazioneDto(salvata.getIdStazione(), token);
     }
+
+    // Controlla che chi manda heartbeat o dati sia davvero una stazione registrata:
+    // id_stazione, mac e token devono corrispondere a quelli salvati nel DB.
+    // Restituisce la stazione se tutto torna, una scatola VUOTA se qualcosa non va.
+    // È private perché la useranno solo i metodi di questa classe (heartbeat e dati).
+    private Optional<Stazione> verificaStazione(RichiestaStazioneDto richiesta) {
+
+        // 1) Senza uno dei tre "documenti" la stazione non può essere riconosciuta.
+        if (richiesta.getIdStazione() == null || richiesta.getMac() == null || richiesta.getToken() == null) {
+            return Optional.empty();
+        }
+
+        // 2) Esiste una stazione con quell'id? findById è già pronto in JpaRepository
+        //    (diventa: SELECT * FROM stazioni WHERE id_stazione = ?).
+        Optional<Stazione> stazioneTrovata = stazioneRepository.findById(richiesta.getIdStazione());
+        if (stazioneTrovata.isEmpty()) {
+            return Optional.empty();   // id inesistente (es. stazione cancellata dal DB)
+        }
+        Stazione stazione = stazioneTrovata.get();
+
+        // 3) Il MAC deve essere quello registrato per quell'id.
+        //    equalsIgnoreCase: nel DB è maiuscolo, la stazione potrebbe mandarlo minuscolo.
+        if (!stazione.getMac().equalsIgnoreCase(richiesta.getMac())) {
+            return Optional.empty();   // qualcuno usa l'id di un'altra scheda
+        }
+
+        // 4) Il token: nel DB c'è solo il suo hash, quindi facciamo l'hash di quello ricevuto
+        //    e confrontiamo le due impronte. Stessa impronta = stesso token.
+        String hashRicevuto = TokenUtil.hash(richiesta.getToken());
+        if (!hashRicevuto.equals(stazione.getTokenHash())) {
+            return Optional.empty();   // token sbagliato o vecchio (c'è stata una nuova registrazione)
+        }
+
+        // Tutti i controlli superati: la stazione è riconosciuta.
+        return Optional.of(stazione);
+    }
 }
