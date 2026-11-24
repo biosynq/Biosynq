@@ -16,4 +16,8 @@ public interface UtenteRepository extends JpaRepository<Utente, Long> {
     // C'è già un utente con questa email? (diventa: SELECT COUNT(*) > 0 FROM utenti WHERE email = ?).
     // Serve alla registrazione: due account con la stessa email non sono ammessi (UNIQUE nel database).
     boolean existsByEmail(String email);
+
+    // Cerca l'utente per email (diventa: SELECT * FROM utenti WHERE email = ?).
+    // Serve al login (trovare il password_hash da confrontare) e al profilo ("chi sono io").
+    Optional<Utente> findByEmail(String email);
 }

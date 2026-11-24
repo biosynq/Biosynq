@@ -6,13 +6,19 @@ import com.biosynq.backend.entity.Utente;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-// Logica degli account del sito: registrazione, (poi) login, profilo, rigenera chiave.
+// Logica degli account del sito: registrazione, login, profilo, (poi) rigenera chiave.
+// "implements UserDetailsService" = promettiamo a Spring Security di saper cercare un utente
+// (metodo loadUserByUsername più sotto): è così che il login trova i nostri utenti nel database.
 @Service
-public class UtenteService {
+public class UtenteService implements UserDetailsService {
 
     private final UtenteRepository utenteRepository;
 
@@ -28,9 +34,7 @@ public class UtenteService {
     // fatti @Valid nel controller: qui restano solo quelli che richiedono il database.
     public ProfiloDto registra(RegistrazioneDto dati) {
 
-        // Email sempre minuscola e senza spazi: "Mario@Esempio.it " e "mario@esempio.it"
-        // devono essere la stessa persona, sia qui sia al login.
-        String email = dati.email().trim().toLowerCase();
+        String email = normalizzaEmail(dati.email());
 
         // 409 Conflict = "la richiesta è giusta, ma è in conflitto con ciò che esiste già".
         if (utenteRepository.existsByEmail(email)) {
@@ -54,5 +58,33 @@ public class UtenteService {
         Utente salvato = utenteRepository.save(utente);
 
         return ProfiloDto.da(salvato);
+    }
+
+    // Lo chiama SPRING SECURITY durante il login (non noi): "dammi l'utente con questa email".
+    // Restituisce un UserDetails = la "scheda" che Spring sa leggere: email, password_hash e ruolo.
+    // Il confronto della password lo fa poi Spring con BCrypt (vedi authenticationManager in SicurezzaConfig).
+    // Si chiama "Username" perché per Spring il nome di login è lo username: per noi è l'email.
+    @Override
+    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        Utente utente = utenteRepository.findByEmail(normalizzaEmail(email))
+                .orElseThrow(() -> new UsernameNotFoundException("utente non trovato"));
+
+        return User.withUsername(utente.getEmail())
+                .password(utente.getPasswordHash())
+                .roles(utente.getRuolo())          // per ora sempre AGRICOLTORE
+                .build();
+    }
+
+    // Il profilo dell'utente loggato ("chi sono io"), già filtrato dal DTO.
+    public ProfiloDto profilo(String email) {
+        Utente utente = utenteRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
+        return ProfiloDto.da(utente);
+    }
+
+    // Email sempre minuscola e senza spazi: "Mario@Esempio.it " e "mario@esempio.it"
+    // devono essere la stessa persona, sia alla registrazione sia al login.
+    private String normalizzaEmail(String email) {
+        return email.trim().toLowerCase();
     }
 }
