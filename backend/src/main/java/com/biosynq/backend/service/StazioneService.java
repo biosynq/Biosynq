@@ -98,19 +98,29 @@ public class StazioneService {
     // sarà il controller a vedere quel campo e a mettere il codice HTTP 401.
     public RispostaComandiDto heartbeat(RichiestaStazioneDto richiesta) {
 
-        RispostaComandiDto risposta = new RispostaComandiDto();
-
         // 1) Chi sta parlando? id_stazione + mac + token devono corrispondere al DB.
         Optional<Stazione> stazioneTrovata = verificaStazione(richiesta);
         if (stazioneTrovata.isEmpty()) {
             // Non riconosciuta: il firmware, leggendo questo campo, cancella id e token e si ri-registra.
             // Tutti gli altri campi restano null e quindi (NON_NULL) non finiscono nel JSON.
+            RispostaComandiDto risposta = new RispostaComandiDto();
             risposta.setRegistrazioneRichiesta(true);
             return risposta;
         }
-        Stazione stazione = stazioneTrovata.get();
 
-        // 2) Dati di contatto. L'ora è quella del SERVER, non il "ts" della stazione
+        // 2) Riconosciuta: aggiorniamo il contatto e prepariamo gli ordini (parte comune con "dati").
+        return aggiornaContattoERispondi(stazioneTrovata.get(), richiesta);
+    }
+
+    // Parte COMUNE ai pacchetti heartbeat e dati, da chiamare DOPO verificaStazione:
+    // aggiorna i dati di contatto della stazione, prepara gli ordini e salva.
+    // Tenerla in un solo posto evita di copiare le stesse righe in due metodi:
+    // se un giorno cambia una regola (es. un nuovo comando one-shot), la si modifica una volta sola.
+    private RispostaComandiDto aggiornaContattoERispondi(Stazione stazione, RichiestaStazioneDto richiesta) {
+
+        RispostaComandiDto risposta = new RispostaComandiDto();
+
+        // 1) Dati di contatto. L'ora è quella del SERVER, non il "ts" della stazione
         //    (regola del protocollo: l'orologio dell'ESP32 potrebbe essere sbagliato).
         //    È questo campo che useremo per capire se la stazione è offline (passo 14).
         stazione.setUltimoContatto(OffsetDateTime.now());
@@ -127,7 +137,7 @@ public class StazioneService {
             stazione.setFirmwareVersion(richiesta.getFirmwareVersion());
         }
 
-        // 3) La stazione deve lavorare? Solo se l'utente l'ha approvata (ATTIVA).
+        // 2) La stazione deve lavorare? Solo se l'utente l'ha approvata (ATTIVA).
         //    IN_ATTESA o DISATTIVA → attivo = false: continua gli heartbeat ma non invia misure.
         //    "ATTIVA".equals(...) e non il contrario: se lo stato fosse null non esplode (niente NullPointerException).
         boolean attiva = "ATTIVA".equals(stazione.getStatoRegistrazione());
@@ -138,7 +148,7 @@ public class StazioneService {
         risposta.setIntervalloMs(stazione.getIntervalloMisurazioneMs());
         risposta.setHeartbeatMs(stazione.getIntervalloHeartbeatMs());
 
-        // 4) Comando one-shot "Misura ora": lo inviamo una sola volta e poi lo spegniamo nel DB,
+        // 3) Comando one-shot "Misura ora": lo inviamo una sola volta e poi lo spegniamo nel DB,
         //    altrimenti la stazione rileggerebbe i sensori a ogni heartbeat (ogni minuto).
         //    Lo consegniamo solo a una stazione attiva: una in pausa non deve inviare misure,
         //    quindi la richiesta resta "in coda" finché la stazione non viene attivata.
@@ -147,7 +157,7 @@ public class StazioneService {
             stazione.setLetturaForzataRichiesta(false);
         }
 
-        // 5) Un solo save per tutte le modifiche (contatto + eventuale azzeramento del comando): UPDATE.
+        // 4) Un solo save per tutte le modifiche (contatto + eventuale azzeramento del comando): UPDATE.
         stazioneRepository.save(stazione);
 
         return risposta;
