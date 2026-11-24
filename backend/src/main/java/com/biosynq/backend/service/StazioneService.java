@@ -1,6 +1,7 @@
 package com.biosynq.backend.service;
 
 import com.biosynq.backend.dto.RichiestaStazioneDto;
+import com.biosynq.backend.dto.RispostaComandiDto;
 import com.biosynq.backend.dto.RispostaRegistrazioneDto;
 import com.biosynq.backend.entity.Stazione;
 import com.biosynq.backend.entity.Utente;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;  // Eccezione che Spring trasforma direttamente in una risposta HTTP con quel codice.
 
+import java.time.OffsetDateTime;  // Data + ora + fuso orario: stesso tipo della colonna "ultimo_contatto" (timestamptz).
 import java.util.Optional;
 
 // Logica dei pacchetti che arrivano dalle stazioni ESP32 (registrazione, heartbeat, dati).
@@ -27,8 +29,7 @@ public class StazioneService {
 
     // Iniezione delle dipendenze tramite costruttore: all'avvio Spring crea
     // i due repository e li passa qui. Noi non scriviamo mai "new StazioneService(...)".
-    public StazioneService(StazioneRepository stazioneRepository,
-                           UtenteRepository utenteRepository) {
+    public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository) {
         this.stazioneRepository = stazioneRepository;
         this.utenteRepository = utenteRepository;
     }
@@ -89,6 +90,67 @@ public class StazioneService {
 
         // 6) Risposta per l'ESP32: {"id_stazione": N, "token": "..."}
         return new RispostaRegistrazioneDto(salvata.getIdStazione(), token);
+    }
+
+    // Gestisce il pacchetto "heartbeat" ("sono viva") dell'ESP32.
+    // Aggiorna i dati di contatto della stazione e restituisce gli ordini per lei.
+    // Se la stazione non è riconosciuta la risposta contiene SOLO registrazione_richiesta = true:
+    // sarà il controller a vedere quel campo e a mettere il codice HTTP 401.
+    public RispostaComandiDto heartbeat(RichiestaStazioneDto richiesta) {
+
+        RispostaComandiDto risposta = new RispostaComandiDto();
+
+        // 1) Chi sta parlando? id_stazione + mac + token devono corrispondere al DB.
+        Optional<Stazione> stazioneTrovata = verificaStazione(richiesta);
+        if (stazioneTrovata.isEmpty()) {
+            // Non riconosciuta: il firmware, leggendo questo campo, cancella id e token e si ri-registra.
+            // Tutti gli altri campi restano null e quindi (NON_NULL) non finiscono nel JSON.
+            risposta.setRegistrazioneRichiesta(true);
+            return risposta;
+        }
+        Stazione stazione = stazioneTrovata.get();
+
+        // 2) Dati di contatto. L'ora è quella del SERVER, non il "ts" della stazione
+        //    (regola del protocollo: l'orologio dell'ESP32 potrebbe essere sbagliato).
+        //    È questo campo che useremo per capire se la stazione è offline (passo 14).
+        stazione.setUltimoContatto(OffsetDateTime.now());
+
+        // Gli altri valori li aggiorniamo solo se la stazione li ha mandati:
+        // un campo mancante nel JSON arriva come null e non deve cancellare l'ultimo valore buono.
+        if (richiesta.getRssi() != null) {
+            stazione.setUltimoRssi(richiesta.getRssi());              // potenza del segnale Wi-Fi (dBm, es. -60)
+        }
+        if (richiesta.getUptimeS() != null) {
+            stazione.setUltimoUptimeS(richiesta.getUptimeS());        // secondi dall'ultima accensione
+        }
+        if (richiesta.getFirmwareVersion() != null) {
+            stazione.setFirmwareVersion(richiesta.getFirmwareVersion());
+        }
+
+        // 3) La stazione deve lavorare? Solo se l'utente l'ha approvata (ATTIVA).
+        //    IN_ATTESA o DISATTIVA → attivo = false: continua gli heartbeat ma non invia misure.
+        //    "ATTIVA".equals(...) e non il contrario: se lo stato fosse null non esplode (niente NullPointerException).
+        boolean attiva = "ATTIVA".equals(stazione.getStatoRegistrazione());
+        risposta.setAttivo(attiva);
+
+        // Intervalli presi dal DB e inviati SEMPRE: dopo un riavvio il firmware torna ai suoi default
+        // (60 s / 15 s), quindi a ogni heartbeat gli ricordiamo i nostri (1 h / 60 s o quelli scelti dall'utente).
+        risposta.setIntervalloMs(stazione.getIntervalloMisurazioneMs());
+        risposta.setHeartbeatMs(stazione.getIntervalloHeartbeatMs());
+
+        // 4) Comando one-shot "Misura ora": lo inviamo una sola volta e poi lo spegniamo nel DB,
+        //    altrimenti la stazione rileggerebbe i sensori a ogni heartbeat (ogni minuto).
+        //    Lo consegniamo solo a una stazione attiva: una in pausa non deve inviare misure,
+        //    quindi la richiesta resta "in coda" finché la stazione non viene attivata.
+        if (attiva && Boolean.TRUE.equals(stazione.getLetturaForzataRichiesta())) {
+            risposta.setForzaLettura(true);
+            stazione.setLetturaForzataRichiesta(false);
+        }
+
+        // 5) Un solo save per tutte le modifiche (contatto + eventuale azzeramento del comando): UPDATE.
+        stazioneRepository.save(stazione);
+
+        return risposta;
     }
 
     // Controlla che chi manda heartbeat o dati sia davvero una stazione registrata:
