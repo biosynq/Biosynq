@@ -12,4 +12,8 @@ public interface UtenteRepository extends JpaRepository<Utente, Long> {
     // Serve alla registrazione: l'api_key inviata dall'ESP32 ci dice a QUALE utente appartiene la stazione.
     // Se l'Optional è vuoto la chiave è sbagliata e la registrazione va rifiutata (HTTP 403).
     Optional<Utente> findByChiaveUtenteStazioni(String chiaveUtenteStazioni);
+
+    // C'è già un utente con questa email? (diventa: SELECT COUNT(*) > 0 FROM utenti WHERE email = ?).
+    // Serve alla registrazione: due account con la stessa email non sono ammessi (UNIQUE nel database).
+    boolean existsByEmail(String email);
 }
