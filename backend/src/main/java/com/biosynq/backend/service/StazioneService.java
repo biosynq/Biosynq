@@ -27,6 +27,17 @@ public class StazioneService {
     // Tabella "utenti": capire a quale utente appartiene la stazione tramite l'api_key.
     private final UtenteRepository utenteRepository;
 
+    // ===== Limiti BE-2: un valore fuori da questi intervalli è un errore del sensore =====
+    // Sono i limiti FISICI di misura dei sensori, non quelli agronomici (quelli stanno nella tabella colture).
+    // Un valore fuori limite si salva come NULL: la riga della misura si salva comunque.
+    // static final = costanti: un solo valore per tutta la classe, non modificabile.
+    private static final double TEMP_ARIA_MIN = -40, TEMP_ARIA_MAX = 60;     // °C: anche una gelata vera è dentro
+    private static final double UMIDITA_MIN = 0, UMIDITA_MAX = 100;          // %: vale per aria e suolo
+    private static final double TEMP_SUOLO_MIN = -40, TEMP_SUOLO_MAX = 80;   // °C: range della sonda 7-in-1
+    private static final int EC_MIN = 0, EC_MAX = 20000;                     // µS/cm: range della sonda
+    private static final double PH_MIN = 0, PH_MAX = 14;                     // scala del pH
+    private static final int NPK_MIN = 0, NPK_MAX = 1999;                    // mg/kg: azoto, fosforo, potassio
+
     // Iniezione delle dipendenze tramite costruttore: all'avvio Spring crea
     // i due repository e li passa qui. Noi non scriviamo mai "new StazioneService(...)".
     public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository) {
@@ -161,6 +172,32 @@ public class StazioneService {
         stazioneRepository.save(stazione);
 
         return risposta;
+    }
+
+    // Pulizia di un valore decimale (BE-2): restituisce il valore se è plausibile, altrimenti null.
+    // Esempi con il pH (0..14):  6.8 → 6.8    17.3 → null    null → null (sensore guasto, resta null)
+    private Double entroLimiti(Double valore, double min, double max) {
+        // Lettura fallita: il firmware manda già null, lo lasciamo così (mai trasformarlo in 0).
+        if (valore == null) {
+            return null;
+        }
+        // isFinite scarta NaN e Infinito, che non sono misure: "NaN < min" è sempre false,
+        // quindi senza questo controllo un NaN passerebbe il test sotto e finirebbe nel DB.
+        if (!Double.isFinite(valore) || valore < min || valore > max) {
+            return null;
+        }
+        return valore;
+    }
+
+    // Stessa cosa per i valori interi (EC, azoto, fosforo, potassio).
+    // È un "overload": stesso nome, parametri di tipo diverso. Java sceglie quale usare
+    // guardando il tipo dell'argomento: entroLimiti(Integer, ...) per gli interi, (Double, ...) per i decimali.
+    // Per gli interi non serve isFinite: un Integer non può essere NaN o infinito.
+    private Integer entroLimiti(Integer valore, int min, int max) {
+        if (valore == null || valore < min || valore > max) {
+            return null;
+        }
+        return valore;
     }
 
     // Controlla che chi manda heartbeat o dati sia davvero una stazione registrata:
