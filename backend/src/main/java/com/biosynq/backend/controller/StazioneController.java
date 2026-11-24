@@ -1,8 +1,10 @@
 package com.biosynq.backend.controller;
 
 import com.biosynq.backend.dto.RichiestaStazioneDto;
+import com.biosynq.backend.dto.RispostaComandiDto;
 import com.biosynq.backend.service.StazioneService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;  // "Busta" della risposta HTTP: codice di stato + corpo (+ intestazioni).
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,11 +24,12 @@ public class StazioneController {
 
     // @PostMapping: questo metodo risponde alle richieste POST su questo indirizzo.
     // @RequestBody: Jackson legge il JSON del corpo della richiesta e riempie un RichiestaStazioneDto.
-    // Restituisce Object perché la risposta cambia in base al tipo
-    // (RispostaRegistrazioneDto per la registrazione, RispostaComandiDto per heartbeat e dati):
+    // Restituisce ResponseEntity perché per l'heartbeat dobbiamo scegliere ANCHE il codice HTTP
+    // (200 se tutto ok, 401 se la stazione non è riconosciuta), non solo il corpo.
+    // <Object>: il corpo cambia in base al tipo (RispostaRegistrazioneDto o RispostaComandiDto);
     // qualunque oggetto sia, Spring lo trasforma in JSON.
     @PostMapping("/api/v1/station")
-    public Object ricevi(@RequestBody RichiestaStazioneDto richiesta) {
+    public ResponseEntity<Object> ricevi(@RequestBody RichiestaStazioneDto richiesta) {
 
         // Uno switch su una String null lancia NullPointerException (errore 500):
         // controlliamo prima e rispondiamo con un 400 chiaro.
@@ -38,10 +41,21 @@ public class StazioneController {
         // Forma "a freccia" (case X -> ...): nessun break, nessun rischio di "cadere" nel case successivo.
         switch (richiesta.getTipo()) {
             case "registrazione" -> {
-                return stazioneService.registra(richiesta);
+                // ok(...) = codice 200 + l'oggetto come corpo JSON.
+                return ResponseEntity.ok(stazioneService.registra(richiesta));
             }
-            case "heartbeat", "dati" -> {
-                // Passi 10-12: verifica del token, heartbeat, salvataggio misure. Non ancora implementati.
+            case "heartbeat" -> {
+                RispostaComandiDto risposta = stazioneService.heartbeat(richiesta);
+                // Il service ha già deciso COSA rispondere; qui scegliamo solo il codice HTTP.
+                // Boolean.TRUE.equals: il campo vale null quando la stazione è riconosciuta.
+                if (Boolean.TRUE.equals(risposta.getRegistrazioneRichiesta())) {
+                    // 401 Unauthorized + {"registrazione_richiesta":true}: il firmware si ri-registra.
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(risposta);
+                }
+                return ResponseEntity.ok(risposta);
+            }
+            case "dati" -> {
+                // Passo 12: salvataggio misure. Non ancora implementato.
                 throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "tipo non ancora gestito");
             }
             default -> {
