@@ -3,13 +3,16 @@ package com.biosynq.backend.service;
 import com.biosynq.backend.dto.RichiestaStazioneDto;
 import com.biosynq.backend.dto.RispostaComandiDto;
 import com.biosynq.backend.dto.RispostaRegistrazioneDto;
+import com.biosynq.backend.entity.Misura;
 import com.biosynq.backend.entity.Stazione;
 import com.biosynq.backend.entity.Utente;
+import com.biosynq.backend.repository.MisuraRepository;
 import com.biosynq.backend.repository.StazioneRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;  // "Tutto o niente" sulle scritture nel DB.
 import org.springframework.web.server.ResponseStatusException;  // Eccezione che Spring trasforma direttamente in una risposta HTTP con quel codice.
 
 import java.time.OffsetDateTime;  // Data + ora + fuso orario: stesso tipo della colonna "ultimo_contatto" (timestamptz).
@@ -27,6 +30,9 @@ public class StazioneService {
     // Tabella "utenti": capire a quale utente appartiene la stazione tramite l'api_key.
     private final UtenteRepository utenteRepository;
 
+    // Tabella "misure": una riga per ogni pacchetto "dati" ricevuto.
+    private final MisuraRepository misuraRepository;
+
     // ===== Limiti BE-2: un valore fuori da questi intervalli è un errore del sensore =====
     // Sono i limiti FISICI di misura dei sensori, non quelli agronomici (quelli stanno nella tabella colture).
     // Un valore fuori limite si salva come NULL: la riga della misura si salva comunque.
@@ -39,10 +45,12 @@ public class StazioneService {
     private static final int NPK_MIN = 0, NPK_MAX = 1999;                    // mg/kg: azoto, fosforo, potassio
 
     // Iniezione delle dipendenze tramite costruttore: all'avvio Spring crea
-    // i due repository e li passa qui. Noi non scriviamo mai "new StazioneService(...)".
-    public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository) {
+    // i repository e li passa qui. Noi non scriviamo mai "new StazioneService(...)".
+    public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository,
+                           MisuraRepository misuraRepository) {
         this.stazioneRepository = stazioneRepository;
         this.utenteRepository = utenteRepository;
+        this.misuraRepository = misuraRepository;
     }
 
     // Gestisce il pacchetto "registrazione" dell'ESP32.
@@ -121,6 +129,70 @@ public class StazioneService {
 
         // 2) Riconosciuta: aggiorniamo il contatto e prepariamo gli ordini (parte comune con "dati").
         return aggiornaContattoERispondi(stazioneTrovata.get(), richiesta);
+    }
+
+    // Gestisce il pacchetto "dati" dell'ESP32: salva le misure dei sensori (pulite secondo BE-2)
+    // e restituisce gli stessi ordini dell'heartbeat.
+    // @Transactional: i due salvataggi (misura + stazione) avvengono "tutto o niente".
+    // Se il secondo fallisce, anche il primo viene annullato (rollback): il firmware non riceve 200,
+    // ritenta l'invio e non ci ritroviamo con la stessa misura salvata due volte.
+    @Transactional
+    public RispostaComandiDto dati(RichiestaStazioneDto richiesta) {
+
+        // 1) Stessa verifica dell'heartbeat: stazione non riconosciuta → nessun salvataggio, si ri-registri.
+        Optional<Stazione> stazioneTrovata = verificaStazione(richiesta);
+        if (stazioneTrovata.isEmpty()) {
+            RispostaComandiDto risposta = new RispostaComandiDto();
+            risposta.setRegistrazioneRichiesta(true);
+            return risposta;
+        }
+        Stazione stazione = stazioneTrovata.get();
+
+        // 2) Le misure si salvano solo se la stazione è ATTIVA (approvata e collocata in un campo).
+        //    Una stazione IN_ATTESA riceve attivo=false e non dovrebbe inviare dati; se lo fa comunque
+        //    (es. firmware vecchio) i valori si ignorano, ma il contatto si aggiorna lo stesso (punto 3).
+        if ("ATTIVA".equals(stazione.getStatoRegistrazione())) {
+
+            Misura misura = new Misura();
+            misura.setIdStazione(stazione.getIdStazione());
+            // data_ricezione non si imposta: l'entity la inizializza già a OffsetDateTime.now(),
+            // cioè l'ora del SERVER (regola del protocollo).
+
+            // Valori dei sensori, ognuno passato da entroLimiti (BE-2): fuori limite → NULL.
+            misura.setTemperaturaAria(entroLimiti(richiesta.getTempAria(), TEMP_ARIA_MIN, TEMP_ARIA_MAX));
+            misura.setUmiditaAria(entroLimiti(richiesta.getUmidAria(), UMIDITA_MIN, UMIDITA_MAX));
+            misura.setTemperaturaSuolo(entroLimiti(richiesta.getTempSuolo(), TEMP_SUOLO_MIN, TEMP_SUOLO_MAX));
+            misura.setUmiditaSuolo(entroLimiti(richiesta.getUmidSuolo(), UMIDITA_MIN, UMIDITA_MAX));
+            misura.setEcSuolo(entroLimiti(richiesta.getEcSuolo(), EC_MIN, EC_MAX));
+            misura.setPhSuolo(entroLimiti(richiesta.getPhSuolo(), PH_MIN, PH_MAX));
+            misura.setAzoto(entroLimiti(richiesta.getAzoto(), NPK_MIN, NPK_MAX));
+            misura.setFosforo(entroLimiti(richiesta.getFosforo(), NPK_MIN, NPK_MAX));
+            misura.setPotassio(entroLimiti(richiesta.getPotassio(), NPK_MIN, NPK_MAX));
+
+            // Scatti del pluviometro: colonna NOT NULL. Mancante o negativo (impossibile) → 0, non NULL.
+            // Si salva l'INCREMENTO ricevuto: il totale di pioggia si ottiene sommando le righe
+            // e moltiplicando per stazioni.mm_per_scatto (pioggia_mm del pacchetto non si salva).
+            Integer scatti = richiesta.getScatti();
+            if (scatti == null || scatti < 0) {
+                scatti = 0;
+            }
+            misura.setScatti(scatti);
+
+            // Stato dei sensori: colonne NOT NULL. Boolean.TRUE.equals trasforma un null in false
+            // ("non sappiamo se funziona" = trattato come guasto), senza NullPointerException.
+            misura.setDhtOk(Boolean.TRUE.equals(richiesta.getDhtOk()));
+            misura.setNpkOk(Boolean.TRUE.equals(richiesta.getNpkOk()));
+
+            // Segnale e uptime al momento della misura (copiati così come sono).
+            misura.setRssi(richiesta.getRssi());
+            misura.setUptimeS(richiesta.getUptimeS());
+
+            // INSERT nella tabella misure.
+            misuraRepository.save(misura);
+        }
+
+        // 3) Parte comune: ultimo contatto, ordini per la stazione, save della stazione.
+        return aggiornaContattoERispondi(stazione, richiesta);
     }
 
     // Parte COMUNE ai pacchetti heartbeat e dati, da chiamare DOPO verificaStazione:
