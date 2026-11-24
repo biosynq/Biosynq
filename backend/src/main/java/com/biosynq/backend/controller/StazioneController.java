@@ -45,23 +45,28 @@ public class StazioneController {
                 return ResponseEntity.ok(stazioneService.registra(richiesta));
             }
             case "heartbeat" -> {
-                RispostaComandiDto risposta = stazioneService.heartbeat(richiesta);
-                // Il service ha già deciso COSA rispondere; qui scegliamo solo il codice HTTP.
-                // Boolean.TRUE.equals: il campo vale null quando la stazione è riconosciuta.
-                if (Boolean.TRUE.equals(risposta.getRegistrazioneRichiesta())) {
-                    // 401 Unauthorized + {"registrazione_richiesta":true}: il firmware si ri-registra.
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(risposta);
-                }
-                return ResponseEntity.ok(risposta);
+                return rispostaComandi(stazioneService.heartbeat(richiesta));
             }
             case "dati" -> {
-                // Passo 12: salvataggio misure. Non ancora implementato.
-                throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "tipo non ancora gestito");
+                return rispostaComandi(stazioneService.dati(richiesta));
             }
             default -> {
                 // Qualunque altro valore (es. "ciao") non fa parte del protocollo.
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tipo sconosciuto: " + richiesta.getTipo());
             }
         }
+    }
+
+    // Mette nella "busta" HTTP la risposta di heartbeat e dati, scegliendo il codice.
+    // Il service ha già deciso COSA rispondere; qui scegliamo solo il codice HTTP.
+    // Un solo metodo per i due pacchetti: la regola 200/401 è scritta una volta sola.
+    private ResponseEntity<Object> rispostaComandi(RispostaComandiDto risposta) {
+        // Boolean.TRUE.equals: il campo vale null quando la stazione è riconosciuta.
+        if (Boolean.TRUE.equals(risposta.getRegistrazioneRichiesta())) {
+            // 401 Unauthorized + {"registrazione_richiesta":true}: il firmware si ri-registra.
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(risposta);
+        }
+        // 200 OK + gli ordini per la stazione (attivo, intervalli, eventuale forza_lettura).
+        return ResponseEntity.ok(risposta);
     }
 }
