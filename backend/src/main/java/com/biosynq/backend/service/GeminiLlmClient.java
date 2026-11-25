@@ -34,9 +34,9 @@ public class GeminiLlmClient implements LlmClient {
     // Costruttore: all'avvio Spring inietta i valori di application.properties tramite @Value.
     public GeminiLlmClient(
             @Value("${gemini.api.key:}") String apiKey,
-            @Value("${gemini.model:gemini-2.5-flash}") String model) {
+            @Value("${gemini.model:gemini-3.5-flash-lite}") String model) {
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = model != null ? model.trim() : "gemini-2.5-flash";
+        this.model = model != null ? model.trim() : "gemini-3.5-flash-lite";
         this.restClient = RestClient.create();
         this.objectMapper = new ObjectMapper();
     }
