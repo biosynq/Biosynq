@@ -1,0 +1,73 @@
+// Tutte le chiamate al backend in un posto solo.
+// Le pagine non sanno COME si parla col backend: chiamano solo queste funzioni
+// (es. await caricaStazioni()). Se un giorno cambia un indirizzo, si cambia solo qui.
+//
+// Gli indirizzi iniziano con /api: in sviluppo il proxy di Vite (vite.config.js)
+// li gira al backend su localhost:8080; su Render sarà lo stesso server.
+
+// Funzione "privata" (non esportata) usata da tutte le altre: fa la richiesta e controlla la risposta.
+// async = dentro si può usare await, cioè "aspetta che arrivi la risposta prima di andare avanti".
+async function richiesta(indirizzo, opzioni = {}) {
+  let risposta
+  try {
+    // fetch = il "curl" del browser. Il cookie del login viene mandato da solo:
+    // per il browser la richiesta va allo stesso sito (grazie al proxy).
+    risposta = await fetch(indirizzo, opzioni)
+  } catch {
+    // fetch lancia un errore solo se la richiesta non parte proprio (es. internet assente).
+    throw new ErroreApi(0, 'Server non raggiungibile')
+  }
+
+  // ok = codice tra 200 e 299 (es. 200 OK, 201 Created). Altrimenti è un errore.
+  if (!risposta.ok) {
+    // 500 e oltre = problema del server; in sviluppo il proxy di Vite risponde 500
+    // anche quando il backend è spento.
+    if (risposta.status >= 500) {
+      throw new ErroreApi(risposta.status, 'Server non raggiungibile')
+    }
+    throw new ErroreApi(risposta.status, 'Richiesta rifiutata')
+  }
+
+  // .json() legge il corpo della risposta e lo trasforma da testo JSON a oggetto/array JavaScript.
+  // Anche lui va aspettato (await): il corpo può arrivare un po' dopo l'intestazione.
+  return await risposta.json()
+}
+
+// Un errore con dentro anche il codice HTTP (401, 403, 500...), così le pagine possono
+// decidere cosa fare: es. 401 = non sei loggato → vai al login.
+// "extends Error" = è un errore normale di JavaScript con in più il campo "stato" (come in Java).
+export class ErroreApi extends Error {
+  constructor(stato, messaggio) {
+    super(messaggio)
+    this.stato = stato
+  }
+}
+
+// POST /api/v1/auth/login → se va bene il browser riceve il cookie e ci arriva il profilo.
+// Se email o password sono sbagliate il backend risponde 401 → ErroreApi con stato 401.
+export function login(email, password) {
+  return richiesta('/api/v1/auth/login', {
+    method: 'POST',
+    // Diciamo al backend che il corpo è JSON (come -H "Content-Type: ..." in curl).
+    headers: { 'Content-Type': 'application/json' },
+    // JSON.stringify trasforma l'oggetto JavaScript in testo JSON: {"email":"...","password":"..."}
+    // { email, password } è una scorciatoia per { email: email, password: password }.
+    body: JSON.stringify({ email, password }),
+  })
+}
+
+// GET /api/v1/auth/me → il profilo dell'utente loggato, oppure 401 se non lo è.
+export function chiSonoIo() {
+  return richiesta('/api/v1/auth/me')
+}
+
+// POST /api/v1/auth/logout → il server butta la sessione, il cookie non vale più.
+// Il backend risponde 200 senza corpo: per questo non usiamo richiesta() (che leggerebbe un JSON vuoto).
+export async function logout() {
+  await fetch('/api/v1/auth/logout', { method: 'POST' })
+}
+
+// GET /api/v1/stazioni → l'array delle carte della Home (vedi CartaStazioneDto nel backend).
+export function caricaStazioni() {
+  return richiesta('/api/v1/stazioni')
+}
