@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;   // Per scrivere a mano u
 import org.springframework.data.repository.query.Param; // Collega un parametro del metodo a un ":nome" dentro la query.
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 // legge e scrive sulla tabella "misure" (i parametri che l'ESP misura)
@@ -25,4 +26,60 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
     @Query("SELECT COALESCE(SUM(m.scatti), 0) FROM Misura m " +
            "WHERE m.idStazione = :idStazione AND m.dataRicezione > :da")
     long sommaScattiDopo(@Param("idStazione") Long idStazione, @Param("da") OffsetDateTime da);
+
+    // Le misure di una stazione ricevute DOPO un certo istante, dalla più vecchia alla più nuova
+    // (un grafico si legge da sinistra a destra). Serve al grafico delle 24 ore.
+    // SELECT * FROM misure WHERE id_stazione = ? AND data_ricezione > ? ORDER BY data_ricezione
+    List<Misura> findByIdStazioneAndDataRicezioneAfterOrderByDataRicezione(Long idStazione, OffsetDateTime da);
+
+    // Le MEDIE GIORNALIERE di una stazione (grafici a 7 e 30 giorni, §3.9 del PDF): una riga per giorno.
+    //
+    // Qui scriviamo SQL VERO (nativeQuery = true), non JPQL, per una ragione:
+    // il "giorno" deve essere quello ITALIANO. Gli orari sono salvati in UTC (D1), quindi una misura
+    // delle 00:30 italiane risulta delle 23:30 del giorno prima. "AT TIME ZONE 'Europe/Rome'" la riporta
+    // all'ora italiana prima di tagliarla al giorno, e JPQL questa istruzione non la conosce.
+    //
+    // Pezzi della query:
+    //  - to_char(..., 'YYYY-MM-DD')  → il giorno come testo, es. "2026-11-25";
+    //  - AVG(...)                    → media; ignora i null (un sensore guasto non abbassa la media);
+    //  - CAST(... AS double precision) → AVG di una colonna intera (EC, NPK) darebbe un tipo "numeric":
+    //                                   lo convertiamo in decimale normale, che in Java diventa Double;
+    //  - SUM(scatti)                 → la pioggia del giorno si SOMMA, non si fa la media;
+    //  - GROUP BY giorno             → raggruppa le righe dello stesso giorno (come in SQL all'università).
+    // I nomi tra virgolette ("temperaturaAria") devono essere identici ai metodi dell'interfaccia
+    // MediaGiornaliera qui sotto: senza virgolette PostgreSQL li scriverebbe tutti in minuscolo.
+    @Query(nativeQuery = true, value =
+            "SELECT to_char(data_ricezione AT TIME ZONE 'Europe/Rome', 'YYYY-MM-DD') AS \"giorno\", " +
+            "       AVG(temperatura_aria)                     AS \"temperaturaAria\", " +
+            "       AVG(umidita_aria)                         AS \"umiditaAria\", " +
+            "       AVG(temperatura_suolo)                    AS \"temperaturaSuolo\", " +
+            "       AVG(umidita_suolo)                        AS \"umiditaSuolo\", " +
+            "       CAST(AVG(ec_suolo) AS double precision)   AS \"ecSuolo\", " +
+            "       AVG(ph_suolo)                             AS \"phSuolo\", " +
+            "       CAST(AVG(azoto) AS double precision)      AS \"azoto\", " +
+            "       CAST(AVG(fosforo) AS double precision)    AS \"fosforo\", " +
+            "       CAST(AVG(potassio) AS double precision)   AS \"potassio\", " +
+            "       SUM(scatti)                               AS \"scatti\" " +
+            "FROM misure " +
+            "WHERE id_stazione = :idStazione AND data_ricezione >= :da " +
+            "GROUP BY 1 " +            // 1 = la prima colonna della SELECT, cioè il giorno
+            "ORDER BY 1")
+    List<MediaGiornaliera> medieGiornaliere(@Param("idStazione") Long idStazione, @Param("da") OffsetDateTime da);
+
+    // La "forma" di una riga restituita da medieGiornaliere.
+    // È un'interfaccia senza codice: Spring crea da solo un oggetto i cui metodi restituiscono
+    // le colonne con lo stesso nome (getGiorno() → colonna "giorno", getScatti() → "scatti", ...).
+    interface MediaGiornaliera {
+        String getGiorno();
+        Double getTemperaturaAria();
+        Double getUmiditaAria();
+        Double getTemperaturaSuolo();
+        Double getUmiditaSuolo();
+        Double getEcSuolo();
+        Double getPhSuolo();
+        Double getAzoto();
+        Double getFosforo();
+        Double getPotassio();
+        Long getScatti();         // SUM di interi in PostgreSQL = bigint = Long in Java
+    }
 }

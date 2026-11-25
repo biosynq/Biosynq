@@ -1,6 +1,9 @@
 package com.biosynq.backend.service;
 
 import com.biosynq.backend.dto.CartaStazioneDto;
+import com.biosynq.backend.dto.DettaglioStazioneDto;
+import com.biosynq.backend.dto.PuntoGraficoDto;
+import com.biosynq.backend.dto.StatoColturaDto;
 import com.biosynq.backend.entity.Campo;
 import com.biosynq.backend.entity.Coltura;
 import com.biosynq.backend.entity.Misura;
@@ -10,9 +13,11 @@ import com.biosynq.backend.entity.Utente;
 import com.biosynq.backend.repository.CampoRepository;
 import com.biosynq.backend.repository.ColturaRepository;
 import com.biosynq.backend.repository.MisuraRepository;
+import com.biosynq.backend.repository.MisuraRepository.MediaGiornaliera;
 import com.biosynq.backend.repository.StazioneColturaRepository;
 import com.biosynq.backend.repository.StazioneRepository;
 import com.biosynq.backend.repository.UtenteRepository;
+import com.biosynq.backend.service.StatoService.RisultatoStato;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,7 +25,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,44 +41,161 @@ public class StazioneWebService {
     // Con l'intervallo di default (1 ora) → offline dopo 3 ore di silenzio.
     private static final int INTERVALLI_PER_OFFLINE = 3;
 
+    // Il fuso orario italiano: serve per dire dove inizia "un giorno" nelle medie giornaliere.
+    // ZoneId sa anche dell'ora legale (in estate +2 ore da UTC, in inverno +1).
+    private static final ZoneId ROMA = ZoneId.of("Europe/Rome");
+
     private final UtenteRepository utenteRepository;
     private final StazioneRepository stazioneRepository;
     private final MisuraRepository misuraRepository;
     private final CampoRepository campoRepository;
     private final StazioneColturaRepository stazioneColturaRepository;
     private final ColturaRepository colturaRepository;
+    private final StatoService statoService;
 
-    // Spring passa tutti i repository all'avvio (iniezione delle dipendenze).
+    // Spring passa tutti i repository (e StatoService) all'avvio (iniezione delle dipendenze).
     public StazioneWebService(UtenteRepository utenteRepository, StazioneRepository stazioneRepository,
                               MisuraRepository misuraRepository, CampoRepository campoRepository,
                               StazioneColturaRepository stazioneColturaRepository,
-                              ColturaRepository colturaRepository) {
+                              ColturaRepository colturaRepository, StatoService statoService) {
         this.utenteRepository = utenteRepository;
         this.stazioneRepository = stazioneRepository;
         this.misuraRepository = misuraRepository;
         this.campoRepository = campoRepository;
         this.stazioneColturaRepository = stazioneColturaRepository;
         this.colturaRepository = colturaRepository;
+        this.statoService = statoService;
     }
+
+    // =====================================================================
+    // METODI PUBBLICI (li chiama StazioneWebController)
+    // =====================================================================
 
     // Le carte della Home: tutte le stazioni ATTIVE dell'utente loggato.
     // Le stazioni IN_ATTESA non ci sono: compariranno nella schermata "Aggiungi stazione".
     public List<CartaStazioneDto> carteDellUtente(String email) {
+        Utente utente = utenteDaEmail(email);
 
-        // 1) Dall'email (presa dal cookie) ricaviamo l'id dell'utente.
-        Utente utente = utenteRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
-
-        // 2) Solo le SUE stazioni (isolamento tra utenti).
+        // Solo le SUE stazioni (isolamento tra utenti).
         List<Stazione> stazioni = stazioneRepository
                 .findByIdUtenteAndStatoRegistrazioneOrderByIdStazione(utente.getIdUtente(), "ATTIVA");
 
-        // 3) Una carta per ogni stazione.
+        // Una carta per ogni stazione.
         List<CartaStazioneDto> carte = new ArrayList<>();
         for (Stazione stazione : stazioni) {
             carte.add(creaCarta(stazione));
         }
         return carte;
+    }
+
+    // La pagina di UNA stazione: la sua carta + il colore coltura per coltura (D4).
+    public DettaglioStazioneDto dettaglio(String email, Long idStazione) {
+        Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
+        Misura ultima = misuraRepository.findFirstByIdStazioneOrderByDataRicezioneDesc(idStazione).orElse(null);
+
+        List<StatoColturaDto> colture = new ArrayList<>();
+        for (Coltura coltura : coltureDellaStazione(idStazione)) {
+            if (ultima == null) {
+                // Stazione appena attivata: non c'è ancora niente da confrontare con le soglie.
+                colture.add(new StatoColturaDto(coltura, "SCONOSCIUTO", "nessuna misura ricevuta"));
+            } else {
+                // Stessa regola usata per il colore della carta (StatoService), ma per una coltura sola.
+                RisultatoStato r = statoService.statoColtura(ultima, coltura);
+                colture.add(new StatoColturaDto(coltura, r.stato(), r.causa()));
+            }
+        }
+        return new DettaglioStazioneDto(creaCarta(stazione), colture);
+    }
+
+    // I punti dei grafici dello storico. periodo = "24h", "7g" oppure "30g" (D7).
+    public List<PuntoGraficoDto> misure(String email, Long idStazione, String periodo) {
+        Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
+
+        // switch con -> (come in gravita() di StatoService): ogni caso restituisce direttamente un valore.
+        return switch (periodo) {
+            case "24h" -> misureUltime24h(stazione);
+            case "7g"  -> medieGiornaliere(stazione, 7);
+            case "30g" -> medieGiornaliere(stazione, 30);
+            // Qualsiasi altro valore (es. ?periodo=pippo) → 400 Bad Request: la richiesta è sbagliata.
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "periodo non valido: usa 24h, 7g o 30g");
+        };
+    }
+
+    // =====================================================================
+    // GRAFICI
+    // =====================================================================
+
+    // 24 ore: un punto per ogni misura, così come è arrivata.
+    private List<PuntoGraficoDto> misureUltime24h(Stazione stazione) {
+        OffsetDateTime ventiquattroOreFa = OffsetDateTime.now().minusHours(24);
+        List<Misura> misure = misuraRepository
+                .findByIdStazioneAndDataRicezioneAfterOrderByDataRicezione(stazione.getIdStazione(), ventiquattroOreFa);
+
+        List<PuntoGraficoDto> punti = new ArrayList<>();
+        for (Misura m : misure) {
+            punti.add(new PuntoGraficoDto(
+                    m.getDataRicezione(),
+                    m.getTemperaturaAria(),
+                    m.getUmiditaAria(),
+                    m.getTemperaturaSuolo(),
+                    m.getUmiditaSuolo(),
+                    decimale(m.getEcSuolo()),
+                    m.getPhSuolo(),
+                    decimale(m.getAzoto()),
+                    decimale(m.getFosforo()),
+                    decimale(m.getPotassio()),
+                    millimetri(stazione, m.getScatti())
+            ));
+        }
+        return punti;
+    }
+
+    // 7 o 30 giorni: un punto per giorno, con le medie calcolate dal database (AVG + GROUP BY).
+    private List<PuntoGraficoDto> medieGiornaliere(Stazione stazione, int giorni) {
+        // Da quando partire: la mezzanotte italiana di (giorni - 1) giorni fa.
+        // Es. "7g" il 25/11 → dalla mezzanotte del 19/11 → giorni 19, 20, ..., 25 = 7 giorni (oggi compreso).
+        LocalDate oggi = LocalDate.now(ROMA);
+        OffsetDateTime da = oggi.minusDays(giorni - 1).atStartOfDay(ROMA).toOffsetDateTime();
+
+        List<PuntoGraficoDto> punti = new ArrayList<>();
+        for (MediaGiornaliera g : misuraRepository.medieGiornaliere(stazione.getIdStazione(), da)) {
+            // Il database ci dà il giorno come testo ("2026-11-25"): lo trasformiamo nella mezzanotte italiana.
+            OffsetDateTime mezzanotte = LocalDate.parse(g.getGiorno()).atStartOfDay(ROMA).toOffsetDateTime();
+            punti.add(new PuntoGraficoDto(
+                    mezzanotte,
+                    g.getTemperaturaAria(),
+                    g.getUmiditaAria(),
+                    g.getTemperaturaSuolo(),
+                    g.getUmiditaSuolo(),
+                    g.getEcSuolo(),
+                    g.getPhSuolo(),
+                    g.getAzoto(),
+                    g.getFosforo(),
+                    g.getPotassio(),
+                    millimetri(stazione, g.getScatti())
+            ));
+        }
+        // NB: un giorno senza nessuna misura (stazione spenta) semplicemente non c'è nella lista.
+        return punti;
+    }
+
+    // =====================================================================
+    // PEZZI IN COMUNE
+    // =====================================================================
+
+    // Dall'email (presa dal cookie) ricaviamo l'utente.
+    private Utente utenteDaEmail(String email) {
+        return utenteRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
+    }
+
+    // La stazione chiesta, SOLO se è dell'utente loggato. Altrimenti 404.
+    // 404 e non 403 di proposito: con 403 diremmo "esiste, ma non è tua", cioè daremmo un'informazione
+    // a chi prova gli id a caso. Con 404 una stazione altrui e una inesistente sembrano uguali.
+    private Stazione stazioneDellUtente(String email, Long idStazione) {
+        Utente utente = utenteDaEmail(email);
+        return stazioneRepository.findByIdStazioneAndIdUtente(idStazione, utente.getIdUtente())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "stazione non trovata"));
     }
 
     // Costruisce la carta di UNA stazione prendendo i pezzi dalle varie tabelle.
@@ -87,12 +211,18 @@ public class StazioneWebService {
         // Se è offline, l'ultima misura potrebbe essere di giorni fa: non vuol dire che piove adesso.
         boolean staPiovendo = !offline && ultima != null && ultima.getScatti() > 0;
 
+        // I nomi delle colture, es. ["Olivo", "Mandorlo"].
+        List<String> nomiColture = new ArrayList<>();
+        for (Coltura coltura : coltureDellaStazione(id)) {
+            nomiColture.add(coltura.getNomeColtura());
+        }
+
         return new CartaStazioneDto(
                 id,
                 stazione.getNome(),
                 stazione.getIdCampo(),
                 nomeCampo(stazione.getIdCampo()),
-                nomiColture(id),
+                nomiColture,
                 stazione.getStato(),
                 stazione.getCausaStato(),
                 offline,
@@ -127,6 +257,21 @@ public class StazioneWebService {
                 .setScale(1, RoundingMode.HALF_UP);   // 1 cifra dopo la virgola, arrotondando "come a scuola"
     }
 
+    // mm di pioggia per un punto del grafico: scatti × mm per scatto, con 2 cifre dopo la virgola.
+    // 2 e non 1 come sulla carta: il frontend sommerà i punti (es. barre ora per ora)
+    // e tanti piccoli arrotondamenti sommati darebbero un totale sbagliato.
+    private Double millimetri(Stazione stazione, long scatti) {
+        return stazione.getMmPerScatto()
+                .multiply(BigDecimal.valueOf(scatti))
+                .setScale(2, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
+
+    // Integer → Double, lasciando null se il sensore era guasto (null.doubleValue() darebbe NullPointerException).
+    private Double decimale(Integer valore) {
+        return valore == null ? null : valore.doubleValue();
+    }
+
     // Il nome del campo, oppure null se la stazione non ne ha uno.
     private String nomeCampo(Long idCampo) {
         if (idCampo == null) {
@@ -136,19 +281,14 @@ public class StazioneWebService {
         return campoRepository.findById(idCampo).map(Campo::getNomeCampo).orElse(null);
     }
 
-    // I nomi delle colture della stazione, es. ["Olivo", "Mandorlo"].
-    // Due passaggi: prima la tabella ponte (solo gli id), poi la tabella colture (i nomi).
-    private List<String> nomiColture(Long idStazione) {
+    // Le colture della stazione (intere, con le soglie).
+    // Due passaggi: prima la tabella ponte (solo gli id), poi la tabella colture.
+    private List<Coltura> coltureDellaStazione(Long idStazione) {
         List<Long> idColture = new ArrayList<>();
         for (StazioneColtura riga : stazioneColturaRepository.findByIdStazione(idStazione)) {
             idColture.add(riga.getIdColtura());
         }
-
-        List<String> nomi = new ArrayList<>();
         // findAllById = SELECT * FROM colture WHERE id_coltura IN (1, 4, ...): una sola query per tutte.
-        for (Coltura coltura : colturaRepository.findAllById(idColture)) {
-            nomi.add(coltura.getNomeColtura());
-        }
-        return nomi;
+        return colturaRepository.findAllById(idColture);
     }
 }

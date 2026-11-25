@@ -1,8 +1,12 @@
 package com.biosynq.backend.controller;
 
 import com.biosynq.backend.dto.CartaStazioneDto;
+import com.biosynq.backend.dto.DettaglioStazioneDto;
+import com.biosynq.backend.dto.PuntoGraficoDto;
 import com.biosynq.backend.service.StazioneWebService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
@@ -25,5 +29,24 @@ public class StazioneWebController {
     @GetMapping("/api/v1/stazioni")
     public List<CartaStazioneDto> carte(Principal principal) {
         return stazioneWebService.carteDellUtente(principal.getName());
+    }
+
+    // GET /api/v1/stazioni/2 → la pagina della stazione 2.
+    // {id} nell'indirizzo è un "buco": @PathVariable prende quello che c'è scritto lì e lo mette in "id".
+    // È lo stesso meccanismo di /stazione/:id + useParams() in React.
+    // Spring converte da solo il testo "2" in Long; se c'è scritto "abc" risponde 400.
+    @GetMapping("/api/v1/stazioni/{id}")
+    public DettaglioStazioneDto dettaglio(@PathVariable Long id, Principal principal) {
+        return stazioneWebService.dettaglio(principal.getName(), id);
+    }
+
+    // GET /api/v1/stazioni/2/misure?periodo=7g → i punti del grafico.
+    // @RequestParam legge la parte dopo il "?" (periodo=7g).
+    // defaultValue: se il browser non scrive ?periodo=..., si usa "24h".
+    @GetMapping("/api/v1/stazioni/{id}/misure")
+    public List<PuntoGraficoDto> misure(@PathVariable Long id,
+                                        @RequestParam(defaultValue = "24h") String periodo,
+                                        Principal principal) {
+        return stazioneWebService.misure(principal.getName(), id, periodo);
     }
 }

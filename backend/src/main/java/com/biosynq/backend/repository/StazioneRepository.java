@@ -19,4 +19,10 @@ public interface StazioneRepository extends JpaRepository<Stazione, Long> {
     // Serve alla Home, con "ATTIVA". È anche l'ISOLAMENTO tra utenti:
     // filtrando per id_utente, Mario non riceve mai le stazioni di Luigi.
     List<Stazione> findByIdUtenteAndStatoRegistrazioneOrderByIdStazione(Long idUtente, String statoRegistrazione);
+
+    // UNA stazione, ma solo se appartiene a quell'utente.
+    // SELECT * FROM stazioni WHERE id_stazione = ? AND id_utente = ?
+    // Serve alla pagina della stazione: se Mario scrive nell'indirizzo l'id di una stazione di Luigi,
+    // la scatola resta vuota e il service risponde 404, come se la stazione non esistesse.
+    Optional<Stazione> findByIdStazioneAndIdUtente(Long idStazione, Long idUtente);
 }
