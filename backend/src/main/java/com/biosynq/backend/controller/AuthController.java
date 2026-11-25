@@ -101,4 +101,14 @@ public class AuthController {
     public ProfiloDto me(Principal principal) {
         return utenteService.profilo(principal.getName());
     }
+
+    // POST /api/v1/auth/me/chiave  (serve il login: sta sotto /api/**)
+    // Tasto "Genera nuova chiave" in Impostazioni profilo.
+    // POST e non GET perché CAMBIA qualcosa nel database (un GET deve solo leggere).
+    // L'email la prendiamo dal Principal (cioè dal cookie) e NON dal corpo della richiesta:
+    // se la mandasse il browser, chiunque potrebbe scrivere l'email di un altro e cambiargli la chiave.
+    @PostMapping("/api/v1/auth/me/chiave")
+    public ProfiloDto rigeneraChiave(Principal principal) {
+        return utenteService.rigeneraChiave(principal.getName());
+    }
 }
