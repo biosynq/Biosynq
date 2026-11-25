@@ -82,6 +82,22 @@ public class UtenteService implements UserDetailsService {
         return ProfiloDto.da(utente);
     }
 
+    // Sostituisce la chiave stazioni dell'utente con una nuova (es. se teme che qualcuno l'abbia vista).
+    // Da questo momento la vecchia chiave non registra più stazioni nuove; le stazioni GIÀ registrate
+    // continuano a funzionare, perché ormai usano il loro token e non la chiave.
+    public ProfiloDto rigeneraChiave(String email) {
+        Utente utente = utenteRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
+
+        utente.setChiaveUtenteStazioni(TokenUtil.generaToken());
+
+        // L'utente ha già un id → save() fa un UPDATE della sua riga, non un INSERT.
+        Utente salvato = utenteRepository.save(utente);
+
+        // Restituiamo il profilo aggiornato: il sito mostra subito la chiave nuova.
+        return ProfiloDto.da(salvato);
+    }
+
     // Email sempre minuscola e senza spazi: "Mario@Esempio.it " e "mario@esempio.it"
     // devono essere la stessa persona, sia alla registrazione sia al login.
     private String normalizzaEmail(String email) {
