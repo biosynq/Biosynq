@@ -14,6 +14,7 @@ import com.biosynq.backend.repository.SuggerimentoRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.service.StatoService.RisultatoStato;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
@@ -110,6 +111,7 @@ public class SuggerimentoService {
 
     // 3) Analisi automatica: viene chiamato quando arriva una nuova misura dalla stazione, parte solo se lo stato è critico 
     // e supera il controllo del cooldown.
+    @Async
     public Optional<Suggerimento> analisiAutomatica(Stazione stazione, Misura misura){
 
         List<Coltura> colture = colturaDellaStazione(stazione.getIdStazione());
