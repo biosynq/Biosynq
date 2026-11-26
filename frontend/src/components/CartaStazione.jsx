@@ -2,40 +2,8 @@
 // Non sa da dove arrivano i dati: li riceve dal genitore (la Home) tramite le props.
 // I nomi dei campi sono quelli del JSON del backend (CartaStazioneDto).
 import { Link } from 'react-router'
+import { etichette, valore, testoOffline } from '../logica/testi.js'
 import './CartaStazione.css'
-
-// Testo da mostrare per ogni stato (il colore da solo non basta:
-// chi non distingue bene i colori deve poter leggere lo stato)
-const etichette = {
-  verde: 'In salute',
-  giallo: 'Attenzione',
-  rosso: 'Pericolo',
-  sconosciuto: 'Stato non disponibile',
-  offline: 'Offline',
-}
-
-// Un valore del sensore con la sua unità, oppure "n.d." (non disponibile) se il sensore
-// era guasto: il backend in quel caso manda null (mai 0, che sarebbe una misura vera).
-function valore(numero, unita) {
-  if (numero === null || numero === undefined) {
-    return 'n.d.'
-  }
-  return `${numero}${unita}`
-}
-
-// Testo per una stazione offline, es. "Nessun segnale da 5 ore".
-function testoOffline(ultimoContatto) {
-  if (!ultimoContatto) {
-    return 'Non si è mai collegata'
-  }
-  // new Date(...) legge l'orario del JSON (in UTC, es. "2026-11-25T15:00:17Z").
-  // Sottraendo due date si ottengono i millisecondi passati; 3.600.000 ms = 1 ora.
-  const ore = Math.floor((Date.now() - new Date(ultimoContatto)) / 3600000)
-  if (ore < 24) {
-    return `Nessun segnale da ${ore} ore`
-  }
-  return `Nessun segnale da ${Math.floor(ore / 24)} giorni`
-}
 
 // { stazione } = prendo dalle props solo il campo "stazione"
 // (equivale a scrivere function CartaStazione(props) e poi usare props.stazione)

@@ -1,0 +1,70 @@
+/* Stile della pagina della stazione. Prefisso "stazione-" nei nomi delle classi:
+   i CSS valgono per tutta l'app, così non si scontrano con quelli della carta. */
+
+/* Riquadro in alto con nome e stato: stessa idea della carta (striscia colorata a sinistra) */
+.stazione-testa,
+.stazione-coltura {
+  background: white;
+  border: 1px solid #d5ddd2;
+  border-left-width: 8px;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+}
+
+.stazione-testa h2 {
+  margin: 4px 0;
+}
+
+.stazione-testa p,
+.stazione-coltura p {
+  margin: 4px 0;
+}
+
+/* Colore della striscia secondo lo stato (classe scelta da Stazione.jsx) */
+.stazione-verde { border-left-color: #2e7d32; }
+.stazione-giallo { border-left-color: #f9a825; }
+.stazione-rosso { border-left-color: #c62828; }
+.stazione-sconosciuto { border-left-color: #9e9e9e; }
+.stazione-offline { border-left-color: #616161; background: #f2f2f2; color: #757575; }
+
+/* Etichetta testuale dello stato ("Attenzione") */
+.stazione-etichetta {
+  font-size: 0.85rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #5f6b5f;
+}
+
+/* Nella coltura nome ed etichetta stanno sulla stessa riga, distanziati */
+.stazione-coltura strong {
+  margin-right: 12px;
+}
+
+.stazione-secondario {
+  color: #5f6b5f;
+  font-size: 0.9rem;
+}
+
+/* Valori attuali: griglia di "caselle" nome + valore, responsive come le carte */
+.stazione-valori {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.stazione-valori li {
+  background: white;
+  border: 1px solid #d5ddd2;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;                    /* nome e valore sulla stessa riga... */
+  justify-content: space-between;   /* ...uno a sinistra e uno a destra */
+}
+
+.stazione-colture {
+  list-style: none;
+  padding: 0;
+}
