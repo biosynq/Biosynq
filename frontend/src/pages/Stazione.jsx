@@ -1,50 +1,157 @@
-// Pagina di dettaglio di una stazione: valori attuali, grafici dello storico
-// e suggerimenti dell'AI (grafici e suggerimenti arriveranno nei prossimi passi).
-import { useParams, Link } from 'react-router'
-import { stazioniFinte } from '../dati/stazioniFinte.js'
+// Pagina di dettaglio di UNA stazione (es. /stazione/2): valori attuali e colture una per una.
+// I dati arrivano dal backend: GET /api/v1/stazioni/{id} (vedi DettaglioStazioneDto).
+// Grafici, tachimetri e suggerimenti dell'AI arriveranno nei prossimi passi.
+import { useEffect, useState } from 'react'
+import { useParams, useNavigate, Link } from 'react-router'
+import { caricaDettaglio } from '../api.js'
+import { etichette, valore, testoOffline, orarioItaliano } from '../logica/testi.js'
+import './Stazione.css'
 
 function Stazione() {
   // useParams legge le parti variabili dell'indirizzo: per /stazione/2 → { id: '2' }
   const { id } = useParams()
 
-  // Cerco nei dati finti la stazione con quell'id.
-  // Number(id) perché dall'indirizzo arriva una stringa ('2'), negli oggetti è un numero (2)
-  const stazione = stazioniFinte.find((s) => s.id === Number(id))
+  // Il JSON ricevuto: { carta, colture }. null = non è ancora arrivato.
+  const [dettaglio, setDettaglio] = useState(null)
 
-  // Indirizzo con un id che non esiste (es. /stazione/99)
-  if (!stazione) {
+  // true se il backend ha risposto 404 (stazione inesistente o di un altro utente).
+  const [nonTrovata, setNonTrovata] = useState(false)
+
+  // Altri errori (es. "Server non raggiungibile"); '' = nessun errore.
+  const [errore, setErrore] = useState('')
+
+  const vaiA = useNavigate()
+
+  // Come nella Home: chiedo i dati DOPO che la pagina è stata disegnata.
+  // Qui tra le dipendenze c'è anche id: se l'indirizzo passa da /stazione/2 a /stazione/3
+  // la richiesta riparte con il nuovo id.
+  useEffect(() => {
+    async function carica() {
+      try {
+        setDettaglio(await caricaDettaglio(id))
+      } catch (e) {
+        if (e.stato === 401) {
+          vaiA('/login')        // non loggato → al login
+        } else if (e.stato === 404) {
+          setNonTrovata(true)   // stazione che non esiste o non è sua
+        } else {
+          setErrore(e.message)
+        }
+      }
+    }
+    carica()
+  }, [id, vaiA])
+
+  // Return anticipati, uno per situazione (come nella Home)
+  if (nonTrovata) {
     return (
       <section>
         <h2>Stazione non trovata</h2>
-        <Link to="/">Torna alla home</Link>
+        <Link to="/">Torna alle tue stazioni</Link>
       </section>
     )
   }
 
-  const misura = stazione.ultimaMisura
+  if (errore) {
+    return (
+      <section>
+        <Link to="/">← Tutte le stazioni</Link>
+        <p className="messaggio-errore">{errore}</p>
+      </section>
+    )
+  }
+
+  if (dettaglio === null) {
+    return <p>Caricamento…</p>
+  }
+
+  // Da qui in poi i dati ci sono. Variabili di comodo per scrivere meno nel JSX.
+  const carta = dettaglio.carta
+  const misura = carta.ultimaMisura   // null se la stazione non ha ancora mandato misure
+
+  // Stesso ragionamento della carta: se è offline vince il grigio.
+  const stato = carta.offline ? 'offline' : carta.stato.toLowerCase()
+
+  // I valori attuali come elenco di oggetti: così il JSX li disegna tutti con un solo .map()
+  // invece di scrivere 7 <li> quasi uguali. Se misura è null l'elenco non serve.
+  const valoriAttuali = misura === null ? [] : [
+    { nome: 'Temperatura aria', testo: valore(misura.temperaturaAria, ' °C') },
+    { nome: 'Umidità aria', testo: valore(misura.umiditaAria, '%') },
+    { nome: 'Temperatura suolo', testo: valore(misura.temperaturaSuolo, ' °C') },
+    { nome: 'Umidità suolo', testo: valore(misura.umiditaSuolo, '%') },
+    { nome: 'pH', testo: valore(misura.phSuolo, '') },
+    { nome: 'Conducibilità (EC)', testo: valore(misura.ecSuolo, ' µS/cm') },
+    { nome: 'Pioggia 24h', testo: `${carta.pioggia24hMm} mm${carta.staPiovendo ? ' (sta piovendo)' : ''}` },
+  ]
 
   return (
     <section>
       <Link to="/">← Tutte le stazioni</Link>
-      <h2>{stazione.nome}</h2>
-      <p>{stazione.coltura} · {stazione.area}</p>
 
-      <h3>Valori attuali</h3>
-      <ul>
-        <li>Temperatura aria: {misura.tempAria} °C</li>
-        <li>Umidità aria: {misura.umidAria}%</li>
-        <li>Temperatura suolo: {misura.tempSuolo} °C</li>
-        <li>Umidità suolo: {misura.umidSuolo}%</li>
-        <li>pH: {misura.ph}</li>
-        <li>Pioggia 24h: {misura.pioggiaMm} mm</li>
-      </ul>
+      {/* Intestazione: nome, colore, campo e da quando sono i dati */}
+      <div className={`stazione-testa stazione-${stato}`}>
+        <span className="stazione-etichetta">{etichette[stato]}</span>
+        <h2>{carta.nome}</h2>
+        <p className="stazione-secondario">
+          {[carta.colture.join(', '), carta.nomeCampo].filter(Boolean).join(' · ')}
+          {misura && ` · aggiornata il ${orarioItaliano(misura.dataRicezione)}`}
+        </p>
 
-      {/* Impegno dello stato dell'arte: NPK presentato come indicativo */}
-      <h3>Nutrienti (valori indicativi)</h3>
-      <ul>
-        <li>Azoto (N): {misura.n} mg/kg</li>
-        <li>Fosforo (P): {misura.p} mg/kg</li>
-        <li>Potassio (K): {misura.k} mg/kg</li>
+        {/* Perché è di quel colore (come nella carta) */}
+        {carta.offline && <p>{testoOffline(carta.ultimoContatto)}</p>}
+        {!carta.offline && carta.causaStato && <p>{carta.causaStato}</p>}
+
+        {/* Requisito FE-10: segnalare i malfunzionamenti. === false e non !misura.dhtOk:
+            se il campo è null (informazione assente) non vogliamo dire "guasto". */}
+        {misura && misura.dhtOk === false && <p>Sensore dell'aria non disponibile</p>}
+        {misura && misura.npkOk === false && <p>Sonda del suolo non disponibile</p>}
+      </div>
+
+      {misura === null ? (
+        <p>Questa stazione non ha ancora inviato misure.</p>
+      ) : (
+        <>
+          <h3>Valori attuali</h3>
+          <ul className="stazione-valori">
+            {/* key = il nome, che è unico nell'elenco */}
+            {valoriAttuali.map((v) => (
+              <li key={v.nome}>
+                <span>{v.nome}</span>
+                <strong>{v.testo}</strong>
+              </li>
+            ))}
+          </ul>
+
+          {/* Impegno dello stato dell'arte: NPK presentato come indicativo
+              (la sonda li stima dalla conducibilità, non li misura davvero) */}
+          <h3>Nutrienti (valori indicativi)</h3>
+          <ul className="stazione-valori">
+            <li><span>Azoto (N)</span><strong>{valore(misura.azoto, ' mg/kg')}</strong></li>
+            <li><span>Fosforo (P)</span><strong>{valore(misura.fosforo, ' mg/kg')}</strong></li>
+            <li><span>Potassio (K)</span><strong>{valore(misura.potassio, ' mg/kg')}</strong></li>
+          </ul>
+        </>
+      )}
+
+      {/* Le colture una per una (D4): ognuna con il suo colore, la causa e i valori ideali */}
+      <h3>Colture</h3>
+      <ul className="stazione-colture">
+        {dettaglio.colture.map((c) => {
+          // Senza misure non c'è un colore da mostrare: SCONOSCIUTO → "Stato non disponibile"
+          const statoColtura = c.stato.toLowerCase()
+          return (
+            <li key={c.coltura.idColtura} className={`stazione-coltura stazione-${statoColtura}`}>
+              <strong>{c.coltura.nomeColtura}</strong>
+              <span className="stazione-etichetta">{etichette[statoColtura]}</span>
+              {c.causa && <p>{c.causa}</p>}
+              <p className="stazione-secondario">
+                Ideale: umidità suolo {c.coltura.umidSuoloMin}–{c.coltura.umidSuoloMax}%,
+                pH {c.coltura.phMin}–{c.coltura.phMax},
+                aria {c.coltura.tempAriaMin}–{c.coltura.tempAriaMax} °C
+              </p>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

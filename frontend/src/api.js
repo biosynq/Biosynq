@@ -71,3 +71,11 @@ export async function logout() {
 export function caricaStazioni() {
   return richiesta('/api/v1/stazioni')
 }
+
+// GET /api/v1/stazioni/{id} → i dati della pagina di UNA stazione (vedi DettaglioStazioneDto):
+// { carta: {...gli stessi campi della carta della Home...}, colture: [{ coltura, stato, causa }, ...] }
+// Se la stazione non esiste o è di un altro utente il backend risponde 404 → ErroreApi con stato 404.
+export function caricaDettaglio(id) {
+  // Il backtick ` permette di inserire la variabile nel testo: con id = 2 → '/api/v1/stazioni/2'
+  return richiesta(`/api/v1/stazioni/${id}`)
+}

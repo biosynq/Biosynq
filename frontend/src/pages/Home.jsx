@@ -37,7 +37,7 @@ function Home() {
     carica()
   }, [vaiA])
 
-  // Tre "return anticipati", uno per ogni situazione possibile (come in calcolaStato).
+  // Tre "return anticipati", uno per ogni situazione possibile: il primo che vale esce subito.
   if (errore) {
     return (
       <section>
