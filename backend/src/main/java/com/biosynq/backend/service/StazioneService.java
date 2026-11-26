@@ -33,6 +33,9 @@ public class StazioneService {
     // Tabella "misure": una riga per ogni pacchetto "dati" ricevuto.
     private final MisuraRepository misuraRepository;
 
+    // Servizio AI per generare suggerimenti automatici quando una misura è critica (GIALLO / ROSSO).
+    private final SuggerimentoService suggerimentoService;
+
     // ===== Limiti BE-2: un valore fuori da questi intervalli è un errore del sensore =====
     // Sono i limiti FISICI di misura dei sensori, non quelli agronomici (quelli stanno nella tabella colture).
     // Un valore fuori limite si salva come NULL: la riga della misura si salva comunque.
@@ -47,10 +50,11 @@ public class StazioneService {
     // Iniezione delle dipendenze tramite costruttore: all'avvio Spring crea
     // i repository e li passa qui. Noi non scriviamo mai "new StazioneService(...)".
     public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository,
-                           MisuraRepository misuraRepository) {
+                           MisuraRepository misuraRepository, SuggerimentoService suggerimentoService) {
         this.stazioneRepository = stazioneRepository;
         this.utenteRepository = utenteRepository;
         this.misuraRepository = misuraRepository;
+        this.suggerimentoService = suggerimentoService;
     }
 
     // Gestisce il pacchetto "registrazione" dell'ESP32.
@@ -189,6 +193,7 @@ public class StazioneService {
 
             // INSERT nella tabella misure.
             misuraRepository.save(misura);
+            suggerimentoService.analisiAutomatica(stazione, misura);
         }
 
         // 3) Parte comune: ultimo contatto, ordini per la stazione, save della stazione.
