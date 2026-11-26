@@ -1,0 +1,43 @@
+/* Stile dei grafici dello storico (GraficoStorico.jsx) */
+
+.grafico-storico {
+  background: white;
+  border: 1px solid #d5ddd2;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.grafico-storico h3 {
+  margin-top: 0;
+}
+
+/* Una fila di bottoni; flex-wrap = se non c'è spazio (smartphone) vanno a capo */
+.grafico-bottoni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.grafico-bottoni button {
+  background: white;
+  border: 1px solid #d5ddd2;
+  border-radius: 16px;      /* bottoni "a pillola" */
+  padding: 6px 12px;
+  cursor: pointer;          /* manina al passaggio del mouse */
+  font: inherit;            /* stesso carattere del resto della pagina */
+}
+
+/* Il bottone scelto: pieno, verde, testo bianco */
+.grafico-bottoni button.scelto {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: white;
+}
+
+.grafico-nota {
+  font-size: 0.9rem;
+  color: #5f6b5f;
+  margin: 4px 0 8px;
+}

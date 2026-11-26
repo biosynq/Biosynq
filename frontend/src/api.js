@@ -79,3 +79,11 @@ export function caricaDettaglio(id) {
   // Il backtick ` permette di inserire la variabile nel testo: con id = 2 → '/api/v1/stazioni/2'
   return richiesta(`/api/v1/stazioni/${id}`)
 }
+
+// GET /api/v1/stazioni/{id}/misure?periodo=24h|7g|30g → i punti dei grafici (vedi PuntoGraficoDto):
+// [{ orario, umiditaSuolo, temperaturaAria, ..., pioggiaMm }, ...]
+// 24h = una misura per punto; 7g/30g = un punto per giorno con le medie.
+export function caricaMisure(id, periodo) {
+  // Dopo il "?" ci sono i parametri facoltativi: nel backend li legge @RequestParam.
+  return richiesta(`/api/v1/stazioni/${id}/misure?periodo=${periodo}`)
+}

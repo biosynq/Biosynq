@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
 import { caricaDettaglio } from '../api.js'
 import { etichette, valore, testoOffline, orarioItaliano } from '../logica/testi.js'
+import GraficoStorico from '../components/GraficoStorico.jsx'
 import './Stazione.css'
 
 function Stazione() {
@@ -153,6 +154,10 @@ function Stazione() {
           )
         })}
       </ul>
+
+      {/* Grafici dello storico: il componente chiede da solo le misure al backend.
+          Le colture gli servono per le linee tratteggiate di minimo e massimo. */}
+      <GraficoStorico idStazione={id} colture={dettaglio.colture} />
     </section>
   )
 }
