@@ -1,0 +1,6 @@
+// Copia questo file come "segreti.h" (nella stessa cartella dello sketch) e scrivi i valori veri.
+// Il file segreti.h NON va mai su GitHub: questo file invece si', perche' contiene solo i nomi.
+#pragma once
+
+// Password della rete Wi-Fi di configurazione "Stazione_Meteo_XXXX" (da 8 a 63 caratteri).
+#define AP_PASS_DEFAULT "scrivi-qui-la-password"
