@@ -94,4 +94,10 @@ public class RichiestaStazioneDto {
 
     @JsonProperty("npk_ok")
     private Boolean npkOk;
+
+    // true se questa lettura è stata chiesta dall'utente con "Misura ora" (comando forza_lettura),
+    // false se è una lettura normale a intervallo. Serve a contare le letture forzate (limite del piano).
+    // Boolean e non boolean: il firmware 1.0.0 non manda questo campo → arriva null → il service lo tratta come false.
+    // Il nome Java e la chiave JSON coincidono ("forzata"), quindi non serve @JsonProperty.
+    private Boolean forzata;
 }
