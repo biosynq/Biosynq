@@ -215,6 +215,10 @@ public class StazioneService {
             misura.setDhtOk(Boolean.TRUE.equals(richiesta.getDhtOk()));
             misura.setNpkOk(Boolean.TRUE.equals(richiesta.getNpkOk()));
 
+            // Lettura chiesta con "Misura ora"? Lo dice il firmware nel campo "forzata".
+            // Stesso trucco: firmware vecchio (campo assente → null) o false → false; solo true → true.
+            misura.setForzata(Boolean.TRUE.equals(richiesta.getForzata()));
+
             // Segnale e uptime al momento della misura (copiati così come sono).
             misura.setRssi(richiesta.getRssi());
             misura.setUptimeS(richiesta.getUptimeS());
