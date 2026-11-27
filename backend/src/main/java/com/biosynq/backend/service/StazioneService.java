@@ -3,10 +3,14 @@ package com.biosynq.backend.service;
 import com.biosynq.backend.dto.RichiestaStazioneDto;
 import com.biosynq.backend.dto.RispostaComandiDto;
 import com.biosynq.backend.dto.RispostaRegistrazioneDto;
+import com.biosynq.backend.entity.Coltura;
 import com.biosynq.backend.entity.Misura;
 import com.biosynq.backend.entity.Stazione;
+import com.biosynq.backend.entity.StazioneColtura;
 import com.biosynq.backend.entity.Utente;
+import com.biosynq.backend.repository.ColturaRepository;
 import com.biosynq.backend.repository.MisuraRepository;
+import com.biosynq.backend.repository.StazioneColturaRepository;
 import com.biosynq.backend.repository.StazioneRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
@@ -16,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;  // "Tutto o ni
 import org.springframework.web.server.ResponseStatusException;  // Eccezione che Spring trasforma direttamente in una risposta HTTP con quel codice.
 
 import java.time.OffsetDateTime;  // Data + ora + fuso orario: stesso tipo della colonna "ultimo_contatto" (timestamptz).
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 // Logica dei pacchetti che arrivano dalle stazioni ESP32 (registrazione, heartbeat, dati).
@@ -36,6 +42,15 @@ public class StazioneService {
     // Servizio AI per generare suggerimenti automatici quando una misura è critica (GIALLO / ROSSO).
     private final SuggerimentoService suggerimentoService;
 
+    // Tabella ponte "stazioni_colture": quali colture sono associate a una stazione (solo gli id).
+    private final StazioneColturaRepository stazioneColturaRepository;
+
+    // Tabella "colture": nome e soglie (umidità, pH, temperatura, gelo) di ogni coltura.
+    private final ColturaRepository colturaRepository;
+
+    // Calcolo del colore della stazione (VERDE / GIALLO / ROSSO / SCONOSCIUTO), scritto da Francesco.
+    private final StatoService statoService;
+
     // ===== Limiti BE-2: un valore fuori da questi intervalli è un errore del sensore =====
     // Sono i limiti FISICI di misura dei sensori, non quelli agronomici (quelli stanno nella tabella colture).
     // Un valore fuori limite si salva come NULL: la riga della misura si salva comunque.
@@ -50,11 +65,16 @@ public class StazioneService {
     // Iniezione delle dipendenze tramite costruttore: all'avvio Spring crea
     // i repository e li passa qui. Noi non scriviamo mai "new StazioneService(...)".
     public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository,
-                           MisuraRepository misuraRepository, SuggerimentoService suggerimentoService) {
+                           MisuraRepository misuraRepository, SuggerimentoService suggerimentoService,
+                           StazioneColturaRepository stazioneColturaRepository,
+                           ColturaRepository colturaRepository, StatoService statoService) {
         this.stazioneRepository = stazioneRepository;
         this.utenteRepository = utenteRepository;
         this.misuraRepository = misuraRepository;
         this.suggerimentoService = suggerimentoService;
+        this.stazioneColturaRepository = stazioneColturaRepository;
+        this.colturaRepository = colturaRepository;
+        this.statoService = statoService;
     }
 
     // Gestisce il pacchetto "registrazione" dell'ESP32.
@@ -277,6 +297,24 @@ public class StazioneService {
             return null;
         }
         return valore;
+    }
+
+    // Restituisce le colture (con le loro soglie) associate a una stazione.
+    // Serve a StatoService: il colore della stazione dipende dalle soglie delle SUE colture.
+    // Esempio: stazione 1 con Olivo e Vite → [Coltura{Olivo...}, Coltura{Vite...}]
+    private List<Coltura> coltureDellaStazione(Long idStazione) {
+
+        // 1) Righe della tabella ponte: ognuna contiene solo la coppia (id_stazione, id_coltura).
+        //    SELECT * FROM stazioni_colture WHERE id_stazione = ?
+        List<Long> idColture = new ArrayList<>();
+        for (StazioneColtura riga : stazioneColturaRepository.findByIdStazione(idStazione)) {
+            idColture.add(riga.getIdColtura());   // ci teniamo solo l'id della coltura
+        }
+
+        // 2) Dagli id alle colture complete (nome + soglie), con una sola query:
+        //    SELECT * FROM colture WHERE id_coltura IN (...)
+        //    Se la lista è vuota (stazione senza colture) restituisce una lista vuota.
+        return colturaRepository.findAllById(idColture);
     }
 
     // Controlla che chi manda heartbeat o dati sia davvero una stazione registrata:
