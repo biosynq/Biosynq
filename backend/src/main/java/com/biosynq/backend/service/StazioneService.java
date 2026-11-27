@@ -193,6 +193,8 @@ public class StazioneService {
 
             // INSERT nella tabella misure.
             misuraRepository.save(misura);
+            // Analisi automatica della misura appena salvata: se qualche valore è critico (GIALLO / ROSSO)
+            // logica nel servizio SuggerimentoService.
             suggerimentoService.analisiAutomatica(stazione, misura);
         }
 

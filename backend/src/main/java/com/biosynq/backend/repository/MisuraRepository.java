@@ -17,6 +17,12 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
     // Optional perché una stazione appena attivata potrebbe non aver ancora mandato misure.
     Optional<Misura> findFirstByIdStazioneOrderByDataRicezioneDesc(Long idStazione);
 
+    // Le ultime 2 misure ricevute da una stazione, dalla più recente alla più vecchia.
+    // SELECT * FROM misure WHERE id_stazione = ? ORDER BY data_ricezione DESC LIMIT 2
+    // Serve all'AI automatica per verificare che uno stato critico (GIALLO o ROSSO)
+    // sia confermato per almeno 2 letture consecutive prima di chiamare Gemini.
+    List<Misura> findTop2ByIdStazioneOrderByDataRicezioneDesc(Long idStazione);
+
     // Somma degli scatti del pluviometro ricevuti DOPO un certo istante (es. "24 ore fa").
     // I mm si calcolano poi nel service: scatti × mm_per_scatto della stazione.
     // Con il nome del metodo non si può fare una SOMMA, quindi la query la scriviamo noi con @Query.

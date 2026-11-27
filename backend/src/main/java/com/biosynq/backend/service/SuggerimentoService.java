@@ -109,25 +109,50 @@ public class SuggerimentoService {
         return eseguiAnalisiAi(stazione, ultimaMisura, colture, "MANUALE");
     }
 
-    // 3) Analisi automatica: viene chiamato quando arriva una nuova misura dalla stazione, parte solo se lo stato è critico 
+    
+// =====================================================================
+// ANALISI AUTOMATICA: forse da eliminare
+
+    // 3) ANALISI AUTOMATICA: viene chiamato quando arriva una nuova misura dalla stazione, parte solo se lo stato è critico 
     // e supera il controllo del cooldown.
+    // È void perché gira in background (@Async) e salva direttamente il consiglio nel database senza bloccare l'ESP32.
     @Async
-    public Optional<Suggerimento> analisiAutomatica(Stazione stazione, Misura misura){
+    public void analisiAutomatica(Stazione stazione, Misura misura){
 
         List<Coltura> colture = colturaDellaStazione(stazione.getIdStazione());
         RisultatoStato risultato = statoService.statoStazione(misura, colture);
         String statoAttuale = risultato.stato();
 
-        // Filtro 1: stato Verde o SCONOSCIUTO → non serve fare l'analisi automatica
+        // Filtro 1: stato Verde o SCONOSCIUTO → non serve fare l'analisi automatica (return; esce subito dal metodo void)
         if (!"GIALLO".equals(statoAttuale) && !"ROSSO".equals(statoAttuale)) {
-            return Optional.empty();
+            return;
+        }
+
+        // Filtro 1-bis (Conferma su 2 misure consecutive): per evitare falsi allarmi dovuti a uno sbalzo isolato del sensore,
+        // l'analisi parte solo se anche la misura immediatamente precedente aveva lo stesso stato critico
+        // (2 misure GIALLE di fila per il GIALLO, oppure 2 misure ROSSE di fila per il ROSSO).
+        // Cerchiamo tra le ultime 2 misure del DB la prima che ha id_misura diverso da quella appena arrivata:
+        // così siamo sicuri al 100% di prendere SEMPRE la penultima misura vera (anche con @Async)!
+        List<Misura> ultimeDueMisure = misuraRepository.findTop2ByIdStazioneOrderByDataRicezioneDesc(stazione.getIdStazione());
+        Misura penultimaMisura = null;
+        for (Misura m : ultimeDueMisure) {
+            if (!m.getIdMisura().equals(misura.getIdMisura())) {
+                penultimaMisura = m;
+                break;
+            }
+        }
+        if (penultimaMisura == null) {
+            return; // C'è solo 1 misura nel DB: aspettiamo la seconda lettura per confermare l'anomalia.
+        }
+        String statoPenultimaMisura = statoService.statoStazione(penultimaMisura, colture).stato();
+        if (!statoAttuale.equals(statoPenultimaMisura)) {
+            return; // È solo la 1ª misura in questo stato (es. appena passata da VERDE a GIALLO o da GIALLO a ROSSO): aspettiamo la 2ª consecutiva.
         }
 
         // Filtro 2 (Cooldown intelligente): controlliamo l'ultima analisi AUTOMATICA di questa stazione.
-        // Se siamo ancora dentro le 6 ore di cooldown E lo stato è rimasto lo stesso (es. era GIALLO ed è ancora GIALLO,
-        // oppure era ROSSO ed è ancora ROSSO), blocchiamo l'esecuzione per non ripetere lo stesso consiglio.
-        // Se invece lo stato è CAMBIATO (da GIALLO a ROSSO perché peggiora, oppure da ROSSO a GIALLO perché sta migliorando),
-        // scavalchiamo il cooldown e facciamo subito una nuova analisi!
+        // Durante le 6 ore di cooldown blocchiamo l'esecuzione per consumare meno chiamate all'AI
+        // (sia se lo stato è rimasto uguale, sia se è migliorato da ROSSO a GIALLO).
+        // L'unica eccezione che scavalca il cooldown è il PEGGIORAMENTO da GIALLO a ROSSO!
         Optional<Suggerimento> ultimaAnalisiAutomatica = suggerimentoRepository.findFirstByIdStazioneAndTipoAnalisiOrderByDataCreazioneDesc(stazione.getIdStazione(), "AUTOMATICA");
 
         if(ultimaAnalisiAutomatica.isPresent()){
@@ -135,17 +160,17 @@ public class SuggerimentoService {
             OffsetDateTime fineCooldown = precedente.getDataCreazione().plusHours(ORE_COOLDOWN_AUTOMATICA);
             boolean ancoraInCooldown = OffsetDateTime.now().isBefore(fineCooldown);
 
-            // Controlliamo se nell'ultima analisi automatica lo stato calcolato era uguale a quello di adesso.
-            // Usiamo objectMapper.readTree invece di .contains() perché PostgreSQL nelle colonne JSONB
-            // aggiunge uno spazio dopo i due punti ("statoCalcolato": "ROSSO").
+            // Leggiamo lo stato dell'ultima analisi automatica dal JSONB (usando objectMapper.readTree).
             String statoPrecedente = estraiStatoDaJson(precedente.getParametriPassati());
-            boolean stessoStatoPrecedente = statoAttuale.equals(statoPrecedente);
-            if (ancoraInCooldown && stessoStatoPrecedente) {
-                return Optional.empty();
+            boolean peggiorataDaGialloARosso = "GIALLO".equals(statoPrecedente) && "ROSSO".equals(statoAttuale);
+
+            if (ancoraInCooldown && !peggiorataDaGialloARosso) {
+                return;
             }
         }
 
-        return Optional.of(eseguiAnalisiAi(stazione, misura, colture, "AUTOMATICA"));
+        // Chiama Gemini e salva il nuovo suggerimento automatico nel database.
+        eseguiAnalisiAi(stazione, misura, colture, "AUTOMATICA");
     }
 
     // =====================================================================
