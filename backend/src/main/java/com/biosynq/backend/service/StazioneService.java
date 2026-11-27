@@ -106,6 +106,14 @@ public class StazioneService {
         if (stazioneTrovata.isPresent()) {
             // Sì: riusiamo la stessa riga, quindi lo STESSO id_stazione (regola del protocollo).
             stazione = stazioneTrovata.get();
+
+            // C13: la stazione esiste ma appartiene a un ALTRO utente → 403 Forbidden, niente token.
+            // Senza questo controllo chi conosce il MAC di una scheda altrui (il MAC non è un segreto: viaggia in chiaro sulla rete Wi-Fi)
+            // potrebbe registrarla con la propria api_key, ricevere un token valido e "rubarla".
+            // Long.equals e non "==": con gli oggetti Long "==" confronta gli indirizzi in memoria, non i numeri.
+            if (!stazione.getIdUtente().equals(utente.getIdUtente())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "stazione registrata da un altro utente");
+            }
         } else {
             // No: prima registrazione di questa scheda → nuova riga.
             // stato_registrazione parte da IN_ATTESA e gli intervalli da 1 h / 60 s (default dell'entity).
