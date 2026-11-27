@@ -213,6 +213,15 @@ public class StazioneService {
 
             // INSERT nella tabella misure.
             misuraRepository.save(misura);
+
+            // Colore della stazione (VERDE / GIALLO / ROSSO / SCONOSCIUTO) calcolato sulla misura appena salvata,
+            // confrontandola con le soglie delle colture della stazione (regola di Francesco in StatoService).
+            // r.stato() = il colore, r.causa() = la frase che lo spiega (es. "rischio gelo, temperatura del suolo -1.5"), null se è tutto VERDE.
+            StatoService.RisultatoStato r = statoService.statoStazione(misura, coltureDellaStazione(stazione.getIdStazione()));
+            stazione.setStato(r.stato());
+            stazione.setCausaStato(r.causa());
+            // Niente save qui: lo fa aggiornaContattoERispondi al punto 3, insieme a ultimo_contatto (un solo UPDATE).
+
             // Analisi automatica della misura appena salvata: se qualche valore è critico (GIALLO / ROSSO)
             // logica nel servizio SuggerimentoService.
             suggerimentoService.analisiAutomatica(stazione, misura);
