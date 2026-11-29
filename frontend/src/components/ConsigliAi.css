@@ -1,0 +1,42 @@
+/* Stile dei consigli dell'AI (ConsigliAi.jsx): stesso riquadro dei grafici */
+
+.consigli-ai {
+  background: white;
+  border: 1px solid #d5ddd2;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.consigli-ai h3 {
+  margin-top: 0;
+}
+
+/* Un consiglio: bordo sinistro spesso, colorato secondo l'urgenza (come le carte) */
+.consiglio {
+  border: 1px solid #d5ddd2;
+  border-left: 6px solid #9e9e9e;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.urgenza-info       { border-left-color: #1565c0; }  /* blu: solo informazione */
+.urgenza-attenzione { border-left-color: #f9a825; }  /* giallo */
+.urgenza-pericolo   { border-left-color: #c62828; }  /* rosso */
+
+.consiglio h4 {
+  margin: 4px 0;
+}
+
+/* Testi secondari: riga in alto (urgenza, tipo, data) e dati usati */
+.consiglio-info,
+.consiglio-dati {
+  font-size: 0.9rem;
+  color: #5f6b5f;
+  margin: 0;
+}
+
+.consiglio-dati {
+  margin-top: 8px;
+}

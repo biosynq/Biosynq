@@ -6,6 +6,7 @@ import { useParams, useNavigate, Link } from 'react-router'
 import { caricaDettaglio } from '../api.js'
 import { etichette, valore, testoOffline, orarioItaliano } from '../logica/testi.js'
 import GraficoStorico from '../components/GraficoStorico.jsx'
+import ConsigliAi from '../components/ConsigliAi.jsx'
 import './Stazione.css'
 
 function Stazione() {
@@ -158,6 +159,9 @@ function Stazione() {
       {/* Grafici dello storico: il componente chiede da solo le misure al backend.
           Le colture gli servono per le linee tratteggiate di minimo e massimo. */}
       <GraficoStorico idStazione={id} colture={dettaglio.colture} />
+
+      {/* Consigli dell'AI: anche questo componente chiede da solo i dati al backend */}
+      <ConsigliAi idStazione={id} />
     </section>
   )
 }

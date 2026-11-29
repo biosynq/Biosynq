@@ -87,3 +87,10 @@ export function caricaMisure(id, periodo) {
   // Dopo il "?" ci sono i parametri facoltativi: nel backend li legge @RequestParam.
   return richiesta(`/api/v1/stazioni/${id}/misure?periodo=${periodo}`)
 }
+
+// GET /api/v1/stazioni/{id}/suggerimenti → i consigli dell'AI della stazione, dal più recente
+// (endpoint di Mirko, SuggerimentoController). Ogni consiglio:
+// { tipoAnalisi, urgenza, titolo, testo, parametriPassati, dataCreazione, ... }
+export function caricaSuggerimenti(id) {
+  return richiesta(`/api/v1/stazioni/${id}/suggerimenti`)
+}
