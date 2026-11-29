@@ -64,11 +64,11 @@ function ConsigliAi({ idStazione }) {
       <h3>Consigli dell'AI</h3>
 
       {/* Stessi tre casi del grafico: errore, caricamento, nessun consiglio */}
-      {errore && <p className="messaggio-errore">{errore}</p>}
-      {!errore && consigli === null && <p>Caricamento dei consigli…</p>}
+      {errore && <p className="messaggio-errore">{errore}</p>}    {/* se c'è errore da messaggio di errore */}
+      {!errore && consigli === null && <p>Caricamento dei consigli…</p>}    {/* se non c'è l'errore ma i consigli sono = null, mostra messaggio di caricamento */}
       {!errore && consigli !== null && consigli.length === 0 && (
         <p>Ancora nessun consiglio: l'AI interviene quando un valore esce dalle soglie.</p>
-      )}
+      )}    {/* se onn c'è errore e nessun consiglio, avverte che non ci sono consigli*/}
 
       {!errore && consigli !== null && consigli.map((c) => {
         const datiUsati = leggiDatiUsati(c.parametriPassati)
