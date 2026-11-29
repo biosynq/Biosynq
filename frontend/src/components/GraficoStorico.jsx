@@ -106,11 +106,23 @@ function GraficoStorico({ idStazione, colture }) {
     }
     carica()
     // La funzione restituita la chiama React PRIMA di rieseguire l'effetto (cioè al clic
-    // successivo) o quando il grafico sparisce: segna la vecchia richiesta come da ignorare.
+    // successivo) o quando il grafico sparisce: segna la vecchia richiesta come da ignorare (cioè annullata==true)
     return () => {
       annullata = true
     }
-  }, [idStazione, periodo])
+  }, [idStazione, periodo]) //chiede i dati al backend quando cambia il periodo o la stazione
+
+  // Clic su un bottone del periodo.
+  function cambiaPeriodo(valore) {
+    // Stesso periodo già scelto: non parte nessuna richiesta, quindi non tocchiamo niente
+    // (altrimenti resterebbe "Caricamento…" per sempre).
+    if (valore === periodo) {
+      return
+    }
+    setErrore('')      // dimentica l'errore di prima, altrimenti il grafico non ricompare più
+    setPunti(null)     // butta i punti vecchi: compare "Caricamento…" invece del periodo precedente
+    setPeriodo(valore) // fa ripartire lo useEffect qui sopra, che chiede i dati nuovi
+  }
 
   // Il grafico della scheda scelta e le sue soglie (null se non ne ha)
   const grafico = grafici[scheda]
@@ -144,7 +156,7 @@ function GraficoStorico({ idStazione, colture }) {
           [['24h', '24 ore'], ['7g', '7 giorni'], ['30g', '30 giorni']] */}
       <div className="grafico-bottoni">
         {Object.entries(periodi).map(([valore, testo]) => (
-          <button key={valore} className={valore === periodo ? 'scelto' : ''} onClick={() => setPeriodo(valore)}>
+          <button key={valore} className={valore === periodo ? 'scelto' : ''} onClick={() => cambiaPeriodo(valore)}>
             {testo}
           </button>
         ))}
@@ -154,12 +166,12 @@ function GraficoStorico({ idStazione, colture }) {
       {periodo !== '24h' && <p className="grafico-nota">Medie giornaliere (pioggia: totale del giorno)</p>}
 
       {/* Tre casi prima del grafico: errore, caricamento, nessun dato */}
-      {errore && <p className="messaggio-errore">{errore}</p>}
-      {!errore && punti === null && <p>Caricamento del grafico…</p>}
-      {!errore && punti !== null && punti.length === 0 && <p>Nessuna misura in questo periodo.</p>}
+      {errore && <p className="messaggio-errore">{errore}</p>}    {/* se l'errore c'è, mostra l'errore */}
+      {!errore && punti === null && <p>Caricamento del grafico…</p>}    {/* se l'errore non c'è ma i dati sono null, mostra la scritta di caricamento dati*/}
+      {!errore && punti !== null && punti.length === 0 && <p>Nessuna misura in questo periodo.</p>}   {/* se l'errore non c'è, i dati non sono null, ma non ci sono, cioè lenght=0, mostra messaggio di assenza dati */}
 
       {!errore && punti !== null && punti.length > 0 && (
-        <ResponsiveContainer width="100%" height={280}>
+        <ResponsiveContainer width="100%" height={280}>   
           {/* ComposedChart = grafico che accetta sia linee sia barre (la pioggia è a barre) */}
           <ComposedChart data={punti}>
             <CartesianGrid strokeDasharray="3 3" />
@@ -176,7 +188,7 @@ function GraficoStorico({ idStazione, colture }) {
             {/* La legenda (i nomi colorati) serve solo se ci sono più linee */}
             {grafico.serie.length > 1 && <Legend />}
 
-            {/* Linee tratteggiate del minimo e del massimo della coltura.
+            {/* Linee tratteggiate del minimo e del massimo della coltura, calcolate con la funzione sogliaComune
                 ifOverflow="extendDomain" = allarga l'asse se serve, così si vedono sempre.
                 position = dove scrivere "min"/"max": a destra, appena SOPRA il minimo e appena
                 SOTTO il massimo (cioè dentro la zona buona), così non si sovrappone alle date. */}
