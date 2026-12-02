@@ -1,0 +1,15 @@
+/* Menu in alto: link e bottone su una riga, con un po' di spazio tra loro */
+.menu {
+  display: flex;        /* i figli uno accanto all'altro */
+  align-items: center;  /* allineati a metà altezza (il bottone è più alto dei link) */
+  gap: 16px;            /* spazio tra un elemento e l'altro (al posto dei vecchi " | ") */
+  min-height: 32px;     /* il menu ha la stessa altezza anche quando è vuoto: la pagina non "salta" */
+}
+
+.menu a {
+  color: var(--verde);
+}
+
+.menu-saluto {
+  margin-left: auto;    /* spinge il saluto (e il bottone Esci dopo di lui) tutto a destra */
+}

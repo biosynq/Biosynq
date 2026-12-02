@@ -1,31 +1,56 @@
+// Strumenti di React
+import { useEffect, useState } from 'react'
 // Strumenti di React Router
-import { BrowserRouter, Routes, Route, Link } from 'react-router'
+import { BrowserRouter, Routes, Route } from 'react-router'
+
+import { chiSonoIo } from './api.js'
+import Menu from './components/Menu.jsx'
 
 // Le pagine dell'app
 import Home from './pages/Home.jsx'
 import Stazione from './pages/Stazione.jsx'
 import Login from './pages/Login.jsx'
+import Registrazione from './pages/Registrazione.jsx'
 
 // App = fa da centralino e sceglie quale pagina mostrare
 function App() {
+  // Chi è entrato. Tre valori possibili:
+  //   undefined = non lo sappiamo ancora (aspettiamo la risposta del backend)
+  //   null      = nessuno è entrato
+  //   oggetto   = il profilo dell'utente ({ idUtente, nomeUtente, email, ... })
+  // Sta qui in App perché serve a più parti: al Menu (per i link) e a Login/Registrazione (per avvisare).
+  const [utente, setUtente] = useState(undefined)
+
+  // All'apertura del sito chiediamo al backend "chi sono io?" (GET /api/v1/auth/me).
+  // Il JavaScript non può leggere il cookie (è HttpOnly): solo il backend sa se è valido.
+  // [] = una volta sola, quando App compare.
+  useEffect(() => {
+    async function controlla() {
+      try {
+        setUtente(await chiSonoIo())   // 200 → c'è qualcuno
+      } catch {
+        setUtente(null)                // 401 (o server spento) → nessuno
+      }
+    }
+    controlla()
+  }, [])
+
   return (
     // BrowserRouter tiene d'occhio l'indirizzo nella barra del browser
     <BrowserRouter>
       <main>
         {/* Parte fissa: si vede in TUTTE le pagine */}
         <h1>BIOSYNQ</h1>
-        <nav>
-          {/* Link al posto di <a>: cambia pagina senza ricaricare (SPA) */}
-          <Link to="/">Home</Link> |{' '}
-          <Link to="/login">Login</Link>
-        </nav>
+        <Menu utente={utente} setUtente={setUtente} />
 
         {/* Parte che cambia: Routes mostra solo la Route che corrisponde all'indirizzo */}
         <Routes>
           <Route path="/" element={<Home />} />
           {/* :id = parte variabile dell'indirizzo (/stazione/1, /stazione/2, ...) */}
           <Route path="/stazione/:id" element={<Stazione />} />
-          <Route path="/login" element={<Login />} />
+          {/* Login e Registrazione ricevono setUtente per avvisare App quando qualcuno entra */}
+          <Route path="/login" element={<Login setUtente={setUtente} />} />
+          <Route path="/registrazione" element={<Registrazione setUtente={setUtente} />} />
         </Routes>
 
         <footer>

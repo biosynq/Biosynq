@@ -1,0 +1,53 @@
+// Menu in alto, uguale in tutte le pagine. Cambia a seconda di chi è entrato:
+//   nessuno  →  Accedi | Registrati
+//   Mario    →  Home | Ciao, Mario | Esci
+// Non chiede niente al backend: riceve da App chi è entrato (prop utente).
+import { Link, useNavigate } from 'react-router'
+import { logout } from '../api.js'
+import './Menu.css'
+
+// utente    = il profilo di chi è entrato (null = nessuno, undefined = non lo sappiamo ancora)
+// setUtente = la funzione di App per cambiarlo (serve all'uscita)
+function Menu({ utente, setUtente }) {
+  // Qui useNavigate funziona perché Menu sta DENTRO <BrowserRouter> (vedi App.jsx).
+  const vaiA = useNavigate()
+
+  async function esci() {
+    try {
+      // Il backend butta la sessione: il cookie non vale più.
+      await logout()
+    } finally {
+      // In ogni caso (anche con il server spento) il sito dimentica l'utente e va al login.
+      setUtente(null)
+      vaiA('/login')
+    }
+  }
+
+  // Finché App non ha ricevuto la risposta di "chi sono io?" non mostriamo nessun link:
+  // altrimenti per un attimo comparirebbe "Accedi" anche a chi è già entrato.
+  if (utente === undefined) {
+    return <nav className="menu" />
+  }
+
+  // Nessuno è entrato.
+  if (utente === null) {
+    return (
+      <nav className="menu">
+        <Link to="/login">Accedi</Link>
+        <Link to="/registrazione">Registrati</Link>
+      </nav>
+    )
+  }
+
+  // Qualcuno è entrato: utente è il ProfiloDto del backend (idUtente, nomeUtente, email...).
+  return (
+    <nav className="menu">
+      <Link to="/">Home</Link>
+      <span className="menu-saluto">Ciao, {utente.nomeUtente}</span>
+      {/* type="button": è un bottone normale, non l'invio di un modulo */}
+      <button type="button" onClick={esci}>Esci</button>
+    </nav>
+  )
+}
+
+export default Menu

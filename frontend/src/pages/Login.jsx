@@ -2,10 +2,11 @@
 // Quando l'utente preme "Accedi" chiama login() di api.js (POST /api/v1/auth/login):
 // se va bene il browser riceve il cookie e si va alla Home, altrimenti compare un messaggio.
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { login } from '../api.js'
 
-function Login() {
+// setUtente arriva da App: serve ad avvisarla che qualcuno è entrato (così il menu cambia).
+function Login({ setUtente }) {
   // Cosa ha scritto l'utente nelle due caselle (all'inizio vuote).
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,8 +32,10 @@ function Login() {
     setErrore('')
     setInInvio(true)
     try {
-      await login(email, password)
+      // Il backend risponde con il profilo (ProfiloDto): lo passiamo ad App.
+      const profilo = await login(email, password)
       // Arrivati qui il login è andato bene e il browser ha già il cookie.
+      setUtente(profilo)
       vaiA('/')
     } catch (e) {
       // 401 = email o password errati; per gli altri casi (server spento...) usiamo il messaggio dell'errore.
@@ -85,6 +88,10 @@ function Login() {
           {inInvio ? 'Accesso in corso…' : 'Accedi'}
         </button>
       </form>
+
+      <p>
+        Non hai un account? <Link to="/registrazione">Registrati</Link>
+      </p>
     </section>
   )
 }

@@ -56,6 +56,18 @@ export function login(email, password) {
   })
 }
 
+// POST /api/v1/auth/registrazione → crea l'utente (201) e restituisce il suo profilo.
+// ATTENZIONE: il backend NON fa entrare l'utente (niente cookie): il login va fatto dopo.
+// 409 = esiste già un account con questa email; 400 = dati non validi (es. password corta).
+export function registrazione(nomeUtente, email, password) {
+  return richiesta('/api/v1/auth/registrazione', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    // I nomi dei campi devono essere uguali a quelli di RegistrazioneDto nel backend.
+    body: JSON.stringify({ nomeUtente, email, password }),
+  })
+}
+
 // GET /api/v1/auth/me → il profilo dell'utente loggato, oppure 401 se non lo è.
 export function chiSonoIo() {
   return richiesta('/api/v1/auth/me')
