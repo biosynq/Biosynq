@@ -120,62 +120,81 @@ function Stazione() {
         {misura && misura.npkOk === false && <p>Sonda del suolo non disponibile</p>}
       </div>
 
-      {misura === null ? (
-        <p>Questa stazione non ha ancora inviato misure.</p>
-      ) : (
-        <>
-          {/* Lo stesso componente usato 3 volte, come le carte della Home.
-              spento = stazione offline → tachimetri grigi (i valori sono vecchi, non attuali). */}
-          <div className="stazione-tachimetri">
-            {tachimetri.map((t) => (
-              <Tachimetro key={t.nome} nome={t.nome} valore={t.valore} unita={t.unita}
-                soglia={t.soglia} spento={carta.offline} />
-            ))}
-          </div>
+      {/* DUE COLONNE (D7): a sinistra valori e grafici, a destra l'AI.
+          Le colonne le crea il CSS (.stazione-griglia); qui il JSX dice solo cosa va in quale colonna. */}
+      <div className="stazione-griglia">
 
-          {/* join(' · ') unisce i pezzi in una sola riga: "temp. suolo 12.8 °C · umidità aria 64.3% · ..." */}
-          <p className="stazione-altri-valori">
-            <strong>Altri valori:</strong> {altriValori.join(' · ')}
-          </p>
+        {/* Colonna di sinistra */}
+        <div>
+          {misura === null ? (
+            <p>Questa stazione non ha ancora inviato misure.</p>
+          ) : (
+            <>
+              {/* Lo stesso componente usato 3 volte, come le carte della Home.
+                  spento = stazione offline → tachimetri grigi (i valori sono vecchi, non attuali). */}
+              <div className="stazione-tachimetri">
+                {tachimetri.map((t) => (
+                  <Tachimetro key={t.nome} nome={t.nome} valore={t.valore} unita={t.unita}
+                    soglia={t.soglia} spento={carta.offline} />
+                ))}
+              </div>
+
+              {/* join(' · ') unisce i pezzi in una sola riga: "temp. suolo 12.8 °C · umidità aria 64.3% · ..." */}
+              <p className="stazione-altri-valori">
+                <strong>Altri valori:</strong> {altriValori.join(' · ')}
+              </p>
+            </>
+          )}
+
+          {/* Grafici dello storico: il componente chiede da solo le misure al backend.
+              Le colture gli servono per le linee tratteggiate di minimo e massimo. */}
+          <GraficoStorico idStazione={id} colture={dettaglio.colture} />
+
+          {/* Nutrienti e colture stanno ANCHE LORO a sinistra, sotto i grafici: così la colonna di
+              sinistra si allunga e non resta un buco quando il consiglio dell'AI è lungo.
+              (Nel pezzo (c) diventeranno da aprire con un clic.) */}
 
           {/* Impegno dello stato dell'arte: NPK presentato come indicativo
               (la sonda li stima dalla conducibilità, non li misura davvero) */}
-          <h3>Nutrienti (valori indicativi)</h3>
-          <ul className="stazione-valori">
-            <li><span>Azoto (N)</span><strong>{valore(misura.azoto, ' mg/kg')}</strong></li>
-            <li><span>Fosforo (P)</span><strong>{valore(misura.fosforo, ' mg/kg')}</strong></li>
-            <li><span>Potassio (K)</span><strong>{valore(misura.potassio, ' mg/kg')}</strong></li>
+          {misura !== null && (
+            <>
+              <h3>Nutrienti (valori indicativi)</h3>
+              <ul className="stazione-valori">
+                <li><span>Azoto (N)</span><strong>{valore(misura.azoto, ' mg/kg')}</strong></li>
+                <li><span>Fosforo (P)</span><strong>{valore(misura.fosforo, ' mg/kg')}</strong></li>
+                <li><span>Potassio (K)</span><strong>{valore(misura.potassio, ' mg/kg')}</strong></li>
+              </ul>
+            </>
+          )}
+
+          {/* Le colture una per una (D4): ognuna con il suo colore, la causa e i valori ideali */}
+          <h3>Colture</h3>
+          <ul className="stazione-colture">
+            {dettaglio.colture.map((c) => {
+              // Senza misure non c'è un colore da mostrare: SCONOSCIUTO → "Stato non disponibile"
+              const statoColtura = c.stato.toLowerCase()
+              return (
+                <li key={c.coltura.idColtura} className={`stazione-coltura stazione-${statoColtura}`}>
+                  <strong>{c.coltura.nomeColtura}</strong>
+                  <span className="stazione-etichetta">{etichette[statoColtura]}</span>
+                  {c.causa && <p>{c.causa}</p>}
+                  <p className="stazione-secondario">
+                    Ideale: umidità suolo {c.coltura.umidSuoloMin}–{c.coltura.umidSuoloMax}%,
+                    pH {c.coltura.phMin}–{c.coltura.phMax},
+                    aria {c.coltura.tempAriaMin}–{c.coltura.tempAriaMax} °C
+                  </p>
+                </li>
+              )
+            })}
           </ul>
-        </>
-      )}
+        </div>
 
-      {/* Le colture una per una (D4): ognuna con il suo colore, la causa e i valori ideali */}
-      <h3>Colture</h3>
-      <ul className="stazione-colture">
-        {dettaglio.colture.map((c) => {
-          // Senza misure non c'è un colore da mostrare: SCONOSCIUTO → "Stato non disponibile"
-          const statoColtura = c.stato.toLowerCase()
-          return (
-            <li key={c.coltura.idColtura} className={`stazione-coltura stazione-${statoColtura}`}>
-              <strong>{c.coltura.nomeColtura}</strong>
-              <span className="stazione-etichetta">{etichette[statoColtura]}</span>
-              {c.causa && <p>{c.causa}</p>}
-              <p className="stazione-secondario">
-                Ideale: umidità suolo {c.coltura.umidSuoloMin}–{c.coltura.umidSuoloMax}%,
-                pH {c.coltura.phMin}–{c.coltura.phMax},
-                aria {c.coltura.tempAriaMin}–{c.coltura.tempAriaMax} °C
-              </p>
-            </li>
-          )
-        })}
-      </ul>
-
-      {/* Grafici dello storico: il componente chiede da solo le misure al backend.
-          Le colture gli servono per le linee tratteggiate di minimo e massimo. */}
-      <GraficoStorico idStazione={id} colture={dettaglio.colture} />
-
-      {/* Consigli dell'AI: anche questo componente chiede da solo i dati al backend */}
-      <ConsigliAi idStazione={id} />
+        {/* Colonna di destra. <aside> = tag HTML per un contenuto "a lato" (come <nav>, non fa nulla da solo) */}
+        <aside>
+          {/* Consigli dell'AI: anche questo componente chiede da solo i dati al backend */}
+          <ConsigliAi idStazione={id} />
+        </aside>
+      </div>
     </section>
   )
 }

@@ -95,6 +95,11 @@ function ConsigliAi({ idStazione }) {
     }
   }
 
+  // Si mostra SOLO l'ultimo consiglio (deciso da Francesco il 2/12: i vecchi non servono all'agricoltore).
+  // L'elenco arriva già dal più recente (ordine deciso dal backend).
+  // slice(0, 1) = un array NUOVO con solo il primo elemento (dalla posizione 0 fino alla 1 esclusa).
+  const daMostrare = consigli === null ? [] : consigli.slice(0, 1)
+
   return (
     <div className="consigli-ai">
       <h3>Consigli dell'AI</h3>
@@ -113,7 +118,7 @@ function ConsigliAi({ idStazione }) {
         <p>Ancora nessun consiglio: l'AI interviene quando un valore esce dalle soglie.</p>
       )}    {/* se onn c'è errore e nessun consiglio, avverte che non ci sono consigli*/}
 
-      {!errore && consigli !== null && consigli.map((c) => {
+      {!errore && daMostrare.map((c) => {
         const datiUsati = leggiDatiUsati(c.parametriPassati)
         return (
           // La classe con l'urgenza in minuscolo colora il bordo (urgenza-attenzione, ...)

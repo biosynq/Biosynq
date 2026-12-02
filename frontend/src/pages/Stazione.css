@@ -69,6 +69,24 @@
   padding: 0;
 }
 
+/* Le due colonne (D7). grid-template-columns = quanto è larga ogni colonna:
+   1fr = "tutto lo spazio che resta" (sinistra), 340px = larghezza fissa (destra, l'AI).
+   align-items: start = ogni colonna alta quanto il suo contenuto (non stirata). */
+.stazione-griglia {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+/* @media = regole che valgono SOLO a una condizione: qui schermi larghi al massimo 900px
+   (telefono, tablet). Una sola colonna: l'AI va sotto i grafici, stesso ordine del JSX. */
+@media (max-width: 900px) {
+  .stazione-griglia {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Riga "Altri valori" sotto i tachimetri, centrata come loro */
 .stazione-altri-valori {
   text-align: center;
