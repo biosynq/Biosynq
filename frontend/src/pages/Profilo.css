@@ -1,0 +1,36 @@
+/* Dati del profilo su due colonne: nome a sinistra, valore a destra */
+.profilo-dati {
+  display: grid;
+  grid-template-columns: max-content 1fr;  /* prima colonna larga quanto la scritta più lunga */
+  gap: 6px 16px;                           /* 6px tra le righe, 16px tra le colonne */
+}
+
+.profilo-dati dt {
+  font-weight: bold;
+}
+
+.profilo-dati dd {
+  margin: 0;   /* il browser di default sposta <dd> a destra */
+}
+
+/* Chiave e bottone Copia sulla stessa riga */
+.profilo-chiave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;        /* sul telefono il bottone va a capo invece di uscire dallo schermo */
+  margin-bottom: 16px;
+}
+
+.profilo-chiave code {
+  padding: 6px 10px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  overflow-wrap: anywhere; /* la chiave può spezzarsi su più righe se lo schermo è stretto */
+}
+
+.profilo-nota {
+  font-size: 0.9em;
+  color: #555;
+}

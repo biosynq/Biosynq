@@ -11,6 +11,7 @@ import Home from './pages/Home.jsx'
 import Stazione from './pages/Stazione.jsx'
 import Login from './pages/Login.jsx'
 import Registrazione from './pages/Registrazione.jsx'
+import Profilo from './pages/Profilo.jsx'
 
 // App = fa da centralino e sceglie quale pagina mostrare
 function App() {
@@ -51,6 +52,8 @@ function App() {
           {/* Login e Registrazione ricevono setUtente per avvisare App quando qualcuno entra */}
           <Route path="/login" element={<Login setUtente={setUtente} />} />
           <Route path="/registrazione" element={<Registrazione setUtente={setUtente} />} />
+          {/* Profilo riceve anche utente: lo mostra senza richiederlo al backend */}
+          <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
         </Routes>
 
         <footer>

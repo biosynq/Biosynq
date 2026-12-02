@@ -73,6 +73,13 @@ export function chiSonoIo() {
   return richiesta('/api/v1/auth/me')
 }
 
+// POST /api/v1/auth/me/chiave → il backend genera una nuova chiave per le stazioni
+// e risponde con il profilo aggiornato (stessa forma di chiSonoIo).
+// POST e non GET perché cambia il database. Niente corpo: l'utente il backend lo sa dal cookie.
+export function rigeneraChiave() {
+  return richiesta('/api/v1/auth/me/chiave', { method: 'POST' })
+}
+
 // POST /api/v1/auth/logout → il server butta la sessione, il cookie non vale più.
 // Il backend risponde 200 senza corpo: per questo non usiamo richiesta() (che leggerebbe un JSON vuoto).
 export async function logout() {
