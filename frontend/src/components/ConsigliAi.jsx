@@ -2,7 +2,7 @@
 // Il componente chiede i dati da solo, come GraficoStorico: la pagina gli passa solo l'id.
 // Ogni consiglio è mostrato con i DATI su cui si basa (promessa dello stato dell'arte).
 import { useEffect, useState } from 'react'
-import { caricaSuggerimenti } from '../api.js'
+import { caricaSuggerimenti, chiediConsiglio } from '../api.js'
 import { valore, orarioItaliano } from '../logica/testi.js'
 import './ConsigliAi.css'
 
@@ -37,6 +37,9 @@ function leggiDatiUsati(parametriPassati) {
 function ConsigliAi({ idStazione }) {
   const [consigli, setConsigli] = useState(null)   // null = non ancora arrivati
   const [errore, setErrore] = useState('')
+  // Stato del bottone "Chiedi un consiglio":
+  const [inAttesa, setInAttesa] = useState(false)          // true = stiamo aspettando Gemini
+  const [erroreRichiesta, setErroreRichiesta] = useState('') // messaggio sotto il bottone
 
   // Stessa struttura di GraficoStorico: chiedo i consigli quando cambia la stazione.
   useEffect(() => {
@@ -59,9 +62,49 @@ function ConsigliAi({ idStazione }) {
     }
   }, [idStazione])
 
+  // Clic sul bottone: chiede un consiglio nuovo e, se arriva, lo mette in cima all'elenco.
+  async function chiedi() {
+    setInAttesa(true)        // il bottone si spegne e cambia testo
+    setErroreRichiesta('')   // tolgo il messaggio di un tentativo precedente
+    try {
+      const nuovo = await chiediConsiglio(idStazione)
+
+      // Se Gemini non risponde, il backend ci rimanda un consiglio VECCHIO (id già nell'elenco)
+      // oppure uno di ripiego SENZA id. In tutti e due i casi non è un consiglio nuovo.
+      // .some() = "almeno un elemento soddisfa la condizione?" → true / false
+      const giaPresente = consigli.some((c) => c.idSuggerimento === nuovo.idSuggerimento)
+      if (!nuovo.idSuggerimento || giaPresente) {
+        setErroreRichiesta("L'AI non è raggiungibile in questo momento. Riprova più tardi.")
+      } else {
+        // [nuovo, ...consigli] = un array NUOVO con il consiglio nuovo davanti e poi tutti i vecchi.
+        // Serve un array nuovo: React ridisegna solo se gli passiamo un valore diverso.
+        setConsigli([nuovo, ...consigli])
+      }
+    } catch (e) {
+      // e.stato = il codice HTTP messo da ErroreApi in api.js
+      if (e.stato === 429) {
+        setErroreRichiesta('Hai finito le richieste di oggi. Riprova domani.')
+      } else if (e.stato === 400) {
+        setErroreRichiesta('La stazione non ha ancora inviato misure.')
+      } else {
+        setErroreRichiesta(e.message)
+      }
+    } finally {
+      // finally = eseguito SEMPRE, sia se va bene sia se va male: il bottone si riaccende.
+      setInAttesa(false)
+    }
+  }
+
   return (
     <div className="consigli-ai">
       <h3>Consigli dell'AI</h3>
+
+      {/* disabled = bottone spento: mentre aspettiamo (inAttesa) e finché l'elenco non è arrivato
+          (serve per controllare se il consiglio è nuovo). Il testo cambia con un ternario. */}
+      <button onClick={chiedi} disabled={inAttesa || consigli === null}>
+        {inAttesa ? "L'AI sta analizzando…" : 'Chiedi un consiglio'}
+      </button>
+      {erroreRichiesta && <p className="messaggio-errore">{erroreRichiesta}</p>}
 
       {/* Stessi tre casi del grafico: errore, caricamento, nessun consiglio */}
       {errore && <p className="messaggio-errore">{errore}</p>}    {/* se c'è errore da messaggio di errore */}

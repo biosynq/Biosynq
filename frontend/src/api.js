@@ -94,3 +94,13 @@ export function caricaMisure(id, periodo) {
 export function caricaSuggerimenti(id) {
   return richiesta(`/api/v1/stazioni/${id}/suggerimenti`)
 }
+
+// POST /api/v1/stazioni/{id}/suggerimenti → il bottone "Chiedi un consiglio" (requisito AI-2).
+// STESSO indirizzo di caricaSuggerimenti: cambia solo il TIPO di richiesta (POST invece di GET),
+// e il backend lo collega a un metodo diverso (@PostMapping invece di @GetMapping).
+// Non serve un corpo: la stazione è già nell'indirizzo e l'utente lo dice il cookie.
+// Risposta: UN consiglio (stessa forma di quelli dell'elenco).
+// Errori: 429 = finite le richieste di oggi, 400 = la stazione non ha ancora misure.
+export function chiediConsiglio(id) {
+  return richiesta(`/api/v1/stazioni/${id}/suggerimenti`, { method: 'POST' })
+}
