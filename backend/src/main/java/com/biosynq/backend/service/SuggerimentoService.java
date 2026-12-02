@@ -340,7 +340,7 @@ public class SuggerimentoService {
     //         .flatMap(abb -> pianoRepository.findById(abb.getIdPiano()))
     //         .map(Piano::getMaxAnalisiAi)
     //         .orElse(MAX_ANALISI_MANUALI_GIORNALIERE);
-    private int limiteGiornalieroUtente(Long idUtente) {
+    public int limiteGiornalieroUtente(Long idUtente) {
         return MAX_ANALISI_MANUALI_GIORNALIERE;
     }
 

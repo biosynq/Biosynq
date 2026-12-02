@@ -3,6 +3,7 @@ package com.biosynq.backend.controller;
 import com.biosynq.backend.dto.CartaStazioneDto;
 import com.biosynq.backend.dto.DettaglioStazioneDto;
 import com.biosynq.backend.dto.PuntoGraficoDto;
+import com.biosynq.backend.dto.RichiesteAiDto;
 import com.biosynq.backend.service.StazioneWebService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,5 +49,12 @@ public class StazioneWebController {
                                         @RequestParam(defaultValue = "24h") String periodo,
                                         Principal principal) {
         return stazioneWebService.misure(principal.getName(), id, periodo);
+    }
+
+    // GET /api/v1/stazioni/2/richieste-ai → { "rimaste": 2, "limite": 3 }
+    // Il contatore accanto al bottone "Chiedi un consiglio" (FE-6).
+    @GetMapping("/api/v1/stazioni/{id}/richieste-ai")
+    public RichiesteAiDto richiesteAi(@PathVariable Long id, Principal principal) {
+        return stazioneWebService.richiesteAi(principal.getName(), id);
     }
 }

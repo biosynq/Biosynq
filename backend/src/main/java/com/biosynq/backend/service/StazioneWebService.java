@@ -3,6 +3,7 @@ package com.biosynq.backend.service;
 import com.biosynq.backend.dto.CartaStazioneDto;
 import com.biosynq.backend.dto.DettaglioStazioneDto;
 import com.biosynq.backend.dto.PuntoGraficoDto;
+import com.biosynq.backend.dto.RichiesteAiDto;
 import com.biosynq.backend.dto.StatoColturaDto;
 import com.biosynq.backend.entity.Campo;
 import com.biosynq.backend.entity.Coltura;
@@ -16,6 +17,7 @@ import com.biosynq.backend.repository.MisuraRepository;
 import com.biosynq.backend.repository.MisuraRepository.MediaGiornaliera;
 import com.biosynq.backend.repository.StazioneColturaRepository;
 import com.biosynq.backend.repository.StazioneRepository;
+import com.biosynq.backend.repository.SuggerimentoRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.service.StatoService.RisultatoStato;
 import org.springframework.http.HttpStatus;
@@ -52,12 +54,16 @@ public class StazioneWebService {
     private final StazioneColturaRepository stazioneColturaRepository;
     private final ColturaRepository colturaRepository;
     private final StatoService statoService;
+    private final SuggerimentoRepository suggerimentoRepository;   // per contare i consigli di oggi
+    private final SuggerimentoService suggerimentoService;         // per il limite giornaliero (di Mirko)
 
-    // Spring passa tutti i repository (e StatoService) all'avvio (iniezione delle dipendenze).
+    // Spring passa tutti i repository (e i service) all'avvio (iniezione delle dipendenze).
     public StazioneWebService(UtenteRepository utenteRepository, StazioneRepository stazioneRepository,
                               MisuraRepository misuraRepository, CampoRepository campoRepository,
                               StazioneColturaRepository stazioneColturaRepository,
-                              ColturaRepository colturaRepository, StatoService statoService) {
+                              ColturaRepository colturaRepository, StatoService statoService,
+                              SuggerimentoRepository suggerimentoRepository,
+                              SuggerimentoService suggerimentoService) {
         this.utenteRepository = utenteRepository;
         this.stazioneRepository = stazioneRepository;
         this.misuraRepository = misuraRepository;
@@ -65,6 +71,8 @@ public class StazioneWebService {
         this.stazioneColturaRepository = stazioneColturaRepository;
         this.colturaRepository = colturaRepository;
         this.statoService = statoService;
+        this.suggerimentoRepository = suggerimentoRepository;
+        this.suggerimentoService = suggerimentoService;
     }
 
     // =====================================================================
@@ -105,6 +113,25 @@ public class StazioneWebService {
             }
         }
         return new DettaglioStazioneDto(creaCarta(stazione), colture);
+    }
+
+    // Il contatore "ti restano N richieste" (FE-6).
+    // Conta come il controllo di Mirko in richiediAnalisiManuale: consigli MANUALI di questa stazione
+    // creati da mezzanotte (ora italiana). Così il numero sul sito e il 429 del backend vanno d'accordo.
+    public RichiesteAiDto richiesteAi(String email, Long idStazione) {
+        Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
+
+        // Mezzanotte di oggi in Italia, es. 2026-12-02T00:00+01:00
+        OffsetDateTime inizioGiornata = LocalDate.now(ROMA).atStartOfDay(ROMA).toOffsetDateTime();
+        long fatteOggi = suggerimentoRepository
+                .countByIdStazioneAndTipoAnalisiAndDataCreazioneAfter(idStazione, "MANUALE", inizioGiornata);
+
+        int limite = suggerimentoService.limiteGiornalieroUtente(stazione.getIdUtente());
+
+        // Math.max(0, ...) = mai un numero negativo (se un giorno il limite scendesse sotto quelle già fatte).
+        // (int) perché fatteOggi è un long: la sottrazione darebbe un long, il DTO vuole un int.
+        int rimaste = (int) Math.max(0, limite - fatteOggi);
+        return new RichiesteAiDto(rimaste, limite);
     }
 
     // I punti dei grafici dello storico. periodo = "24h", "7g" oppure "30g" (D7).

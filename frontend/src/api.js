@@ -104,3 +104,8 @@ export function caricaSuggerimenti(id) {
 export function chiediConsiglio(id) {
   return richiesta(`/api/v1/stazioni/${id}/suggerimenti`, { method: 'POST' })
 }
+
+// GET /api/v1/stazioni/{id}/richieste-ai → { rimaste, limite }: il contatore accanto al bottone (FE-6).
+export function caricaRichiesteAi(id) {
+  return richiesta(`/api/v1/stazioni/${id}/richieste-ai`)
+}

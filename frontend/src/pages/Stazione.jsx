@@ -192,7 +192,8 @@ function Stazione() {
         {/* Colonna di destra. <aside> = tag HTML per un contenuto "a lato" (come <nav>, non fa nulla da solo) */}
         <aside>
           {/* Consigli dell'AI: anche questo componente chiede da solo i dati al backend */}
-          <ConsigliAi idStazione={id} />
+          {/* offline: se la stazione non si fa sentire, il bottone "Chiedi un consiglio" è spento */}
+          <ConsigliAi idStazione={id} offline={carta.offline} />
         </aside>
       </div>
     </section>

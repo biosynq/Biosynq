@@ -2,7 +2,7 @@
 // Il componente chiede i dati da solo, come GraficoStorico: la pagina gli passa solo l'id.
 // Ogni consiglio è mostrato con i DATI su cui si basa (promessa dello stato dell'arte).
 import { useEffect, useState } from 'react'
-import { caricaSuggerimenti, chiediConsiglio } from '../api.js'
+import { caricaSuggerimenti, chiediConsiglio, caricaRichiesteAi } from '../api.js'
 import { valore, orarioItaliano } from '../logica/testi.js'
 import './ConsigliAi.css'
 
@@ -34,12 +34,15 @@ function leggiDatiUsati(parametriPassati) {
   }
 }
 
-function ConsigliAi({ idStazione }) {
+// offline = true se la stazione non si fa sentire (lo sa la pagina, da carta.offline):
+// in quel caso niente analisi, perché l'AI lavorerebbe su dati vecchi.
+function ConsigliAi({ idStazione, offline }) {
   const [consigli, setConsigli] = useState(null)   // null = non ancora arrivati
   const [errore, setErrore] = useState('')
   // Stato del bottone "Chiedi un consiglio":
   const [inAttesa, setInAttesa] = useState(false)          // true = stiamo aspettando Gemini
   const [erroreRichiesta, setErroreRichiesta] = useState('') // messaggio sotto il bottone
+  const [richieste, setRichieste] = useState(null)         // contatore { rimaste, limite }; null = non arrivato
 
   // Stessa struttura di GraficoStorico: chiedo i consigli quando cambia la stazione.
   useEffect(() => {
@@ -54,6 +57,16 @@ function ConsigliAi({ idStazione }) {
         if (!annullata) {
           setErrore(e.message)
         }
+      }
+      // Il contatore lo chiedo DOPO e a parte: se fallisce, i consigli si vedono lo stesso
+      // (manca solo la scritta "ti restano N"). Per questo il catch è vuoto.
+      try {
+        const contatore = await caricaRichiesteAi(idStazione)
+        if (!annullata) {
+          setRichieste(contatore)
+        }
+      } catch {
+        // niente: senza contatore il bottone funziona comunque (il limite lo controlla il backend)
       }
     }
     carica()
@@ -93,6 +106,29 @@ function ConsigliAi({ idStazione }) {
       // finally = eseguito SEMPRE, sia se va bene sia se va male: il bottone si riaccende.
       setInAttesa(false)
     }
+
+    // Dopo ogni tentativo richiedo il contatore al backend invece di fare "meno 1" qui:
+    // se Gemini non ha risposto la richiesta NON è stata consumata, e solo il backend lo sa.
+    try {
+      setRichieste(await caricaRichiesteAi(idStazione))
+    } catch {
+      // niente: resta il numero di prima
+    }
+  }
+
+  // Il bottone è spento se: stiamo aspettando, l'elenco non è arrivato, la stazione è offline,
+  // oppure le richieste di oggi sono finite. richieste !== null && ... = controllo solo se il contatore c'è.
+  const finite = richieste !== null && richieste.rimaste === 0
+  const spento = inAttesa || consigli === null || offline || finite
+
+  // La scritta accanto al bottone: una sola, scelta in ordine di importanza.
+  let avviso = ''
+  if (offline) {
+    avviso = 'Stazione offline: nessun dato recente da analizzare.'
+  } else if (finite) {
+    avviso = 'Hai finito le richieste di oggi.'
+  } else if (richieste !== null) {
+    avviso = `Ti restano ${richieste.rimaste} richieste su ${richieste.limite} oggi.`
   }
 
   // Si mostra SOLO l'ultimo consiglio (deciso da Francesco il 2/12: i vecchi non servono all'agricoltore).
@@ -104,11 +140,11 @@ function ConsigliAi({ idStazione }) {
     <div className="consigli-ai">
       <h3>Consigli dell'AI</h3>
 
-      {/* disabled = bottone spento: mentre aspettiamo (inAttesa) e finché l'elenco non è arrivato
-          (serve per controllare se il consiglio è nuovo). Il testo cambia con un ternario. */}
-      <button onClick={chiedi} disabled={inAttesa || consigli === null}>
+      {/* disabled = bottone spento (le condizioni sono in "spento", sopra). Il testo cambia con un ternario. */}
+      <button onClick={chiedi} disabled={spento}>
         {inAttesa ? "L'AI sta analizzando…" : 'Chiedi un consiglio'}
       </button>
+      {avviso && <p className="consigli-avviso">{avviso}</p>}
       {erroreRichiesta && <p className="messaggio-errore">{erroreRichiesta}</p>}
 
       {/* Stessi tre casi del grafico: errore, caricamento, nessun consiglio */}

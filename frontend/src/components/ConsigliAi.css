@@ -40,3 +40,10 @@
 .consiglio-dati {
   margin-top: 8px;
 }
+
+/* Scritta sotto il bottone: "Ti restano 2 richieste su 3 oggi", "Stazione offline: ..." */
+.consigli-avviso {
+  font-size: 0.9rem;
+  color: #5f6b5f;
+  margin: 6px 0 12px;
+}
