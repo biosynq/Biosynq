@@ -7,6 +7,7 @@ import {
   CartesianGrid, Tooltip, Legend, ReferenceLine,
 } from 'recharts'
 import { caricaMisure } from '../api.js'
+import { sogliaComune } from '../logica/soglie.js'
 import './GraficoStorico.css'
 
 // ELENCO DEI GRAFICI: uno per scheda. Aggiungere un grafico = aggiungere un oggetto qui.
@@ -66,19 +67,8 @@ function giorno(orarioUtc) {
   })
 }
 
-// Con più colture, le linee tratteggiate segnano la zona che va bene per TUTTE:
-// il minimo più alto e il massimo più basso. (Es. Olivo 15–35 e Ciliegio 20–35 → 20–35.)
-// Restituisce null se il grafico non ha soglie.
-function sogliaComune(colture, leggiSoglie) {
-  if (!leggiSoglie || colture.length === 0) {
-    return null
-  }
-  const coppie = colture.map((c) => leggiSoglie(c.coltura))   // es. [[15, 35], [20, 35]]
-  return {
-    min: Math.max(...coppie.map((coppia) => coppia[0])),        // ... = "spacchetta" l'array
-    max: Math.min(...coppie.map((coppia) => coppia[1])),
-  }
-}
+// sogliaComune (le linee tratteggiate con più colture) ora sta in logica/soglie.js,
+// perché la usano anche i tachimetri.
 
 function GraficoStorico({ idStazione, colture }) {
   const [punti, setPunti] = useState(null)

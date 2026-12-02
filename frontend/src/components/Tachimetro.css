@@ -1,0 +1,57 @@
+/* Stile del tachimetro (Tachimetro.jsx) */
+
+.tachimetro {
+  text-align: center;
+  width: 200px;
+}
+
+.tachimetro p {
+  margin: 0;
+}
+
+.tachimetro-nome {
+  font-weight: bold;
+}
+
+/* position: relative = il riquadro diventa il "punto di riferimento"
+   per la lancetta e il perno, che sono position: absolute (messi sopra la torta). */
+.tachimetro-disegno {
+  position: relative;
+  width: 200px;
+  height: 110px;
+}
+
+/* La lancetta: parte dal centro della torta (10px dal fondo, perché cy=100 su 110)
+   e lunga 80px. transform-origin = il punto attorno a cui ruota: il suo piede. */
+.tachimetro-lancetta {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 3px;
+  height: 80px;
+  background: var(--testo);
+  border-radius: 2px;
+  transform-origin: bottom center;
+}
+
+/* Il pallino al centro, sopra il piede della lancetta */
+.tachimetro-perno {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;       /* quadrato → cerchio */
+  background: var(--testo);
+}
+
+.tachimetro-valore {
+  font-size: 1.4em;
+  font-weight: bold;
+}
+
+.tachimetro-ideale {
+  font-size: 0.85em;
+  color: #5f6b5f;
+}

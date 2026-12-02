@@ -1,10 +1,12 @@
 // Pagina di dettaglio di UNA stazione (es. /stazione/2): valori attuali e colture una per una.
 // I dati arrivano dal backend: GET /api/v1/stazioni/{id} (vedi DettaglioStazioneDto).
-// Grafici, tachimetri e suggerimenti dell'AI arriveranno nei prossimi passi.
+// Tachimetri, grafici e consigli dell'AI sono componenti a parte (cartella components/).
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
 import { caricaDettaglio } from '../api.js'
 import { etichette, valore, testoOffline, orarioItaliano } from '../logica/testi.js'
+import { sogliaComune } from '../logica/soglie.js'
+import Tachimetro from '../components/Tachimetro.jsx'
 import GraficoStorico from '../components/GraficoStorico.jsx'
 import ConsigliAi from '../components/ConsigliAi.jsx'
 import './Stazione.css'
@@ -86,6 +88,18 @@ function Stazione() {
     { nome: 'Pioggia 24h', testo: `${carta.pioggia24hMm} mm${carta.staPiovendo ? ' (sta piovendo)' : ''}` },
   ]
 
+  // I 3 tachimetri: solo i valori che hanno un minimo e un massimo nelle colture.
+  // sogliaComune = la zona che va bene per TUTTE le colture (la stessa dei grafici).
+  const colture = dettaglio.colture
+  const tachimetri = misura === null ? [] : [
+    { nome: 'Umidità suolo', valore: misura.umiditaSuolo, unita: '%',
+      soglia: sogliaComune(colture, (c) => [c.umidSuoloMin, c.umidSuoloMax]) },
+    { nome: 'Temperatura aria', valore: misura.temperaturaAria, unita: ' °C',
+      soglia: sogliaComune(colture, (c) => [c.tempAriaMin, c.tempAriaMax]) },
+    { nome: 'pH', valore: misura.phSuolo, unita: '',
+      soglia: sogliaComune(colture, (c) => [c.phMin, c.phMax]) },
+  ]
+
   return (
     <section>
       <Link to="/">← Tutte le stazioni</Link>
@@ -113,6 +127,13 @@ function Stazione() {
         <p>Questa stazione non ha ancora inviato misure.</p>
       ) : (
         <>
+          {/* Lo stesso componente usato 3 volte, come le carte della Home */}
+          <div className="stazione-tachimetri">
+            {tachimetri.map((t) => (
+              <Tachimetro key={t.nome} nome={t.nome} valore={t.valore} unita={t.unita} soglia={t.soglia} />
+            ))}
+          </div>
+
           <h3>Valori attuali</h3>
           <ul className="stazione-valori">
             {/* key = il nome, che è unico nell'elenco */}
