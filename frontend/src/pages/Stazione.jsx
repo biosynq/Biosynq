@@ -76,16 +76,13 @@ function Stazione() {
   // Stesso ragionamento della carta: se è offline vince il grigio.
   const stato = carta.offline ? 'offline' : carta.stato.toLowerCase()
 
-  // I valori attuali come elenco di oggetti: così il JSX li disegna tutti con un solo .map()
-  // invece di scrivere 7 <li> quasi uguali. Se misura è null l'elenco non serve.
-  const valoriAttuali = misura === null ? [] : [
-    { nome: 'Temperatura aria', testo: valore(misura.temperaturaAria, ' °C') },
-    { nome: 'Umidità aria', testo: valore(misura.umiditaAria, '%') },
-    { nome: 'Temperatura suolo', testo: valore(misura.temperaturaSuolo, ' °C') },
-    { nome: 'Umidità suolo', testo: valore(misura.umiditaSuolo, '%') },
-    { nome: 'pH', testo: valore(misura.phSuolo, '') },
-    { nome: 'Conducibilità (EC)', testo: valore(misura.ecSuolo, ' µS/cm') },
-    { nome: 'Pioggia 24h', testo: `${carta.pioggia24hMm} mm${carta.staPiovendo ? ' (sta piovendo)' : ''}` },
+  // "Altri valori": SOLO quelli che non hanno un tachimetro (D7: ogni valore compare una volta sola).
+  // Ognuno diventa un pezzo di testo, es. "umidità aria 64.3%"; nel JSX li uniamo con " · ".
+  const altriValori = misura === null ? [] : [
+    `temp. suolo ${valore(misura.temperaturaSuolo, ' °C')}`,
+    `umidità aria ${valore(misura.umiditaAria, '%')}`,
+    `EC ${valore(misura.ecSuolo, ' µS/cm')}`,
+    `pioggia 24 h ${carta.pioggia24hMm} mm${carta.staPiovendo ? ' (sta piovendo)' : ''}`,
   ]
 
   // I 3 tachimetri: solo i valori che hanno un minimo e un massimo nelle colture.
@@ -127,23 +124,19 @@ function Stazione() {
         <p>Questa stazione non ha ancora inviato misure.</p>
       ) : (
         <>
-          {/* Lo stesso componente usato 3 volte, come le carte della Home */}
+          {/* Lo stesso componente usato 3 volte, come le carte della Home.
+              spento = stazione offline → tachimetri grigi (i valori sono vecchi, non attuali). */}
           <div className="stazione-tachimetri">
             {tachimetri.map((t) => (
-              <Tachimetro key={t.nome} nome={t.nome} valore={t.valore} unita={t.unita} soglia={t.soglia} />
+              <Tachimetro key={t.nome} nome={t.nome} valore={t.valore} unita={t.unita}
+                soglia={t.soglia} spento={carta.offline} />
             ))}
           </div>
 
-          <h3>Valori attuali</h3>
-          <ul className="stazione-valori">
-            {/* key = il nome, che è unico nell'elenco */}
-            {valoriAttuali.map((v) => (
-              <li key={v.nome}>
-                <span>{v.nome}</span>
-                <strong>{v.testo}</strong>
-              </li>
-            ))}
-          </ul>
+          {/* join(' · ') unisce i pezzi in una sola riga: "temp. suolo 12.8 °C · umidità aria 64.3% · ..." */}
+          <p className="stazione-altri-valori">
+            <strong>Altri valori:</strong> {altriValori.join(' · ')}
+          </p>
 
           {/* Impegno dello stato dell'arte: NPK presentato come indicativo
               (la sonda li stima dalla conducibilità, non li misura davvero) */}

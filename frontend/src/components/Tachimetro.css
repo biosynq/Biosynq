@@ -5,6 +5,13 @@
   width: 200px;
 }
 
+/* Stazione offline: filter grayscale toglie i colori (fasce verdi/gialle/rosse → grigie),
+   opacity lo rende un po' trasparente. Il valore resta leggibile ma non sembra attuale. */
+.tachimetro-spento {
+  filter: grayscale(100%);
+  opacity: 0.6;
+}
+
 .tachimetro p {
   margin: 0;
 }

@@ -69,6 +69,12 @@
   padding: 0;
 }
 
+/* Riga "Altri valori" sotto i tachimetri, centrata come loro */
+.stazione-altri-valori {
+  text-align: center;
+  color: #5f6b5f;
+}
+
 /* I 3 tachimetri in fila; flex-wrap = sul telefono vanno a capo uno sotto l'altro */
 .stazione-tachimetri {
   display: flex;

@@ -13,12 +13,16 @@ const colori = { verde: '#2e7d32', giallo: '#f9a825', rosso: '#c62828' }
 //   valore = il numero misurato, oppure null se il sensore è guasto
 //   unita  = es. '%', ' °C', ''
 //   soglia = { min, max } da sogliaComune, oppure null
-function Tachimetro({ nome, valore, unita, soglia }) {
+//   spento = true se la stazione è offline → tutto grigio (il valore è vecchio)
+function Tachimetro({ nome, valore, unita, soglia, spento }) { //sono le 5 info che arrivano da .map()
+  // Classe CSS: sempre "tachimetro", più "tachimetro-spento" se la stazione è offline
+  const classe = spento ? 'tachimetro tachimetro-spento' : 'tachimetro'
+
   // Senza soglie, o con colture che non hanno una zona in comune (min più alto del max),
   // non possiamo disegnare le fasce: mostriamo solo il numero.
   if (soglia === null || soglia.min >= soglia.max) {
     return (
-      <div className="tachimetro">
+      <div className={classe}>
         <p className="tachimetro-nome">{nome}</p>
         <p className="tachimetro-valore">{testoValore(valore, unita)}</p>
       </div>
@@ -52,7 +56,7 @@ function Tachimetro({ nome, valore, unita, soglia }) {
   }
 
   return (
-    <div className="tachimetro">
+    <div className={classe}>
       <p className="tachimetro-nome">{nome}</p>
 
       {/* Il disegno: la torta e sopra la lancetta (posizionata col CSS) */}
