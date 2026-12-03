@@ -25,4 +25,9 @@ public interface StazioneRepository extends JpaRepository<Stazione, Long> {
     // Serve alla pagina della stazione: se Mario scrive nell'indirizzo l'id di una stazione di Luigi,
     // la scatola resta vuota e il service risponde 404, come se la stazione non esistesse.
     Optional<Stazione> findByIdStazioneAndIdUtente(Long idStazione, Long idUtente);
+
+    // Quante stazioni stanno in quel campo (di qualsiasi stato: attive o in pausa).
+    // SELECT COUNT(*) FROM stazioni WHERE id_campo = ?
+    // Serve alla pagina dei campi ("3 stazioni") e a impedire di eliminare un campo non vuoto.
+    long countByIdCampo(Long idCampo);
 }
