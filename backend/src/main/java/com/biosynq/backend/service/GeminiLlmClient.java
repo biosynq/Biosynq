@@ -1,17 +1,20 @@
 package com.biosynq.backend.service;
 
-import com.biosynq.backend.dto.RispostaAiDto;
-import tools.jackson.databind.JsonNode;     // Rappresenta un nodo generico di un albero JSON (per navigare nella risposta di Gemini).
-import tools.jackson.databind.ObjectMapper; // Il convertitore JSON di Spring (Jackson): trasforma testo JSON in oggetti Java e viceversa.
-import org.springframework.beans.factory.annotation.Value; // Legge un valore dal file application.properties (o dal .env).
-import org.springframework.http.MediaType;          // Costanti per i tipi di contenuto HTTP (es. application/json).
-import org.springframework.http.client.SimpleClientHttpRequestFactory; // Permette di impostare i tempi massimi di attesa (timeout) del RestClient.
-import org.springframework.stereotype.Service;      // Dice a Spring di creare e gestire automaticamente questa classe.
-import org.springframework.web.client.RestClient;   // Il client HTTP moderno di Spring Boot per fare chiamate verso server esterni.
+import java.time.Duration;
+import java.util.LinkedHashMap;     // Rappresenta un nodo generico di un albero JSON (per navigare nella risposta di Gemini).
+import java.util.List; // Il convertitore JSON di Spring (Jackson): trasforma testo JSON in oggetti Java e viceversa.
+import java.util.Map; // Legge un valore dal file application.properties (o dal .env).
 
-import java.time.Duration;                          // Rappresenta una durata di tempo (es. 10 secondi), usata per i timeout.
-import java.util.List;
-import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;          // Costanti per i tipi di contenuto HTTP (es. application/json).
+import org.springframework.http.MediaType; // Permette di impostare i tempi massimi di attesa (timeout) del RestClient.
+import org.springframework.http.client.SimpleClientHttpRequestFactory;      // Dice a Spring di creare e gestire automaticamente questa classe.
+import org.springframework.stereotype.Service;   // Il client HTTP moderno di Spring Boot per fare chiamate verso server esterni.
+import org.springframework.web.client.RestClient;                          // Rappresenta una durata di tempo (es. 10 secondi), usata per i timeout.
+
+import com.biosynq.backend.dto.RispostaAiDto;                     // Mappa che mantiene l'ordine di inserimento delle chiavi nel JSON.
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 // Implementazione concreta di LlmClient che parla con le API di Google Gemini (Requisito RNF-7).
 // Quando qualcuno nel backend chiede un "LlmClient", Spring gli passa automaticamente questa classe.
@@ -62,11 +65,12 @@ public class GeminiLlmClient implements LlmClient {
         this.objectMapper = new ObjectMapper();
     }
 
-    // Invia il prompt a Google Gemini e restituisce il consiglio strutturato (urgenza, titolo, testo).
+    // Invia a Google Gemini le istruzioni di sistema (ruolo e stile) e i dati della misurazione,
+    // restituendo il consiglio strutturato (urgenza, titolo, testo) vincolato tramite responseSchema.
     // Se la chiave manca, la rete cade o Gemini risponde con un errore, lancia un'eccezione:
     // chi chiama questo metodo (il servizio AI) la catturerà per attivare il fallback (Requisito AI-4).
     @Override
-    public RispostaAiDto generaConsiglio(String prompt) {
+    public RispostaAiDto generaConsiglio(String systemInstruction, String promptDati) {
 
         // 1) Controllo preliminare: se nel file .env non è stata inserita la chiave, non proviamo nemmeno la chiamata.
         if (apiKey.isBlank() || apiKey.equals("INSERISCI_QUI_LA_TUA_CHIAVE_GEMINI")) {
@@ -87,24 +91,54 @@ public class GeminiLlmClient implements LlmClient {
         // (un campo "nascosto" della richiesta, che Spring non stampa negli errori): vedi il punto 4.
         String url = GEMINI_BASE_URL + model + ":generateContent";
 
-        // 3) Costruiamo il corpo JSON richiesto dalle API di Gemini.
-        //    Usiamo Map.of(...) che Jackson trasforma automaticamente nel JSON:
-        //    {
-        //      "contents": [ { "parts": [ { "text": "...prompt..." } ] } ],
-        //      "generationConfig": { "responseMimeType": "application/json" }
-        //    }
-        //    "responseMimeType": "application/json" obbliga Gemini a rispondere SOLO con un JSON valido,
-        //    senza aggiungere chiacchiere o blocchi ```json intorno!
-        Map<String, Object> requestBody = Map.of(
-                "contents", List.of(
-                        Map.of("parts", List.of(
-                                Map.of("text", prompt)
-                        ))
-                ),
-                "generationConfig", Map.of(
-                        "responseMimeType", "application/json"
-                )
+        // 3) Costruiamo lo schema JSON rigido ("responseSchema") che obbliga il motore di Gemini a:
+        //    - restituire SEMPRE e SOLO le 3 chiavi obbligatorie ("urgenza", "titolo", "testo");
+        //    - limitare "urgenza" ai 3 valori ammessi dal database ("INFO", "ATTENZIONE", "PERICOLO");
+        //    - rispettare i limiti di parole e la struttura in 3 frasi tecniche nelle description.
+        Map<String, Object> propertiesSchema = new LinkedHashMap<>();
+        propertiesSchema.put("urgenza", Map.of(
+                "type", "STRING",
+                "enum", List.of("INFO", "ATTENZIONE", "PERICOLO")
+        ));
+        propertiesSchema.put("titolo", Map.of(
+                "type", "STRING",
+                "description", "Titolo tecnico sintetico dell'esito agronomico (massimo 8 parole)."
+        ));
+        propertiesSchema.put("testo", Map.of(
+                "type", "STRING",
+                "description", "Diagnosi tecnica strutturata in esattamente 3 frasi (totale 55-75 parole): (1) analisi numerica di suolo/microclima rispetto alle soglie; (2) impatto del pH e della EC sull'assorbimento NPK; (3) nome tecnico del concime/ammendante con formulazione e azione operativa."
+        ));
+
+        Map<String, Object> responseSchema = Map.of(
+                "type", "OBJECT",
+                "properties", propertiesSchema,
+                "required", List.of("urgenza", "titolo", "testo")
         );
+
+        // Configurazione della generazione:
+        // - temperature: 0.15 -> riduce la creatività casuale garantendo risposte tecniche, uniformi e ripetibili;
+        // - responseMimeType: "application/json" -> vieta testo extra o blocchi Markdown ```json;
+        // - responseSchema -> applica i vincoli strutturali e di lunghezza definiti sopra.
+        Map<String, Object> generationConfig = Map.of(
+                "temperature", 0.15,
+                "responseMimeType", "application/json",
+                "responseSchema", responseSchema
+        );
+
+        // Corpo completo della richiesta a Gemini, separando:
+        // - "system_instruction": regole fisse di ruolo, stile e chimica agraria;
+        // - "contents": i soli dati numerici della stazione e delle colture;
+        // - "generationConfig": i vincoli tecnici e lo schema JSON.
+        Map<String, Object> requestBody = new LinkedHashMap<>();
+        if (systemInstruction != null && !systemInstruction.isBlank()) {
+            requestBody.put("system_instruction", Map.of(
+                    "parts", List.of(Map.of("text", systemInstruction))
+            ));
+        }
+        requestBody.put("contents", List.of(
+                Map.of("parts", List.of(Map.of("text", promptDati)))
+        ));
+        requestBody.put("generationConfig", generationConfig);
 
         // 4) Eseguiamo la chiamata HTTP POST verso Google Gemini e riceviamo la risposta grezza come Stringa JSON.
         //    La chiave viaggia nell'header "x-goog-api-key" (nome stabilito da Google), non nell'URL:
