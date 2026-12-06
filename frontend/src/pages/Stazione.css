@@ -16,6 +16,14 @@
   margin: 4px 0;
 }
 
+/* Nome della stazione e link "Modifica" sulla stessa riga, ai due estremi */
+.stazione-titolo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;   /* il primo figlio tutto a sinistra, l'ultimo tutto a destra */
+  gap: 12px;
+}
+
 .stazione-testa p,
 .stazione-coltura p {
   margin: 4px 0;

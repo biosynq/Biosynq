@@ -104,7 +104,11 @@ function Stazione() {
       {/* Intestazione: nome, colore, campo e da quando sono i dati */}
       <div className={`stazione-testa stazione-${stato}`}>
         <span className="stazione-etichetta">{etichette[stato]}</span>
-        <h2>{carta.nome}</h2>
+        {/* Nome a sinistra, "Modifica" a destra (vedi .stazione-titolo nel CSS) */}
+        <div className="stazione-titolo">
+          <h2>{carta.nome}</h2>
+          <Link to={`/stazione/${id}/modifica`}>Modifica</Link>
+        </div>
         <p className="stazione-secondario">
           {[carta.colture.join(', '), carta.nomeCampo].filter(Boolean).join(' · ')}
           {misura && ` · aggiornata il ${orarioItaliano(misura.dataRicezione)}`}

@@ -1,0 +1,38 @@
+/* Modulo di modifica: un elemento sotto l'altro, non troppo largo */
+.modifica form {
+  display: flex;
+  flex-direction: column;   /* i figli uno SOTTO l'altro (di default flex li mette uno accanto all'altro) */
+  gap: 8px;
+  max-width: 420px;
+}
+
+/* Un po' di spazio sopra ogni etichetta, per separare le domande */
+.modifica form > label {
+  margin-top: 8px;
+  font-weight: bold;
+}
+
+/* Riquadro delle colture: caselle una accanto all'altra, vanno a capo se non c'è spazio */
+.modifica-colture {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+  border: 1px solid #d5ddd2;
+  border-radius: 8px;
+}
+
+.modifica-colture legend {
+  font-weight: bold;
+}
+
+.modifica-nota {
+  font-size: 0.9em;
+  color: #555;
+}
+
+.modifica-bottoni {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}

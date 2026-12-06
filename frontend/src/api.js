@@ -105,6 +105,23 @@ export function caricaDettaglio(id) {
   return richiesta(`/api/v1/stazioni/${id}`)
 }
 
+// PUT /api/v1/stazioni/{id} → modifica nome, campo e colture (vedi ModificaStazioneDto nel backend).
+// dati = { nome, idCampo, idColture: [1, 2] }. Risponde con la pagina aggiornata (come caricaDettaglio).
+// 400 = dati non validi, 404 = stazione non tua, 409 = stazione ancora in attesa di attivazione.
+export function modificaStazione(id, dati) {
+  return richiesta(`/api/v1/stazioni/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dati),
+  })
+}
+
+// GET /api/v1/colture → tutte le colture con le soglie (uguali per tutti gli utenti).
+// Servono per le caselle della pagina di modifica.
+export function caricaColture() {
+  return richiesta('/api/v1/colture')
+}
+
 // GET /api/v1/stazioni/{id}/misure?periodo=24h|7g|30g → i punti dei grafici (vedi PuntoGraficoDto):
 // [{ orario, umiditaSuolo, temperaturaAria, ..., pioggiaMm }, ...]
 // 24h = una misura per punto; 7g/30g = un punto per giorno con le medie.
