@@ -2,6 +2,7 @@ package com.biosynq.backend.service;
 
 import com.biosynq.backend.dto.CartaStazioneDto;
 import com.biosynq.backend.dto.DettaglioStazioneDto;
+import com.biosynq.backend.dto.ModificaStazioneDto;
 import com.biosynq.backend.dto.PuntoGraficoDto;
 import com.biosynq.backend.dto.RichiesteAiDto;
 import com.biosynq.backend.dto.StatoColturaDto;
@@ -22,6 +23,7 @@ import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.service.StatoService.RisultatoStato;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;   // "tutto o niente" sulle scritture
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -31,7 +33,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 // Logica delle stazioni vista dal SITO (l'utente loggato che guarda le sue stazioni).
 // È separato da StazioneService, che è la parte di Gabri e parla con l'ESP32:
@@ -132,6 +136,68 @@ public class StazioneWebService {
         // (int) perché fatteOggi è un long: la sottrazione darebbe un long, il DTO vuole un int.
         int rimaste = (int) Math.max(0, limite - fatteOggi);
         return new RichiesteAiDto(rimaste, limite);
+    }
+
+    // Modifica di una stazione dal sito: nome, campo e colture (FE-7).
+    // @Transactional = "tutto o niente": se qualcosa va storto a metà (es. errore dopo aver tolto
+    // una coltura), il database torna com'era prima, invece di restare mezzo modificato.
+    @Transactional
+    public DettaglioStazioneDto modifica(String email, Long idStazione, ModificaStazioneDto dati) {
+        Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
+
+        // Una stazione IN_ATTESA non si "modifica": si ATTIVA, con la procedura "Aggiungi stazione"
+        // (che la mette ATTIVA e azzera la pioggia). 409 = la richiesta non va bene per lo stato attuale.
+        if ("IN_ATTESA".equals(stazione.getStatoRegistrazione())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "la stazione non è ancora stata attivata");
+        }
+
+        // 1) Il campo deve essere dell'utente: altrimenti potrebbe mettere la sua stazione nel campo di un altro.
+        //    400 (e non 404): la stazione esiste, è sbagliato quello che ci è stato mandato.
+        campoRepository.findByIdCampoAndIdUtente(dati.idCampo(), stazione.getIdUtente())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "campo non valido"));
+
+        // 2) Le colture devono esistere tutte.
+        //    Set = un insieme SENZA doppioni: se il sito mandasse [1, 1, 4] diventa {1, 4}.
+        Set<Long> idNuove = new HashSet<>(dati.idColture());
+        List<Coltura> coltureNuove = colturaRepository.findAllById(idNuove);
+        // findAllById restituisce solo quelle che trova: se ne trova meno, qualche id era inventato.
+        if (coltureNuove.size() != idNuove.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "coltura non valida");
+        }
+
+        // 3) Nome e campo: save su un oggetto CON id = UPDATE (come per i campi e la chiave).
+        stazione.setNome(dati.nome().trim());
+        stazione.setIdCampo(dati.idCampo());
+
+        // 4) Colture: confrontiamo quelle che ci sono con quelle nuove e tocchiamo solo le differenze.
+        //    Es. prima {Olivo, Mandorlo}, ora {Olivo, Vite} → si toglie Mandorlo, si aggiunge Vite, Olivo resta.
+        Set<Long> idAttuali = new HashSet<>();
+        for (StazioneColtura riga : stazioneColturaRepository.findByIdStazione(idStazione)) {
+            idAttuali.add(riga.getIdColtura());
+            if (!idNuove.contains(riga.getIdColtura())) {
+                stazioneColturaRepository.delete(riga);   // c'era, ora non è più spuntata → via
+            }
+        }
+        for (Long idColtura : idNuove) {
+            if (!idAttuali.contains(idColtura)) {
+                // non c'era → nuova riga nella tabella ponte (costruttore con tutti i campi, @AllArgsConstructor)
+                stazioneColturaRepository.save(new StazioneColtura(idStazione, idColtura));
+            }
+        }
+
+        // 5) Ricalcolo SUBITO del colore della carta con le colture nuove (deciso il 6/12):
+        //    il colore dipende solo da ultima misura + colture, quindi non serve aspettare la prossima misura.
+        //    Senza misure resta com'è (SCONOSCIUTO): non c'è niente da confrontare.
+        misuraRepository.findFirstByIdStazioneOrderByDataRicezioneDesc(idStazione).ifPresent(ultima -> {
+            RisultatoStato r = statoService.statoStazione(ultima, coltureNuove);
+            stazione.setStato(r.stato());
+            stazione.setCausaStato(r.causa());
+        });
+
+        stazioneRepository.save(stazione);
+
+        // Rispondiamo con la pagina della stazione già aggiornata (stessa forma di GET /api/v1/stazioni/{id}).
+        return dettaglio(email, idStazione);
     }
 
     // I punti dei grafici dello storico. periodo = "24h", "7g" oppure "30g" (D7).

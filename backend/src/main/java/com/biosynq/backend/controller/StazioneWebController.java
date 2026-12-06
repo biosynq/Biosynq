@@ -2,11 +2,15 @@ package com.biosynq.backend.controller;
 
 import com.biosynq.backend.dto.CartaStazioneDto;
 import com.biosynq.backend.dto.DettaglioStazioneDto;
+import com.biosynq.backend.dto.ModificaStazioneDto;
 import com.biosynq.backend.dto.PuntoGraficoDto;
 import com.biosynq.backend.dto.RichiesteAiDto;
 import com.biosynq.backend.service.StazioneWebService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,6 +43,16 @@ public class StazioneWebController {
     @GetMapping("/api/v1/stazioni/{id}")
     public DettaglioStazioneDto dettaglio(@PathVariable Long id, Principal principal) {
         return stazioneWebService.dettaglio(principal.getName(), id);
+    }
+
+    // PUT /api/v1/stazioni/2 → modifica nome, campo e colture della stazione 2 (FE-7).
+    // Stesso indirizzo del GET qui sopra, tipo diverso: GET legge, PUT sostituisce (come per i campi).
+    // Risponde con la pagina della stazione già aggiornata. 400 = dati non validi, 404 = non è tua,
+    // 409 = stazione ancora IN_ATTESA.
+    @PutMapping("/api/v1/stazioni/{id}")
+    public DettaglioStazioneDto modifica(@PathVariable Long id, @Valid @RequestBody ModificaStazioneDto dati,
+                                         Principal principal) {
+        return stazioneWebService.modifica(principal.getName(), id, dati);
     }
 
     // GET /api/v1/stazioni/2/misure?periodo=7g → i punti del grafico.
