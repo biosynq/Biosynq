@@ -28,6 +28,12 @@ async function richiesta(indirizzo, opzioni = {}) {
     throw new ErroreApi(risposta.status, 'Richiesta rifiutata')
   }
 
+  // 204 No Content = "fatto, ma non ti mando niente" (es. dopo DELETE): non c'è un JSON da leggere,
+  // e .json() su un corpo vuoto darebbe errore. Restituiamo null.
+  if (risposta.status === 204) {
+    return null
+  }
+
   // .json() legge il corpo della risposta e lo trasforma da testo JSON a oggetto/array JavaScript.
   // Anche lui va aspettato (await): il corpo può arrivare un po' dopo l'intestazione.
   return await risposta.json()
@@ -127,4 +133,40 @@ export function chiediConsiglio(id) {
 // GET /api/v1/stazioni/{id}/richieste-ai → { rimaste, limite }: il contatore accanto al bottone (FE-6).
 export function caricaRichiesteAi(id) {
   return richiesta(`/api/v1/stazioni/${id}/richieste-ai`)
+}
+
+// ----- CAMPI (CampoController nel backend) -----
+// Stesso indirizzo /api/v1/campi, 4 TIPI di richiesta → 4 metodi diversi nel backend.
+// Ogni campo arriva così: { idCampo, nomeCampo, numeroStazioni }
+
+// GET /api/v1/campi → l'array dei campi dell'utente loggato.
+export function caricaCampi() {
+  return richiesta('/api/v1/campi')
+}
+
+// POST /api/v1/campi → crea un campo (201) e risponde con il campo nuovo.
+// 409 = esiste già un tuo campo con questo nome.
+export function creaCampo(nomeCampo) {
+  return richiesta('/api/v1/campi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    // Il nome della chiave deve essere uguale a quello di NomeCampoDto nel backend.
+    body: JSON.stringify({ nomeCampo }),
+  })
+}
+
+// PUT /api/v1/campi/{id} → cambia il nome e risponde con il campo aggiornato.
+// Stesso corpo della creazione: il backend usa lo stesso NomeCampoDto. 409 = nome già usato.
+export function rinominaCampo(id, nomeCampo) {
+  return richiesta(`/api/v1/campi/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nomeCampo }),
+  })
+}
+
+// DELETE /api/v1/campi/{id} → 204 senza corpo (richiesta() restituisce null).
+// 409 = il campo ha ancora delle stazioni e non si può eliminare.
+export function eliminaCampo(id) {
+  return richiesta(`/api/v1/campi/${id}`, { method: 'DELETE' })
 }

@@ -1,6 +1,6 @@
 // Menu in alto, uguale in tutte le pagine. Cambia a seconda di chi è entrato:
 //   nessuno  →  Accedi | Registrati
-//   Mario    →  Home | Profilo | Ciao, Mario | Esci
+//   Mario    →  Home | Campi | Profilo | Ciao, Mario | Esci
 // Non chiede niente al backend: riceve da App chi è entrato (prop utente).
 import { Link, useNavigate } from 'react-router'
 import { logout } from '../api.js'
@@ -43,6 +43,7 @@ function Menu({ utente, setUtente }) {
   return (
     <nav className="menu">
       <Link to="/">Home</Link>
+      <Link to="/campi">Campi</Link>
       <Link to="/profilo">Profilo</Link>
       {/* Il saluto è solo testo (non cliccabile): <span> = contenitore "neutro" per un pezzo di testo */}
       <span className="menu-saluto">Ciao, {utente.nomeUtente}</span>

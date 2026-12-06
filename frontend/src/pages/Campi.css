@@ -1,0 +1,46 @@
+/* Casella "Nuovo campo" e bottone Crea sulla stessa riga */
+.campi-nuovo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;          /* sul telefono va a capo invece di uscire dallo schermo */
+  margin-bottom: 16px;
+}
+
+/* Elenco senza i pallini e senza il rientro che il browser mette di default a <ul> */
+.campi-elenco {
+  list-style: none;
+  padding: 0;
+}
+
+/* Una riga per campo: nome, numero di stazioni, bottoni; una linea sottile tra le righe */
+.campi-riga {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.campi-nome {
+  font-weight: bold;
+}
+
+.campi-stazioni {
+  color: #555;
+  margin-right: auto;       /* spinge i bottoni dopo di lui tutto a destra (come il saluto nel menu) */
+}
+
+/* Riga in modifica: casella, Salva e Annulla uno accanto all'altro */
+.campi-rinomina {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.campi-nota {
+  font-size: 0.9em;
+  color: #555;
+}
