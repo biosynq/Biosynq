@@ -1,0 +1,17 @@
+/* Riga dei filtri sopra le carte (FE-3).
+   flex = elementi uno accanto all'altro; flex-wrap = se non c'è spazio (telefono) vanno a capo. */
+.filtri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end; /* il bottone si allinea in basso, all'altezza delle tendine */
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Ogni filtro: scritta sopra, tendina sotto */
+.filtri label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
