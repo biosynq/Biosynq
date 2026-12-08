@@ -1,0 +1,13 @@
+/* La cornice della mappa. L'altezza è OBBLIGATORIA: Leaflet riempie il riquadro che trova,
+   e un riquadro senza altezza è alto 0 → la mappa non si vede. */
+.mappa {
+  height: 450px;
+  width: 100%;
+  border-radius: 8px;
+}
+
+/* Avviso "N stazioni non hanno ancora una posizione" */
+.mappa-avviso {
+  font-size: 0.9rem;
+  color: #5f6b5f;
+}

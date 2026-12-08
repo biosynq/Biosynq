@@ -14,6 +14,7 @@ import Registrazione from './pages/Registrazione.jsx'
 import Profilo from './pages/Profilo.jsx'
 import Campi from './pages/Campi.jsx'
 import ModificaStazione from './pages/ModificaStazione.jsx'
+import Mappa from './pages/Mappa.jsx'
 
 // App = fa da centralino e sceglie quale pagina mostrare
 function App() {
@@ -58,6 +59,7 @@ function App() {
           {/* Profilo riceve anche utente: lo mostra senza richiederlo al backend */}
           <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
           <Route path="/campi" element={<Campi />} />
+          <Route path="/mappa" element={<Mappa />} />
         </Routes>
 
         <footer>
