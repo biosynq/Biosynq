@@ -322,6 +322,11 @@ public class StazioneWebService {
                 stazione.getUltimoContatto(),
                 pioggiaUltime24h(stazione),
                 staPiovendo,
+                // Il record riempie i campi PER POSIZIONE: l'ordine deve essere identico a CartaStazioneDto.
+                // Attenzione a non scambiare latitudine e longitudine: sono entrambe Double, quindi Java
+                // compila lo stesso, ma il pallino finirebbe dall'altra parte del mondo (Bari → Somalia).
+                stazione.getLatitudine(),
+                stazione.getLongitudine(),
                 ultima
         );
     }
