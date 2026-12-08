@@ -165,11 +165,19 @@ public class StazioneWebService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "coltura non valida");
         }
 
-        // 3) Nome e campo: save su un oggetto CON id = UPDATE (come per i campi e la chiave).
+        // 3) Posizione: o tutte e due le coordinate o nessuna. Mezzo punto (solo latitudine) non ha senso.
+        //    (dati.latitudine() == null) vale true/false: se i due "è vuoto?" sono diversi, ne manca una.
+        if ((dati.latitudine() == null) != (dati.longitudine() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "posizione incompleta");
+        }
+
+        // 4) Nome, campo e posizione: save su un oggetto CON id = UPDATE (come per i campi e la chiave).
         stazione.setNome(dati.nome().trim());
         stazione.setIdCampo(dati.idCampo());
+        stazione.setLatitudine(dati.latitudine());
+        stazione.setLongitudine(dati.longitudine());
 
-        // 4) Colture: confrontiamo quelle che ci sono con quelle nuove e tocchiamo solo le differenze.
+        // 5) Colture: confrontiamo quelle che ci sono con quelle nuove e tocchiamo solo le differenze.
         //    Es. prima {Olivo, Mandorlo}, ora {Olivo, Vite} → si toglie Mandorlo, si aggiunge Vite, Olivo resta.
         Set<Long> idAttuali = new HashSet<>();
         for (StazioneColtura riga : stazioneColturaRepository.findByIdStazione(idStazione)) {
@@ -185,7 +193,7 @@ public class StazioneWebService {
             }
         }
 
-        // 5) Ricalcolo SUBITO del colore della carta con le colture nuove (deciso il 6/12):
+        // 6) Ricalcolo SUBITO del colore della carta con le colture nuove (deciso il 6/12):
         //    il colore dipende solo da ultima misura + colture, quindi non serve aspettare la prossima misura.
         //    Senza misure resta com'è (SCONOSCIUTO): non c'è niente da confrontare.
         misuraRepository.findFirstByIdStazioneOrderByDataRicezioneDesc(idStazione).ifPresent(ultima -> {

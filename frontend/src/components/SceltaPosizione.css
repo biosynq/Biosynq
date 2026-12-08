@@ -1,0 +1,20 @@
+/* Mappa piccola: più bassa di quella della pagina Mappa, perché sta dentro un modulo.
+   Anche qui l'altezza è obbligatoria, altrimenti Leaflet la disegna alta 0. */
+.scelta-posizione {
+  height: 300px;
+  width: 100%;
+  border-radius: 8px;
+}
+
+/* Mirino al posto della manina: fa capire che si clicca per scegliere un punto.
+   Due classi insieme perché Leaflet mette già la sua manina con una classe sua (.leaflet-grab):
+   con due classi la nostra regola è "più specifica" e vince. */
+.scelta-posizione.leaflet-container {
+  cursor: crosshair;
+}
+
+.scelta-posizione-nota {
+  font-size: 0.9rem;
+  color: #5f6b5f;
+  margin: 4px 0 0;
+}

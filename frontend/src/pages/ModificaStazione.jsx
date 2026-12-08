@@ -1,10 +1,10 @@
-// Pagina di modifica di UNA stazione (es. /stazione/2/modifica): nome, campo e colture (FE-7).
+// Pagina di modifica di UNA stazione (es. /stazione/2/modifica): nome, campo, colture (FE-7) e posizione (FE-4).
 // Si arriva dal bottone "Modifica" della pagina della stazione; Salva e Annulla riportano lì.
-// La posizione non c'è: si sceglierà cliccando sulla mappa (vedi 02, D7).
 // Questa pagina sarà riusata come ultimo passo di "Aggiungi stazione".
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
 import { caricaDettaglio, caricaCampi, caricaColture, modificaStazione } from '../api.js'
+import SceltaPosizione from '../components/SceltaPosizione.jsx'
 import './ModificaStazione.css'
 
 function ModificaStazione() {
@@ -23,6 +23,11 @@ function ModificaStazione() {
   // Le colture che la stazione aveva all'apertura: servono per capire se l'utente le ha cambiate.
   const [idColtureIniziali, setIdColtureIniziali] = useState([])
 
+  // La posizione (null = non ancora scelta) e il campo che la stazione aveva all'apertura.
+  const [latitudine, setLatitudine] = useState(null)
+  const [longitudine, setLongitudine] = useState(null)
+  const [idCampoIniziale, setIdCampoIniziale] = useState('')
+
   const [nonTrovata, setNonTrovata] = useState(false)
   const [errore, setErrore] = useState('')     // errore del caricamento: niente modulo
   const [avviso, setAvviso] = useState('')     // errore del salvataggio: il modulo resta
@@ -39,7 +44,11 @@ function ModificaStazione() {
         // ?? '' = se il nome è null (stazione mai nominata) la casella parte vuota.
         setNome(dettaglio.carta.nome ?? '')
         // String(...) perché il <select> confronta testi: 2 diventa "2".
-        setIdCampo(dettaglio.carta.idCampo === null ? '' : String(dettaglio.carta.idCampo))
+        const campoIniziale = dettaglio.carta.idCampo === null ? '' : String(dettaglio.carta.idCampo)
+        setIdCampo(campoIniziale)
+        setIdCampoIniziale(campoIniziale)
+        setLatitudine(dettaglio.carta.latitudine)
+        setLongitudine(dettaglio.carta.longitudine)
         // Dalle colture del dettaglio teniamo solo gli id: [{coltura: {idColtura: 1, ...}}, ...] → [1, ...]
         const iniziali = dettaglio.colture.map((c) => c.coltura.idColtura)
         setIdColture(iniziali)
@@ -75,6 +84,16 @@ function ModificaStazione() {
     idColture.every((x) => idColtureIniziali.includes(x))
   )
 
+  // Regola di D7: se la stazione cambia campo, il punto sulla mappa è probabilmente sbagliato.
+  // Avvisiamo solo se un punto c'era già (senza punto non c'è niente da controllare).
+  const campoCambiato = idCampo !== idCampoIniziale && latitudine != null
+
+  // Chiamata da SceltaPosizione a ogni clic sulla mappa: aggiorna il punto (si salva solo con "Salva").
+  function cambiaPosizione(lat, lng) {
+    setLatitudine(lat)
+    setLongitudine(lng)
+  }
+
   async function salva(evento) {
     evento.preventDefault()
     // Le caselle non hanno un "required" per il gruppo: questo controllo lo facciamo noi
@@ -87,14 +106,14 @@ function ModificaStazione() {
     setInInvio(true)
     try {
       // Number("2") → 2: il backend vuole un numero (Long), il <select> ci dà un testo.
-      await modificaStazione(id, { nome, idCampo: Number(idCampo), idColture })
+      await modificaStazione(id, { nome, idCampo: Number(idCampo), idColture, latitudine, longitudine })
       // Tutto salvato → si torna alla pagina della stazione, che ricarica i dati aggiornati.
       vaiA(`/stazione/${id}`)
     } catch (e) {
       if (e.stato === 401) {
         vaiA('/login')
       } else if (e.stato === 400) {
-        setAvviso('Controlla i dati: nome (al massimo 50 caratteri), campo e almeno una coltura')
+        setAvviso('Controlla i dati: nome (al massimo 50 caratteri), campo, almeno una coltura e posizione')
       } else if (e.stato === 404) {
         setNonTrovata(true)
       } else if (e.stato === 409) {
@@ -187,6 +206,18 @@ function ModificaStazione() {
             L'ultimo consiglio dell'AI si riferisce alle colture di prima: dopo il salvataggio puoi chiederne uno nuovo.
           </p>
         )}
+
+        {/* Posizione sulla mappa. Un componente da solo non è un campo del modulo:
+            il valore lo teniamo noi (latitudine, longitudine) e SceltaPosizione ci avvisa a ogni clic. */}
+        <fieldset className="modifica-posizione">
+          <legend>Posizione</legend>
+          <SceltaPosizione latitudine={latitudine} longitudine={longitudine} alCambio={cambiaPosizione} />
+          {campoCambiato && (
+            <p className="modifica-nota">
+              Hai cambiato campo: controlla che il punto sulla mappa sia ancora giusto.
+            </p>
+          )}
+        </fieldset>
 
         {avviso && <p className="messaggio-errore">{avviso}</p>}
 

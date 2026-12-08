@@ -26,6 +26,17 @@
   font-weight: bold;
 }
 
+/* Riquadro della posizione: stessa cornice delle colture, ma senza flex (dentro c'è una mappa sola) */
+.modifica-posizione {
+  margin-top: 8px;
+  border: 1px solid #d5ddd2;
+  border-radius: 8px;
+}
+
+.modifica-posizione legend {
+  font-weight: bold;
+}
+
 .modifica-nota {
   font-size: 0.9em;
   color: #555;
