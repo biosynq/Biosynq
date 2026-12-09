@@ -1,11 +1,20 @@
+/* ===== COMPUTER (e tutto ciò che vale ovunque) ===== */
+
 /* Menu nella barra in alto: link e bottone su una riga, con un po' di spazio tra loro */
 .menu {
   flex: 1;              /* occupa tutto lo spazio della barra dopo il nome BIOSYNQ: serve al margin-left: auto qui sotto */
   display: flex;
   align-items: center;  /* allinea bottone esci e scritte alla stessa altezza */
-  flex-wrap: wrap;      /* sul telefono, se non ci stanno, vanno a capo invece di uscire dallo schermo */
+  flex-wrap: wrap;      /* se non ci stanno, vanno a capo invece di uscire dallo schermo */
   gap: 8px 16px;        /* 8px tra le righe, 16px tra un elemento e l'altro */
   min-height: 32px;     /* il menu ha la stessa altezza anche quando è vuoto */
+}
+
+/* Il contenitore dei 4 link: sul computer anche lui li mette in fila, con lo stesso spazio */
+.menu-laterale {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .menu a {
@@ -14,4 +23,94 @@
 
 .menu-saluto {
   margin-left: auto;    /* spinge il saluto (e il bottone Esci dopo di lui) tutto a destra */
+}
+
+/* Sul computer non servono: bottone ≡, sfondo scuro, saluto della barra laterale */
+.menu-apri,
+.menu-sfondo,
+.menu-saluto-laterale {
+  display: none;        /* display: none = l'elemento non si vede e non occupa spazio */
+}
+
+/* ===== TELEFONO (schermi larghi al massimo 600px) ===== */
+@media (max-width: 600px) {
+
+  /* La scatola del menu "sparisce": i suoi figli (≡, link, Esci) diventano figli diretti
+     della barra bianca (.testata in index.css). Serve per mettere ≡ PRIMA di "BIOSYNQ". */
+  .menu {
+    display: contents;
+  }
+
+  /* Bottone ≡: tre lineette una sotto l'altra.
+     "button." davanti serve a vincere sulla regola dei bottoni bianchi di index.css. */
+  button.menu-apri {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    order: -1;          /* order = posto nella fila; -1 = prima di tutti, quindi prima di "BIOSYNQ" */
+  }
+
+  .menu-apri span {
+    display: block;
+    height: 3px;
+    background: var(--verde);
+    border-radius: 2px;
+  }
+
+  /* Nella barra in alto niente saluto; Esci spinto tutto a destra */
+  .menu-saluto {
+    display: none;
+  }
+
+  .menu-esci {
+    margin-left: auto;
+  }
+
+  /* La barra laterale: ferma sul lato sinistro dello schermo, alta quanto lo schermo.
+     Di base è spostata FUORI dallo schermo, a sinistra (translateX(-100%) = indietro di tutta la sua larghezza). */
+  .menu-laterale {
+    position: fixed;    /* fissa allo schermo: non scorre con la pagina */
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 50%;     /*percentuale di schermo che viene occupata dal menù */
+    max-width: 240px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 24px 20px;
+    background: white;
+    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.2);   /* ombra sul bordo destro */
+    transform: translateX(-100%);
+    transition: transform 0.25s;                 /* lo spostamento dura 0,25 secondi: si vede scivolare */
+    z-index: 2001;      /* z-index = chi sta sopra: la barra sopra tutto (anche sopra le mappe) */
+  }
+
+  /* Aperta: torna al suo posto, dentro lo schermo */
+  .menu-laterale.aperto {
+    transform: translateX(0);
+  }
+
+  .menu-laterale a {
+    font-size: 1.2rem;  /* link più grandi: si toccano meglio col dito */
+  }
+
+  .menu-saluto-laterale {
+    display: block;
+    font-weight: bold;
+    font-size: 1.5rem;
+  }
+
+  /* Sfondo scuro: copre tutto lo schermo, appena SOTTO la barra laterale */
+  .menu-sfondo {
+    display: block;
+    position: fixed;
+    inset: 0;           /* inset: 0 = top, right, bottom e left a 0: copre tutto lo schermo */
+    background: rgba(0, 0, 0, 0.4);   /* nero trasparente al 40% */
+    z-index: 2000;
+  }
 }

@@ -1,7 +1,10 @@
 // Menu in alto, uguale in tutte le pagine. Cambia a seconda di chi è entrato:
 //   nessuno  →  (niente)
 //   utente "Mario"   →  Home | Mappa | Campi | Profilo | Ciao, Mario | Esci
+// Sul TELEFONO i link stanno in una barra laterale che si apre con il bottone ≡ (deciso il 9/12);
+// sul computer resta tutto nella barra in alto. Chi decide cosa si vede dove è Menu.css.
 // Non chiede niente al backend: riceve da App chi è entrato (prop utente).
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { logout } from '../api.js'
 import './Menu.css'
@@ -11,6 +14,14 @@ import './Menu.css'
 function Menu({ utente, setUtente }) {
   // Qui useNavigate funziona perché Menu sta DENTRO <BrowserRouter> (vedi App.jsx).
   const vaiA = useNavigate()
+
+  // La barra laterale del telefono è aperta? All'inizio no.
+  const [aperto, setAperto] = useState(false)
+
+  // Chiude la barra laterale: la usano lo sfondo scuro e ogni link.
+  function chiudi() {
+    setAperto(false)
+  }
 
   async function esci() {
     try {
@@ -38,14 +49,36 @@ function Menu({ utente, setUtente }) {
   // Qualcuno è entrato: utente è il ProfiloDto del backend (idUtente, nomeUtente, email...).
   return (
     <nav className="menu">
-      <Link to="/">Home</Link>
-      <Link to="/mappa">Mappa</Link>
-      <Link to="/campi">Campi</Link>
-      <Link to="/profilo">Profilo</Link>
-      {/* Il saluto è solo testo (non cliccabile): <span> = contenitore "neutro" per un pezzo di testo */}
+      {/* Bottone ≡ per aprire la barra laterale (si vede SOLO sul telefono, vedi Menu.css).
+          Le tre lineette sono tre <span> vuoti disegnati dal CSS (niente emoji).
+          aria-label = il nome del bottone per i lettori di schermo, visto che non ha testo. */}
+      <button type="button" className="menu-apri" aria-label="Apri il menu" onClick={() => setAperto(true)}>
+        <span />
+        <span />
+        <span />
+      </button>
+
+      {/* Sfondo scuro dietro la barra laterale: c'è solo quando è aperta.
+          Toccarlo chiude la barra (come toccare "fuori" in un'app). */}
+      {aperto && <div className="menu-sfondo" onClick={chiudi} />}
+
+      {/* I link. Sul computer stanno in fila nella barra in alto; sul telefono questo stesso
+          contenitore diventa la barra laterale. La classe "aperto" la fa entrare nello schermo. */}
+      <div className={aperto ? 'menu-laterale aperto' : 'menu-laterale'}>
+        {/* Saluto in cima alla barra laterale: si vede SOLO sul telefono */}
+        <span className="menu-saluto-laterale">Ciao, {utente.nomeUtente}</span>
+        {/* onClick={chiudi}: dopo aver scelto una pagina la barra laterale si richiude */}
+        <Link to="/" onClick={chiudi}>Home</Link>
+        <Link to="/mappa" onClick={chiudi}>Mappa</Link>
+        <Link to="/campi" onClick={chiudi}>Campi</Link>
+        <Link to="/profilo" onClick={chiudi}>Profilo</Link>
+      </div>
+
+      {/* Saluto nella barra in alto: si vede SOLO sul computer.
+          <span> = contenitore "neutro" per un pezzo di testo */}
       <span className="menu-saluto">Ciao, {utente.nomeUtente}</span>
       {/* type="button": è un bottone normale, non l'invio di un modulo */}
-      <button type="button" onClick={esci}>Esci</button>
+      <button type="button" className="menu-esci" onClick={esci}>Esci</button>
     </nav>
   )
 }

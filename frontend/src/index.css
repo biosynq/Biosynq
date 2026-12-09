@@ -25,10 +25,10 @@ main {
   padding: 16px;
 
   /* Piè di pagina sempre in fondo allo schermo, anche quando la pagina è corta
-     Funziona insieme a "margin-top: auto" del footer, più in basso. */
+  Funziona insieme a "margin-top: auto" del footer, più in basso. */
   min-height: 100vh;       /* main alto ALMENO quanto lo schermo (vh = altezza dello schermo, 100 = tutta) */
   box-sizing: border-box;  /* i 16px di padding stanno DENTRO quell'altezza: senza, la pagina sarebbe
-                              più alta dello schermo di 32px e comparirebbe la barra di scorrimento */
+   più alta dello schermo di 32px e comparirebbe la barra di scorrimento */
   display: flex;
   flex-direction: column;  /* barra, pagina e piè di pagina uno SOTTO l'altro (come prima) */
 }
@@ -50,6 +50,13 @@ main {
 .testata h1 {
   margin: 0;                /* il browser mette margini grandi sopra e sotto gli h1 */
   font-size: 1.5rem;
+  color: var(--verde);
+}
+
+/* ----- LINK ----- */
+/* Tutti i link del sito verdi, come quelli del menu.
+   Senza questa regola il browser li colora da solo: blu, oppure viola se la pagina è già stata visitata. */
+a {
   color: var(--verde);
 }
 
