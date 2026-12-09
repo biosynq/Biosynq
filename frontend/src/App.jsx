@@ -15,6 +15,7 @@ import Profilo from './pages/Profilo.jsx'
 import Campi from './pages/Campi.jsx'
 import ModificaStazione from './pages/ModificaStazione.jsx'
 import Mappa from './pages/Mappa.jsx'
+import NonTrovata from './pages/NonTrovata.jsx'
 
 // App = fa da centralino e sceglie quale pagina mostrare
 function App() {
@@ -60,6 +61,8 @@ function App() {
           <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
           <Route path="/campi" element={<Campi />} />
           <Route path="/mappa" element={<Mappa />} />
+          {/* * = "qualsiasi altro indirizzo": vale solo se nessuna Route sopra corrisponde (pagina 404) */}
+          <Route path="*" element={<NonTrovata />} />
         </Routes>
 
         <footer>
