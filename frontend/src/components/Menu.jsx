@@ -16,6 +16,10 @@ function Menu({ utente, setUtente }) {
     try {
       // Il backend butta la sessione: il cookie non vale più.
       await logout()
+    } catch {
+      // Server spento o internet assente: la sessione sul server non la possiamo cancellare,
+      // ma l'utente vuole uscire lo stesso. Senza questo catch l'errore finirebbe "non gestito"
+      // nella console del browser (il finally sotto non lo ferma, lo lascia passare).
     } finally {
       // In ogni caso (anche con il server spento) il sito dimentica l'utente e va al login.
       setUtente(null)

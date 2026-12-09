@@ -155,8 +155,7 @@ function Stazione() {
           <GraficoStorico idStazione={id} colture={dettaglio.colture} />
 
           {/* Nutrienti e colture stanno ANCHE LORO a sinistra, sotto i grafici: così la colonna di
-              sinistra si allunga e non resta un buco quando il consiglio dell'AI è lungo.
-              (Nel pezzo (c) diventeranno da aprire con un clic.) */}
+              sinistra si allunga e non resta un buco quando il consiglio dell'AI è lungo. */}
 
           {/* Impegno dello stato dell'arte: NPK presentato come indicativo
               (la sonda li stima dalla conducibilità, non li misura davvero) */}

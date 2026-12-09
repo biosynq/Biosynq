@@ -1,7 +1,7 @@
 // Pagina di accesso: modulo con email e password.
 // Quando l'utente preme "Accedi" chiama login() di api.js (POST /api/v1/auth/login):
 // se va bene il browser riceve il cookie e si va alla Home, altrimenti compare un messaggio.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { login } from '../api.js'
 
@@ -21,6 +21,14 @@ function Login({ setUtente }) {
   // useNavigate restituisce una funzione per cambiare pagina DA CODICE
   // (come un <Link>, ma senza che l'utente clicchi un link).
   const vaiA = useNavigate()
+
+  // Chi arriva al login NON è entrato: dopo "Esci", dopo un 401 (sessione scaduta, es. server
+  // riavviato) o perché non è mai entrato. Avvisiamo App, così il menu torna "Accedi | Registrati"
+  // invece di mostrare ancora "Ciao, Mario". In useEffect perché non si può cambiare lo stato
+  // di un ALTRO componente (App) mentre questo si sta disegnando.
+  useEffect(() => {
+    setUtente(null)
+  }, [setUtente])
 
   // Eseguita quando si preme "Accedi" o Invio dentro il modulo.
   // async perché dentro aspettiamo (await) la risposta del backend.
