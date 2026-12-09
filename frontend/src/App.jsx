@@ -44,9 +44,13 @@ function App() {
     // BrowserRouter tiene d'occhio l'indirizzo nella barra del browser
     <BrowserRouter>
       <main>
-        {/* Parte fissa: si vede in TUTTE le pagine */}
-        <h1>BIOSYNQ</h1>
-        <Menu utente={utente} setUtente={setUtente} />
+        {/* Parte fissa: si vede in TUTTE le pagine.
+            <header> = tag HTML per la testata del sito (come <nav> e <footer>, da solo non fa nulla:
+            l'aspetto di barra glielo dà la classe "testata" in index.css). */}
+        <header className="testata">
+          <h1>BIOSYNQ</h1>
+          <Menu utente={utente} setUtente={setUtente} />
+        </header>
 
         {/* Parte che cambia: Routes mostra solo la Route che corrisponde all'indirizzo */}
         <Routes>

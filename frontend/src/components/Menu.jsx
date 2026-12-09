@@ -1,6 +1,6 @@
 // Menu in alto, uguale in tutte le pagine. Cambia a seconda di chi è entrato:
-//   nessuno  →  Accedi | Registrati
-//   Mario    →  Home | Mappa | Campi | Profilo | Ciao, Mario | Esci
+//   nessuno  →  (niente)
+//   utente "Mario"   →  Home | Mappa | Campi | Profilo | Ciao, Mario | Esci
 // Non chiede niente al backend: riceve da App chi è entrato (prop utente).
 import { Link, useNavigate } from 'react-router'
 import { logout } from '../api.js'
@@ -27,20 +27,12 @@ function Menu({ utente, setUtente }) {
     }
   }
 
-  // Finché App non ha ricevuto la risposta di "chi sono io?" non mostriamo nessun link:
-  // altrimenti per un attimo comparirebbe "Accedi" anche a chi è già entrato.
-  if (utente === undefined) {
+  // Menu vuoto in due casi (!utente vale per tutti e due):
+  //   undefined = App sta ancora chiedendo "chi sono io?" al backend;
+  //   null      = nessuno è entrato. Niente "Accedi | Registrati" (deciso il 9/12): il login e la
+  //               registrazione hanno già il link l'uno verso l'altro, e ogni altra pagina manda al login da sola.
+  if (!utente) {
     return <nav className="menu" />
-  }
-
-  // Nessuno è entrato.
-  if (utente === null) {
-    return (
-      <nav className="menu">
-        <Link to="/login">Accedi</Link>
-        <Link to="/registrazione">Registrati</Link>
-      </nav>
-    )
   }
 
   // Qualcuno è entrato: utente è il ProfiloDto del backend (idUtente, nomeUtente, email...).

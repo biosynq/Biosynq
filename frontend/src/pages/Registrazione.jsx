@@ -47,7 +47,8 @@ function Registrazione({ setUtente }) {
   }
 
   return (
-    <section>
+    // pagina-accesso = blocco al centro sul computer (regola in index.css, uguale per Login)
+    <section className="pagina-accesso">
       <h2>Crea un account</h2>
 
       {/* Stessa classe del modulo di login: avranno lo stesso aspetto */}

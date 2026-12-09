@@ -27,6 +27,13 @@
   padding: 6px 12px;
   cursor: pointer;          /* manina al passaggio del mouse */
   font: inherit;            /* stesso carattere del resto della pagina */
+  color: var(--testo);      /* testo scuro: senza, prenderebbe il bianco dei bottoni (index.css) */
+}
+
+/* Mouse sopra un bottone NON scelto: verde chiarissimo (come i bottoni secondari).
+   Serve scriverlo qui perché la regola di index.css lo farebbe diventare verde scuro. */
+.grafico-bottoni button:hover:not(.scelto) {
+  background: #e8f5e9;
 }
 
 /* Il bottone scelto: pieno, verde, testo bianco */

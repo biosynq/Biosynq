@@ -59,7 +59,8 @@ function Login({ setUtente }) {
   }
 
   return (
-    <section>
+    // pagina-accesso = blocco al centro sul computer (regola in index.css, uguale per Registrazione)
+    <section className="pagina-accesso">
       <h2>Accedi</h2>
 
       {/* onSubmit = cosa fare quando il modulo viene inviato */}
