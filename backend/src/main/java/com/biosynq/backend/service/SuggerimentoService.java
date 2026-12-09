@@ -1,4 +1,6 @@
 package com.biosynq.backend.service;
+
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -16,12 +18,15 @@ import org.springframework.web.server.ResponseStatusException;
 import com.biosynq.backend.dto.RispostaAiDto;
 import com.biosynq.backend.entity.Coltura;
 import com.biosynq.backend.entity.Misura;
+import com.biosynq.backend.entity.Piano;
 import com.biosynq.backend.entity.Stazione;
 import com.biosynq.backend.entity.StazioneColtura;
 import com.biosynq.backend.entity.Suggerimento;
 import com.biosynq.backend.entity.Utente;
+import com.biosynq.backend.repository.AbbonamentoRepository;
 import com.biosynq.backend.repository.ColturaRepository;
 import com.biosynq.backend.repository.MisuraRepository;
+import com.biosynq.backend.repository.PianoRepository;
 import com.biosynq.backend.repository.StazioneColturaRepository;
 import com.biosynq.backend.repository.StazioneRepository;
 import com.biosynq.backend.repository.SuggerimentoRepository;
@@ -30,19 +35,22 @@ import com.biosynq.backend.service.StatoService.RisultatoStato;
 
 import tools.jackson.databind.ObjectMapper;
 
-// Il "cervello" dell'AI(tabella "suggerimenti"). Decide quando chiamare l'LLM(Requisito AI-1: solo se critico + cooldown; Requisito AI-2: limite giornaliero manuale).
-// costruisce il prompt da inviare a Gemini(RF AI-3), gestisce il fallback sull'ultimo consiglio salvato se Gemini non risponde (Requisito AI-4).
+// Il "cervello" dell'AI (tabella "suggerimenti"). Decide quando chiamare l'LLM (Requisito AI-1: solo alla 3ª lettura critica + cooldown; Requisito AI-2: limite giornaliero del piano),
+// costruisce il prompt da inviare a Gemini (RF AI-3), e gestisce il fallback sull'ultimo consiglio salvato se Gemini non risponde (Requisito AI-4).
 @Service
 public class SuggerimentoService {
-    
-    //IL fuso orario italiano: serve per calcolare correttamente la mezzanotte di oggi, che è il limite per il conteggio delle analisi manuali giornaliere.
+
+    // Il fuso orario italiano: serve per calcolare correttamente la mezzanotte di oggi per il conteggio giornaliero.
     private static final ZoneId ROMA = ZoneId.of("Europe/Rome");
 
-    // tempo minimo di cooldown tra due analisi automatiche consecutive (Requisito AI-1)
+    // Una stazione è considerata offline se non si fa sentire da più di 3 intervalli di misura (stessa regola D4 di StazioneWebService).
+    private static final int INTERVALLI_PER_OFFLINE = 3;
+
+    // Tempo minimo di cooldown tra due analisi automatiche consecutive (Requisito AI-1)
     // per evitare di interrogare l'LLM a ogni pacchetto dati quando l'anomalia persiste.
     private static final int ORE_COOLDOWN_AUTOMATICA = 24;
 
-    // numero massimo di analisi MANUALI richiedibili in un giorno (Requisito AI-2)
+    // Numero massimo di analisi MANUALI giornaliere di default, usato come paracadute se l'utente non ha ancora un abbonamento attivo nel DB.
     private static final int MAX_ANALISI_MANUALI_GIORNALIERE = 3;
 
     private final SuggerimentoRepository suggerimentoRepository;
@@ -51,18 +59,21 @@ public class SuggerimentoService {
     private final ColturaRepository colturaRepository;
     private final MisuraRepository misuraRepository;
     private final UtenteRepository utenteRepository;
+    private final AbbonamentoRepository abbonamentoRepository;
+    private final PianoRepository pianoRepository;
     private final StatoService statoService;
     private final LlmClient llmClient;
     private final ObjectMapper objectMapper;
 
-
-    //costruttore
+    // Costruttore con iniezione delle dipendenze
     public SuggerimentoService(SuggerimentoRepository suggerimentoRepository,
                                StazioneRepository stazioneRepository,
                                StazioneColturaRepository stazioneColturaRepository,
                                ColturaRepository colturaRepository,
                                MisuraRepository misuraRepository,
                                UtenteRepository utenteRepository,
+                               AbbonamentoRepository abbonamentoRepository,
+                               PianoRepository pianoRepository,
                                StatoService statoService,
                                LlmClient llmClient,
                                ObjectMapper objectMapper) {
@@ -72,31 +83,40 @@ public class SuggerimentoService {
         this.colturaRepository = colturaRepository;
         this.misuraRepository = misuraRepository;
         this.utenteRepository = utenteRepository;
+        this.abbonamentoRepository = abbonamentoRepository;
+        this.pianoRepository = pianoRepository;
         this.statoService = statoService;
         this.llmClient = llmClient;
         this.objectMapper = objectMapper;
     }
 
-    // 1) restituisce lo storico dei suggerimenti di una stazione(solo se la stazione appartiene all'utente che fa la richiesta)
+    // 1) Restituisce lo storico dei suggerimenti di una stazione (solo se la stazione appartiene all'utente che fa la richiesta).
     public List<Suggerimento> storicoDellaStazione(String idUtente, Long idStazione) {
-        Stazione stazione = stazioneDellUtente(idUtente, idStazione);
-        //404 se la stazione non esiste o non appartiene all'utente
+        Stazione stazione = stazioneDellUtente(idUtente, idStazione); // 404 se la stazione non esiste o non appartiene all'utente
         return suggerimentoRepository.findByIdStazioneOrderByDataCreazioneDesc(stazione.getIdStazione());
     }
 
-    // 2) l'utente richiede l'analisi manuale. Controllo del limite giornaliero.
+    // 2) L'utente richiede l'analisi manuale ("Chiedi un consiglio").
+    //    Controlla che la stazione sia online e che non sia stato superato il limite giornaliero del piano.
     public Suggerimento richiediAnalisiManuale(String idUtente, Long idStazione) {
-        
+
         // Controllo che la stazione appartenga all'utente
         Stazione stazione = stazioneDellUtente(idUtente, idStazione);
-        
+
+        // Blocco backend per stazione offline: non permettiamo analisi manuali se la stazione non comunica
+        // (stessa regola del bottone disabilitato sul sito, così nessuno può aggirarlo chiamando l'API direttamente).
+        if (eOffline(stazione)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La stazione è offline: impossibile richiedere un'analisi AI finché non torna online.");
+        }
+
         // Calcola mezzanotte di oggi in ora italiana
         OffsetDateTime inizioGiornata = LocalDate.now(ROMA).atStartOfDay(ROMA).toOffsetDateTime();
-        
-        // Controlla il numero di analisi manuali richieste nel giorno corrente
+
+        // Controlla il numero di analisi manuali richieste nel giorno corrente rispetto al limite del piano dell'utente
         long analisiFatteOggi = suggerimentoRepository.countByIdStazioneAndTipoAnalisiAndDataCreazioneAfter(stazione.getIdStazione(), "MANUALE", inizioGiornata);
         int limiteGiornaliero = limiteGiornalieroUtente(stazione.getIdUtente());
-        
+
         if (analisiFatteOggi >= limiteGiornaliero) {
             // Se il limite giornaliero è stato raggiunto, lancia un'eccezione con codice HTTP 429 (Too Many Requests)
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Limite giornaliero di analisi manuali raggiunto (" + limiteGiornaliero + ")");
@@ -111,44 +131,47 @@ public class SuggerimentoService {
         return eseguiAnalisiAi(stazione, ultimaMisura, colture, "MANUALE");
     }
 
-    
-// =====================================================================
-// ANALISI AUTOMATICA: forse da eliminare
+    // =====================================================================
+    // ANALISI AUTOMATICA (Requisito AI-1)
+    // =====================================================================
 
-    // 3) ANALISI AUTOMATICA: viene chiamato quando arriva una nuova misura dalla stazione, parte solo se lo stato è critico 
-    // e supera il controllo del cooldown.
-    // È void perché gira in background (@Async) e salva direttamente il consiglio nel database senza bloccare l'ESP32.
+    // 3) ANALISI AUTOMATICA: viene chiamato quando arriva una nuova misura dalla stazione.
+    //    Parte solo alla 3ª lettura di allerta consecutiva (uguale o peggiorativa) e rispetta il cooldown.
+    //    È void perché gira in background (@Async) e salva direttamente il consiglio nel database senza bloccare l'ESP32.
     @Async
-    public void analisiAutomatica(Stazione stazione, Misura misura){
+    public void analisiAutomatica(Stazione stazione, Misura misura) {
 
         List<Coltura> colture = colturaDellaStazione(stazione.getIdStazione());
         RisultatoStato risultato = statoService.statoStazione(misura, colture);
         String statoAttuale = risultato.stato();
+        int gravita3 = gravitaAllerta(statoAttuale);
 
-        // Filtro 1: stato Verde o SCONOSCIUTO → non serve fare l'analisi automatica (return; esce subito dal metodo void)
-        if (!"GIALLO".equals(statoAttuale) && !"ROSSO".equals(statoAttuale)) {
+        // Filtro 1: con VERDE o SCONOSCIUTO (gravità 0) il conteggio torna a 0 → nessuna analisi automatica.
+        if (gravita3 == 0) {
             return;
         }
 
-        // Filtro 1-bis (Conferma su 2 misure consecutive): per evitare falsi allarmi dovuti a uno sbalzo isolato del sensore,
-        // l'analisi parte solo se anche la misura immediatamente precedente aveva lo stesso stato critico
-        // (2 misure GIALLE di fila per il GIALLO, oppure 2 misure ROSSE di fila per il ROSSO).
-        // Cerchiamo tra le ultime 2 misure del DB la prima che ha id_misura diverso da quella appena arrivata:
-        // così siamo sicuri al 100% di prendere SEMPRE la penultima misura vera (anche con @Async)!
-        List<Misura> ultimeDueMisure = misuraRepository.findTop2ByIdStazioneOrderByDataRicezioneDesc(stazione.getIdStazione());
-        Misura penultimaMisura = null;
-        for (Misura m : ultimeDueMisure) {
-            if (!m.getIdMisura().equals(misura.getIdMisura())) {
-                penultimaMisura = m;
-                break;
-            }
+        // Filtro 1-bis (Regola delle 3 letture di allerta consecutive, decisa il 30/11):
+        // Cerchiamo nel DB le 2 misure ricevute PRIMA di quella appena arrivata (data_ricezione < misura.getDataRicezione()):
+        // - precedenti.get(0) è la penultima lettura (M2)
+        // - precedenti.get(1) è la terzultima lettura (M1)
+        // Ordine cronologico delle 3 letture: M1 (terzultima) -> M2 (penultima) -> M3 (appena arrivata).
+        // Regole del conteggio:
+        // - con VERDE / SCONOSCIUTO (gravità 0) il conto torna a 0;
+        // - se migliora (ROSSO -> GIALLO, cioè la gravità scende da 2 a 1) il conto riparte da 1;
+        // - se il colore resta uguale o peggiora (GIALLO -> ROSSO) il conto continua.
+        List<Misura> precedenti = misuraRepository.findTop2ByIdStazioneAndDataRicezioneBeforeOrderByDataRicezioneDesc(stazione.getIdStazione(), misura.getDataRicezione());
+        if (precedenti.size() < 2) {
+            return; // Non ci sono ancora 2 letture precedenti nel DB: impossibile essere alla 3ª lettura consecutiva.
         }
-        if (penultimaMisura == null) {
-            return; // C'è solo 1 misura nel DB: aspettiamo la seconda lettura per confermare l'anomalia.
-        }
-        String statoPenultimaMisura = statoService.statoStazione(penultimaMisura, colture).stato();
-        if (!statoAttuale.equals(statoPenultimaMisura)) {
-            return; // È solo la 1ª misura in questo stato (es. appena passata da VERDE a GIALLO o da GIALLO a ROSSO): aspettiamo la 2ª consecutiva.
+
+        int gravita2 = gravitaAllerta(statoService.statoStazione(precedenti.get(0), colture).stato()); // Penultima (M2)
+        int gravita1 = gravitaAllerta(statoService.statoStazione(precedenti.get(1), colture).stato()); // Terzultima (M1)
+
+        // Il conto su M3 è arrivato almeno a 3 se e solo se:
+        // M1 era già in allerta (>= 1), da M1 a M2 non è migliorata (gravita2 >= gravita1) e da M2 a M3 non è migliorata (gravita3 >= gravita2).
+        if (gravita1 < 1 || gravita2 < gravita1 || gravita3 < gravita2) {
+            return;
         }
 
         // Filtro 2 (Cooldown intelligente): controlliamo l'ultima analisi AUTOMATICA di questa stazione.
@@ -157,7 +180,7 @@ public class SuggerimentoService {
         // L'unica eccezione che scavalca il cooldown è il PEGGIORAMENTO da GIALLO a ROSSO!
         Optional<Suggerimento> ultimaAnalisiAutomatica = suggerimentoRepository.findFirstByIdStazioneAndTipoAnalisiOrderByDataCreazioneDesc(stazione.getIdStazione(), "AUTOMATICA");
 
-        if(ultimaAnalisiAutomatica.isPresent()){
+        if (ultimaAnalisiAutomatica.isPresent()) {
             Suggerimento precedente = ultimaAnalisiAutomatica.get();
             OffsetDateTime fineCooldown = precedente.getDataCreazione().plusHours(ORE_COOLDOWN_AUTOMATICA);
             boolean ancoraInCooldown = OffsetDateTime.now().isBefore(fineCooldown);
@@ -223,7 +246,7 @@ public class SuggerimentoService {
     }
 
     // Istruzioni fisse di sistema ("system_instruction"): definiscono il ruolo di agronomo senior,
-    // lo stile tecnico privo di preamboli, l'analisi chimica (pH/EC su NPK) e l'obbligo di indicare concimi specifici.
+    // lo stile tecnico privo di preamboli, l'analisi chimica (pH/EC su NPK) e i vincoli sull'uso dell'NPK stimato.
     private String getSystemInstruction() {
         return """
                 Sei un agronomo senior specializzato in agricoltura di precisione e chimica del suolo per il sistema Biosynq.
@@ -233,7 +256,8 @@ public class SuggerimentoService {
                 - Usa un linguaggio tecnico, asciutto e operativo. Vietati saluti, preamboli o frasi di circostanza.
                 - Cita sempre i valori numerici rilevati e le soglie superate.
                 - Valuta esplicitamente l'impatto del pH rilevato sull'assimilabilità dei nutrienti (N, P, K).
-                - Se è necessaria una correzione o concimazione, indica sempre il nome tecnico/specifico/commerciale del concime o ammendante (es. solfato ammonico, nitrato di calcio, chelato di ferro, zolfo elementare), la titolazione/formulazione indicativa e la modalità di intervento. Se i parametri sono ottimali, scrivi esplicitamente che non serve concimazione.
+                - IMPEGNO TASSATIVO SULL'NPK: i valori NPK (Azoto, Fosforo, Potassio) misurati dalla sonda sono puramente stimati e indicativi; NON consigliare MAI concimi o fertilizzanti basandoti solo sui valori NPK.
+                - Se è necessaria una correzione o concimazione (giustificata da pH, conducibilità elettrica EC o anomalie confermate degli altri parametri), indica il nome tecnico/specifico/commerciale del concime o ammendante (es. solfato ammonico, nitrato di calcio, chelato di ferro, zolfo elementare), la titolazione/formulazione indicativa e la modalità di intervento. Se i parametri sono ottimali, scrivi esplicitamente che non serve concimazione.
                 - Allinea rigorosamente il campo "urgenza" allo stato calcolato dal sistema (VERDE -> INFO, GIALLO -> ATTENZIONE, ROSSO -> PERICOLO).
                 - Rispetta tassativamente i limiti di lunghezza indicati nello schema JSON.
                 """;
@@ -341,20 +365,39 @@ public class SuggerimentoService {
     }
 
     // =====================================================================
-    // METODI DI SUPPORTO (Isolamento utenti, colture e limiti piano)
+    // METODI DI SUPPORTO (Isolamento utenti, offline, gravità, colture e limiti piano)
     // =====================================================================
 
     // Restituisce quante analisi manuali al giorno può chiedere l'utente per ogni stazione (Requisito AI-2).
-    // Per ora restituisce il valore di default (3).
-    // Quando AbbonamentoRepository avrà il metodo findByIdUtenteAndStato(idUtente, "ATTIVO"),
-    // basterà aggiungere AbbonamentoRepository e PianoRepository e scommentare:
-    //
-    // return abbonamentoRepository.findByIdUtenteAndStato(idUtente, "ATTIVO")
-    //         .flatMap(abb -> pianoRepository.findById(abb.getIdPiano()))
-    //         .map(Piano::getMaxAnalisiAi)
-    //         .orElse(MAX_ANALISI_MANUALI_GIORNALIERE);
+    // Legge "max_analisi_ai" dal Piano collegato all'abbonamento ATTIVO dell'utente (es. Free o Pro).
+    // Se l'utente non ha ancora un abbonamento attivo nel database, usa il valore di default (3).
     public int limiteGiornalieroUtente(Long idUtente) {
-        return MAX_ANALISI_MANUALI_GIORNALIERE;
+        return abbonamentoRepository.findByIdUtenteAndStato(idUtente, "ATTIVO")
+                .flatMap(abbonamento -> pianoRepository.findById(abbonamento.getIdPiano()))
+                .map(Piano::getMaxAnalisiAi)
+                .orElse(MAX_ANALISI_MANUALI_GIORNALIERE);
+    }
+
+    // Verifica se la stazione è offline: nessun contatto (heartbeat o dati) da più di 3 intervalli di misura
+    // (stessa regola D4 usata in StazioneWebService).
+    private boolean eOffline(Stazione stazione) {
+        if (stazione.getUltimoContatto() == null) {
+            return true;
+        }
+        Duration limite = Duration.ofMillis((long) stazione.getIntervalloMisurazioneMs() * INTERVALLI_PER_OFFLINE);
+        return stazione.getUltimoContatto().plus(limite).isBefore(OffsetDateTime.now());
+    }
+
+    // Traduce il colore di stato in un livello numerico di allerta per la regola delle 3 letture consecutive:
+    // ROSSO = 2, GIALLO = 1, VERDE o SCONOSCIUTO = 0 (nessuna allerta).
+    private int gravitaAllerta(String stato) {
+        if ("ROSSO".equals(stato)) {
+            return 2;
+        }
+        if ("GIALLO".equals(stato)) {
+            return 1;
+        }
+        return 0;
     }
 
     // Trova la stazione richiesta SOLO se appartiene all'utente loggato (identificato dall'email del cookie).

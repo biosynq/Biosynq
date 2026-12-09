@@ -1,20 +1,20 @@
 package com.biosynq.backend.service;
 
-import java.time.Duration;
-import java.util.LinkedHashMap;     // Rappresenta un nodo generico di un albero JSON (per navigare nella risposta di Gemini).
-import java.util.List; // Il convertitore JSON di Spring (Jackson): trasforma testo JSON in oggetti Java e viceversa.
-import java.util.Map; // Legge un valore dal file application.properties (o dal .env).
+import java.time.Duration;                          // Rappresenta una durata di tempo (es. 10 secondi), usata per i timeout.
+import java.util.LinkedHashMap;                     // Mappa che mantiene l'ordine di inserimento delle chiavi nel JSON.
+import java.util.List;                              // Lista ordinata di elementi, usata per costruire gli array JSON.
+import java.util.Map;                               // Coppie chiave-valore, usate per costruire gli oggetti JSON della richiesta.
 
-import org.springframework.beans.factory.annotation.Value;          // Costanti per i tipi di contenuto HTTP (es. application/json).
-import org.springframework.http.MediaType; // Permette di impostare i tempi massimi di attesa (timeout) del RestClient.
-import org.springframework.http.client.SimpleClientHttpRequestFactory;      // Dice a Spring di creare e gestire automaticamente questa classe.
-import org.springframework.stereotype.Service;   // Il client HTTP moderno di Spring Boot per fare chiamate verso server esterni.
-import org.springframework.web.client.RestClient;                          // Rappresenta una durata di tempo (es. 10 secondi), usata per i timeout.
+import org.springframework.beans.factory.annotation.Value; // Legge un valore dal file application.properties (o dal .env).
+import org.springframework.http.MediaType;                 // Costanti per i tipi di contenuto HTTP (es. application/json).
+import org.springframework.http.client.SimpleClientHttpRequestFactory; // Permette di impostare i tempi massimi di attesa (timeout) del RestClient.
+import org.springframework.stereotype.Service;             // Dice a Spring di creare e gestire automaticamente questa classe.
+import org.springframework.web.client.RestClient;          // Il client HTTP moderno di Spring Boot per fare chiamate verso server esterni.
 
-import com.biosynq.backend.dto.RispostaAiDto;                     // Mappa che mantiene l'ordine di inserimento delle chiavi nel JSON.
+import com.biosynq.backend.dto.RispostaAiDto;              // Il DTO (urgenza, titolo, testo) restituito al servizio dei suggerimenti.
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;                    // Rappresenta un nodo generico di un albero JSON (per navigare nella risposta di Gemini).
+import tools.jackson.databind.ObjectMapper;                // Il convertitore JSON di Spring (Jackson): trasforma testo JSON in oggetti Java e viceversa.
 
 // Implementazione concreta di LlmClient che parla con le API di Google Gemini (Requisito RNF-7).
 // Quando qualcuno nel backend chiede un "LlmClient", Spring gli passa automaticamente questa classe.
@@ -106,7 +106,7 @@ public class GeminiLlmClient implements LlmClient {
         ));
         propertiesSchema.put("testo", Map.of(
                 "type", "STRING",
-                "description", "Diagnosi tecnica strutturata in esattamente 3 frasi (totale 55-75 parole): (1) analisi numerica di suolo/microclima rispetto alle soglie; (2) impatto del pH e della EC sull'assorbimento NPK; (3) nome tecnico del concime/ammendante con formulazione e azione operativa."
+                "description", "Diagnosi tecnica strutturata in esattamente 3 frasi (totale 55-75 parole): (1) analisi numerica di suolo/microclima rispetto alle soglie; (2) impatto del pH e della EC sull'assorbimento dei nutrienti (ricordando che i valori NPK della sonda sono solo stimati); (3) azione operativa ed eventuale concime/ammendante specifico con formulazione (solo se realmente necessario e MAI basandosi solo sull'NPK; se i parametri sono ottimali indicare che non serve concimazione)."
         ));
 
         Map<String, Object> responseSchema = Map.of(
