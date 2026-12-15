@@ -1,7 +1,14 @@
 // Pagina "Aggiungi stazione": guida l'utente a collegare una stazione nuova e ad attivarla.
-// Per ora solo le istruzioni; la ricerca della stazione e il modulo arrivano dopo.
+// Istruzioni + ricerca automatica della stazione in attesa; il modulo per attivarla arriva dopo.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { caricaStazioniInAttesa } from '../api.js'
+
+// Il nome del Wi-Fi della stazione, come lo crea il firmware:
+// "AA:BB:CC:DD:EE:01" → tolgo i ":" → "AABBCCDDEE01" → ultime 4 → "Stazione_Meteo_EE01"
+function nomeWifi(mac) {
+  return 'Stazione_Meteo_' + mac.replaceAll(':', '').slice(-4)
+}
 
 // utente = il profilo (undefined = App sta ancora chiedendo, null = nessuno è entrato): serve per la chiave.
 function AggiungiStazione({ utente }) {
@@ -15,6 +22,45 @@ function AggiungiStazione({ utente }) {
       vaiA('/login')
     }
   }, [utente, vaiA])
+
+  // Cosa sappiamo dalla ricerca:
+  const [stazioni, setStazioni] = useState([])    // stazioni in attesa trovate ([] = ancora nessuna)
+  const [offline, setOffline] = useState(false)   // true = internet assente (telefono sul Wi-Fi della stazione)
+  const [tentativi, setTentativi] = useState(0)   // risposte "niente" ricevute: 120 × 5 s = 10 minuti
+
+  // Ricerca automatica: ogni 5 secondi chiediamo al server se è arrivata una stazione.
+  useEffect(() => {
+    let fermata = false                       // diventa true quando si esce dalla pagina
+
+    async function cerca() {
+      try {
+        const elenco = await caricaStazioniInAttesa()
+        if (fermata) return                   // nel frattempo siamo usciti: ignoriamo la risposta
+        setOffline(false)                     // una risposta è arrivata: internet c'è
+        if (elenco.length > 0) {
+          setStazioni(elenco)
+          clearInterval(timer)                // trovata: smettiamo di chiedere
+        } else {
+          setTentativi((t) => t + 1)
+        }
+      } catch (e) {
+        if (fermata) return
+        if (e.stato === 401) {
+          vaiA('/login')                      // sessione scaduta
+        } else if (e.stato === 0) {
+          setOffline(true)                    // la richiesta non è proprio partita: niente internet
+        }
+        // altri errori: niente, si riprova al giro dopo
+      }
+    }
+
+    const timer = setInterval(cerca, 5000)    // da adesso: cerca() ogni 5 secondi
+    cerca()                                   // e la prima volta subito, senza aspettare
+    return () => {                            // pulizia: React la chiama quando si esce dalla pagina
+      fermata = true
+      clearInterval(timer)
+    }
+  }, [vaiA])
 
   // L'indirizzo a cui la stazione manderà i dati, es. "https://biosynq.onrender.com/api/v1/station".
   // window.location.origin = l'inizio dell'indirizzo del sito che stiamo guardando.
@@ -37,6 +83,33 @@ function AggiungiStazione({ utente }) {
       <section>
         <h2>Aggiungi una stazione</h2>
         <p>Caricamento…</p>
+      </section>
+    )
+  }
+
+  // Prima "offline" e poi "trovata": senza internet non si potrebbe comunque attivare la stazione.
+  if (offline) {
+    return (
+      <section>
+        <h2>Aggiungi una stazione</h2>
+        <p>Sei collegato alla stazione.</p>
+        <p>Completa la configurazione nella sua pagina, poi torna qui.</p>
+      </section>
+    )
+  }
+
+  // Per ora solo il nome: nel prossimo pezzo qui ci sarà il modulo per attivarla.
+  // Elenco perché in attesa potrebbero essercene più di una.
+  if (stazioni.length > 0) {
+    return (
+      <section>
+        <h2>Aggiungi una stazione</h2>
+        <p>Stazione trovata!</p>
+        <ul>
+          {stazioni.map((s) => (
+            <li key={s.idStazione}>{nomeWifi(s.mac)}</li>
+          ))}
+        </ul>
       </section>
     )
   }
@@ -74,6 +147,13 @@ function AggiungiStazione({ utente }) {
         Per 1-2 minuti il telefono sarà senza internet: è normale. Se non la usi per 10 minuti,
         la configurazione della stazione si chiude da sola.
       </p>
+      {/* La pagina lavora da sola: l'utente non deve ricaricarla */}
+      <p>In attesa della stazione…</p>
+      {tentativi >= 120 && (
+        <p className="messaggio-errore">
+          La stazione non arriva? Controlla la password del Wi-Fi della tua azienda e riprova dal punto 1.
+        </p>
+      )}
       {errore && <p className="messaggio-errore">{errore}</p>}
     </section>
   )
