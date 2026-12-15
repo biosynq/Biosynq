@@ -98,8 +98,8 @@ function AggiungiStazione({ utente }) {
     )
   }
 
-  // Per ora solo il nome: nel prossimo pezzo qui ci sarà il modulo per attivarla.
-  // Elenco perché in attesa potrebbero essercene più di una.
+  // Elenco perché in attesa potrebbero essercene più di una. "Configura" apre il modulo di attivazione:
+  // c'è sempre, anche con una stazione sola (andarci da soli impedirebbe di tornare indietro con Annulla).
   if (stazioni.length > 0) {
     return (
       <section>
@@ -107,7 +107,10 @@ function AggiungiStazione({ utente }) {
         <p>Stazione trovata!</p>
         <ul>
           {stazioni.map((s) => (
-            <li key={s.idStazione}>{nomeWifi(s.mac)}</li>
+            <li key={s.idStazione}>
+              {nomeWifi(s.mac)}{' '}
+              <button onClick={() => vaiA(`/stazione/${s.idStazione}/attiva`)}>Configura</button>
+            </li>
           ))}
         </ul>
       </section>

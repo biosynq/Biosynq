@@ -59,6 +59,8 @@ function App() {
           {/* :id = parte variabile dell'indirizzo (/stazione/1, /stazione/2, ...) */}
           <Route path="/stazione/:id" element={<Stazione />} />
           <Route path="/stazione/:id/modifica" element={<ModificaStazione />} />
+          {/* Stessa pagina della modifica, ma per ATTIVARE una stazione in attesa (ultimo passo di "Aggiungi stazione") */}
+          <Route path="/stazione/:id/attiva" element={<ModificaStazione attivazione />} />
           <Route path="/aggiungi-stazione" element={<AggiungiStazione utente={utente} />} />
           {/* Login e Registrazione ricevono setUtente per avvisare App quando qualcuno entra */}
           <Route path="/login" element={<Login setUtente={setUtente} />} />

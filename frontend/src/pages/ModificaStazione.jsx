@@ -1,15 +1,20 @@
 // Pagina di modifica di UNA stazione (es. /stazione/2/modifica): nome, campo, colture (FE-7) e posizione (FE-4).
 // Si arriva dal bottone "Modifica" della pagina della stazione; Salva e Annulla riportano lì.
-// Questa pagina sarà riusata come ultimo passo di "Aggiungi stazione".
+// La stessa pagina serve anche come ultimo passo di "Aggiungi stazione" (es. /stazione/7/attiva):
+// lì riceve la prop attivazione e, invece di modificare, ATTIVA una stazione in attesa.
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
-import { caricaDettaglio, caricaCampi, caricaColture, modificaStazione } from '../api.js'
+import { caricaDettaglio, caricaCampi, caricaColture, modificaStazione, attivaStazione } from '../api.js'
 import SceltaPosizione from '../components/SceltaPosizione.jsx'
 import './ModificaStazione.css'
 
-function ModificaStazione() {
+function ModificaStazione({ attivazione }) {
   const { id } = useParams()
   const vaiA = useNavigate()
+
+  // Dove portano la freccia in alto e "Annulla". In attivazione si torna ad "Aggiungi stazione":
+  // la pagina della stazione non ha ancora niente da mostrare.
+  const indietro = attivazione ? '/aggiungi-stazione' : `/stazione/${id}`
 
   // Le scelte possibili, chieste al backend: null = non ancora arrivate.
   const [campi, setCampi] = useState(null)      // i campi dell'utente (per la tendina)
@@ -86,7 +91,8 @@ function ModificaStazione() {
 
   // Regola di D7: se la stazione cambia campo, il punto sulla mappa è probabilmente sbagliato.
   // Avvisiamo solo se un punto c'era già (senza punto non c'è niente da controllare).
-  const campoCambiato = idCampo !== idCampoIniziale && latitudine != null
+  // In attivazione mai: la stazione parte senza campo, quindi sceglierne uno non è "cambiarlo".
+  const campoCambiato = !attivazione && idCampo !== idCampoIniziale && latitudine != null
 
   // Chiamata da SceltaPosizione a ogni clic sulla mappa: aggiorna il punto (si salva solo con "Salva").
   function cambiaPosizione(lat, lng) {
@@ -106,8 +112,14 @@ function ModificaStazione() {
     setInInvio(true)
     try {
       // Number("2") → 2: il backend vuole un numero (Long), il <select> ci dà un testo.
-      await modificaStazione(id, { nome, idCampo: Number(idCampo), idColture, latitudine, longitudine })
-      // Tutto salvato → si torna alla pagina della stazione, che ricarica i dati aggiornati.
+      const dati = { nome, idCampo: Number(idCampo), idColture, latitudine, longitudine }
+      // Stessi dati, due indirizzi diversi: attivazione (POST .../attiva) o modifica (PUT).
+      if (attivazione) {
+        await attivaStazione(id, dati)
+      } else {
+        await modificaStazione(id, dati)
+      }
+      // Tutto salvato → si va alla pagina della stazione, che carica i dati aggiornati.
       vaiA(`/stazione/${id}`)
     } catch (e) {
       if (e.stato === 401) {
@@ -117,7 +129,9 @@ function ModificaStazione() {
       } else if (e.stato === 404) {
         setNonTrovata(true)
       } else if (e.stato === 409) {
-        setAvviso('La stazione non è ancora stata attivata')
+        // 409 = lo stato della stazione non è quello giusto: in attivazione vuol dire che non è
+        // più in attesa (es. doppio clic), in modifica che è ancora in attesa.
+        setAvviso(attivazione ? 'La stazione è già stata attivata' : 'La stazione non è ancora stata attivata')
       } else {
         setAvviso(e.message)
       }
@@ -139,7 +153,7 @@ function ModificaStazione() {
   if (errore) {
     return (
       <section>
-        <Link to={`/stazione/${id}`}>← Torna alla stazione</Link>
+        <Link to={indietro}>{attivazione ? '← Indietro' : '← Torna alla stazione'}</Link>
         <p className="messaggio-errore">{errore}</p>
       </section>
     )
@@ -151,8 +165,8 @@ function ModificaStazione() {
 
   return (
     <section className="modifica">
-      <Link to={`/stazione/${id}`}>← Torna alla stazione</Link>
-      <h2>Modifica stazione</h2>
+      <Link to={indietro}>{attivazione ? '← Indietro' : '← Torna alla stazione'}</Link>
+      <h2>{attivazione ? 'Attiva stazione' : 'Modifica stazione'}</h2>
 
       <form onSubmit={salva}>
         <label htmlFor="modifica-nome">Nome</label>
@@ -200,8 +214,9 @@ function ModificaStazione() {
           ))}
         </fieldset>
 
-        {/* Avviso deciso il 6/12: colori e soglie si aggiornano subito, il consiglio dell'AI no. */}
-        {coltureCambiate && (
+        {/* Avviso deciso il 6/12: colori e soglie si aggiornano subito, il consiglio dell'AI no.
+            In attivazione non serve: una stazione nuova non ha ancora nessun consiglio. */}
+        {!attivazione && coltureCambiate && (
           <p className="modifica-nota">
             L'ultimo consiglio dell'AI si riferisce alle colture di prima: dopo il salvataggio puoi chiederne uno nuovo.
           </p>
@@ -223,9 +238,11 @@ function ModificaStazione() {
 
         <div className="modifica-bottoni">
           <button type="submit" disabled={inInvio || campi.length === 0}>
-            {inInvio ? 'Salvataggio…' : 'Salva'}
+            {attivazione
+              ? (inInvio ? 'Attivazione…' : 'Attiva')
+              : (inInvio ? 'Salvataggio…' : 'Salva')}
           </button>
-          <button type="button" onClick={() => vaiA(`/stazione/${id}`)} disabled={inInvio}>
+          <button type="button" onClick={() => vaiA(indietro)} disabled={inInvio}>
             Annulla
           </button>
         </div>
