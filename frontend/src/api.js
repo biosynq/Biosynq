@@ -116,6 +116,24 @@ export function modificaStazione(id, dati) {
   })
 }
 
+// GET /api/v1/stazioni/in-attesa → le stazioni registrate dall'ESP32 ma non ancora attivate
+// (endpoint di Gabri, AttivazioneStazioneController). [] = non è arrivata ancora nessuna.
+// Ogni stazione: { idStazione, mac, firmwareVersion, ultimoContatto, ultimoRssi }
+export function caricaStazioniInAttesa() {
+  return richiesta('/api/v1/stazioni/in-attesa')
+}
+
+// POST /api/v1/stazioni/{id}/attiva → la stazione in attesa diventa ATTIVA.
+// dati = gli stessi della modifica: { nome, idCampo, idColture, latitudine, longitudine }.
+// 400 = dati non validi, 404 = stazione non tua, 409 = non è più in attesa (es. doppio clic).
+export function attivaStazione(id, dati) {
+  return richiesta(`/api/v1/stazioni/${id}/attiva`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dati),
+  })
+}
+
 // GET /api/v1/colture → tutte le colture con le soglie (uguali per tutti gli utenti).
 // Servono per le caselle della pagina di modifica.
 export function caricaColture() {

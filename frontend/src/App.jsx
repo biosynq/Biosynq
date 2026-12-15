@@ -14,6 +14,7 @@ import Registrazione from './pages/Registrazione.jsx'
 import Profilo from './pages/Profilo.jsx'
 import Campi from './pages/Campi.jsx'
 import ModificaStazione from './pages/ModificaStazione.jsx'
+import AggiungiStazione from './pages/AggiungiStazione.jsx'
 import Mappa from './pages/Mappa.jsx'
 import NonTrovata from './pages/NonTrovata.jsx'
 
@@ -58,6 +59,7 @@ function App() {
           {/* :id = parte variabile dell'indirizzo (/stazione/1, /stazione/2, ...) */}
           <Route path="/stazione/:id" element={<Stazione />} />
           <Route path="/stazione/:id/modifica" element={<ModificaStazione />} />
+          <Route path="/aggiungi-stazione" element={<AggiungiStazione utente={utente} />} />
           {/* Login e Registrazione ricevono setUtente per avvisare App quando qualcuno entra */}
           <Route path="/login" element={<Login setUtente={setUtente} />} />
           <Route path="/registrazione" element={<Registrazione setUtente={setUtente} />} />
