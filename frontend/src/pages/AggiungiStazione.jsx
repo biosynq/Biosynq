@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { caricaStazioniInAttesa } from '../api.js'
+import './AggiungiStazione.css'
 
 // Il nome del Wi-Fi della stazione, come lo crea il firmware:
 // "AA:BB:CC:DD:EE:01" → tolgo i ":" → "AABBCCDDEE01" → ultime 4 → "Stazione_Meteo_EE01"
@@ -80,7 +81,7 @@ function AggiungiStazione({ utente }) {
 
   if (!utente) {
     return (
-      <section>
+      <section className="aggiungi">
         <h2>Aggiungi una stazione</h2>
         <p>Caricamento…</p>
       </section>
@@ -90,7 +91,7 @@ function AggiungiStazione({ utente }) {
   // Prima "offline" e poi "trovata": senza internet non si potrebbe comunque attivare la stazione.
   if (offline) {
     return (
-      <section>
+      <section className="aggiungi">
         <h2>Aggiungi una stazione</h2>
         <p>Sei collegato alla stazione.</p>
         <p>Completa la configurazione nella sua pagina, poi torna qui.</p>
@@ -102,7 +103,7 @@ function AggiungiStazione({ utente }) {
   // c'è sempre, anche con una stazione sola (andarci da soli impedirebbe di tornare indietro con Annulla).
   if (stazioni.length > 0) {
     return (
-      <section>
+      <section className="aggiungi">
         <h2>Aggiungi una stazione</h2>
         <p>Stazione trovata!</p>
         <ul>
@@ -118,7 +119,7 @@ function AggiungiStazione({ utente }) {
   }
 
   return (
-    <section>
+    <section className="aggiungi">
       <h2>Aggiungi una stazione</h2>
       <ol>
         <li>
@@ -151,7 +152,7 @@ function AggiungiStazione({ utente }) {
         la configurazione della stazione si chiude da sola.
       </p>
       {/* La pagina lavora da sola: l'utente non deve ricaricarla */}
-      <p>In attesa della stazione…</p>
+      <p className="aggiungi-attesa">In attesa della stazione…</p>
       {tentativi >= 120 && (
         <p className="messaggio-errore">
           La stazione non arriva? Controlla la password del Wi-Fi della tua azienda e riprova dal punto 1.

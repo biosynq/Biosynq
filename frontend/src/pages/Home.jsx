@@ -116,7 +116,7 @@ function Home() {
     <section>
       <h2>Le mie stazioni</h2>
       {/* Senza type il bottone è verde (CSS generale): è l'azione principale della pagina */}
-      <button onClick={() => vaiA('/aggiungi-stazione')}>Aggiungi stazione</button>
+      <button className="home-aggiungi" onClick={() => vaiA('/aggiungi-stazione')}>Aggiungi stazione</button>
 
       {/* Con una sola stazione i filtri non servono: li mostriamo da 2 in su. */}
       {carte.length > 1 && (

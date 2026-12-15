@@ -15,3 +15,8 @@
   gap: 4px;
   font-size: 0.9rem;
 }
+
+/* Spazio tra il bottone "Aggiungi stazione" e i filtri (o le carte) sotto */
+.home-aggiungi {
+  margin-bottom: 16px;
+}

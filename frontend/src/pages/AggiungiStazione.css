@@ -1,0 +1,22 @@
+/* Pagina "Aggiungi stazione" */
+
+/* Righe non troppo lunghe: oltre ~65 caratteri l'occhio fatica a tornare a capo */
+.aggiungi {
+  max-width: 640px;
+}
+
+/* Un po' di aria tra i punti delle istruzioni */
+.aggiungi li {
+  margin-bottom: 8px;
+}
+
+/* Indirizzo e chiave sono testi lunghi senza spazi: sul telefono possono andare a capo ovunque */
+.aggiungi code {
+  overflow-wrap: anywhere;
+}
+
+/* "In attesa della stazione…": grigio, per far capire che è uno stato e non un'istruzione */
+.aggiungi-attesa {
+  color: #555;
+  font-style: italic;
+}
