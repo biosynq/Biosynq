@@ -29,3 +29,25 @@ COMMIT;
 
 -- Controllo: deve restituire 5 righe
 -- SELECT * FROM colture ORDER BY id_coltura;
+
+-- ---------------------------------------------------------------------
+-- PIANI: Free e Pro (decisi il 15/12/2026).
+-- max_analisi_ai = consigli AI manuali al giorno, per stazione.
+-- max_letture_forzate = valore di riempimento: "Misura ora" non c'è nel sito.
+-- max_campi 999 = in pratica illimitati.
+-- costo = solo informativo, nessun pagamento vero.
+-- durata_mesi NULL = il piano non scade.
+-- ---------------------------------------------------------------------
+BEGIN;
+
+INSERT INTO piani
+    (nome, durata_mesi, max_analisi_ai, max_letture_forzate,
+     max_stazioni, max_campi, costo, giorni_storico)
+VALUES
+    ('Free', NULL, 1, 5,  1,   1, 0.00,  7),
+    ('Pro',  NULL, 3, 5, 10, 999, 9.90, 30);
+
+COMMIT;
+
+-- Controllo: deve restituire 2 righe
+-- SELECT * FROM piani ORDER BY id_piano;

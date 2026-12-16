@@ -21,7 +21,7 @@ CREATE TABLE piani (
     max_stazioni         INTEGER NOT NULL CHECK (max_stazioni > 0),
     max_campi            INTEGER NOT NULL CHECK (max_campi > 0),
     costo                NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (costo >= 0), -- solo informativo
-    giorni_storico       INTEGER NOT NULL CHECK (giorni_storico >= 30)      -- almeno 30 per il grafico a 30 giorni
+    giorni_storico       INTEGER NOT NULL CHECK (giorni_storico >= 7)       -- almeno 7 per il grafico a 7 giorni (Free = 7, Pro = 30)
 );
 
 -- ---------------------------------------------------------------------
