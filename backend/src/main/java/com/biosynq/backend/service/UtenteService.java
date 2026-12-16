@@ -2,7 +2,11 @@ package com.biosynq.backend.service;
 
 import com.biosynq.backend.dto.ProfiloDto;
 import com.biosynq.backend.dto.RegistrazioneDto;
+import com.biosynq.backend.entity.Abbonamento;
+import com.biosynq.backend.entity.Piano;
 import com.biosynq.backend.entity.Utente;
+import com.biosynq.backend.repository.AbbonamentoRepository;
+import com.biosynq.backend.repository.PianoRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
 import org.springframework.http.HttpStatus;
@@ -12,6 +16,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;   // "tutto o niente" sulle scritture
 import org.springframework.web.server.ResponseStatusException;
 
 // Logica degli account del sito: registrazione, login, profilo, (poi) rigenera chiave.
@@ -20,18 +25,31 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class UtenteService implements UserDetailsService {
 
+    // Il piano che riceve chi si registra (deciso il 9/12: utente nuovo → Free).
+    private static final String PIANO_INIZIALE = "Free";
+
     private final UtenteRepository utenteRepository;
+    private final AbbonamentoRepository abbonamentoRepository;
+    private final PianoRepository pianoRepository;
 
     // Il cifratore BCrypt creato con @Bean in SicurezzaConfig: Spring ce lo passa qui.
     private final PasswordEncoder passwordEncoder;
 
-    public UtenteService(UtenteRepository utenteRepository, PasswordEncoder passwordEncoder) {
+    public UtenteService(UtenteRepository utenteRepository,
+                         AbbonamentoRepository abbonamentoRepository,
+                         PianoRepository pianoRepository,
+                         PasswordEncoder passwordEncoder) {
         this.utenteRepository = utenteRepository;
+        this.abbonamentoRepository = abbonamentoRepository;
+        this.pianoRepository = pianoRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     // Crea un nuovo account. I controlli di forma (email valida, password ≥ 8...) li ha già
     // fatti @Valid nel controller: qui restano solo quelli che richiedono il database.
+    // @Transactional: si salvano DUE righe (utente + abbonamento). Se la seconda fallisce,
+    // si annulla anche la prima → non può esistere un utente senza piano.
+    @Transactional
     public ProfiloDto registra(RegistrazioneDto dati) {
 
         String email = normalizzaEmail(dati.email());
@@ -57,7 +75,20 @@ public class UtenteService implements UserDetailsService {
         // ruolo (AGRICOLTORE) e data_creazione hanno già il valore di default nell'entity.
         Utente salvato = utenteRepository.save(utente);
 
-        return ProfiloDto.da(salvato);
+        // Ogni utente nuovo parte con il piano Free.
+        // Se nel database la riga "Free" non c'è, è un errore nostro (script SQL non lanciato):
+        // 500 = "problema del server", non dell'utente.
+        Piano free = pianoRepository.findByNome(PIANO_INIZIALE)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "piano Free mancante"));
+
+        Abbonamento abbonamento = new Abbonamento();
+        abbonamento.setIdUtente(salvato.getIdUtente());   // l'id esiste solo DOPO il save dell'utente
+        abbonamento.setIdPiano(free.getIdPiano());
+        // stato (ATTIVO) e data_sottoscrizione (adesso) hanno già il valore di default nell'entity;
+        // data_scadenza resta null = il Free non scade.
+        abbonamentoRepository.save(abbonamento);
+
+        return ProfiloDto.da(salvato, free);
     }
 
     // Lo chiama SPRING SECURITY durante il login (non noi): "dammi l'utente con questa email".
@@ -79,7 +110,7 @@ public class UtenteService implements UserDetailsService {
     public ProfiloDto profilo(String email) {
         Utente utente = utenteRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
-        return ProfiloDto.da(utente);
+        return profiloConPiano(utente);
     }
 
     // Sostituisce la chiave stazioni dell'utente con una nuova (es. se teme che qualcuno l'abbia vista).
@@ -95,7 +126,18 @@ public class UtenteService implements UserDetailsService {
         Utente salvato = utenteRepository.save(utente);
 
         // Restituiamo il profilo aggiornato: il sito mostra subito la chiave nuova.
-        return ProfiloDto.da(salvato);
+        return profiloConPiano(salvato);
+    }
+
+    // Costruisce il profilo insieme al piano dell'abbonamento ATTIVO dell'utente.
+    // Due passi: utente → suo abbonamento ATTIVO → piano di quell'abbonamento.
+    // flatMap invece di map perché findById restituisce già un Optional (niente "scatola nella scatola").
+    // orElse(null): se l'utente non ha un abbonamento attivo, il campo "piano" del JSON sarà null.
+    private ProfiloDto profiloConPiano(Utente utente) {
+        Piano piano = abbonamentoRepository.findByIdUtenteAndStato(utente.getIdUtente(), "ATTIVO")
+                .flatMap(abbonamento -> pianoRepository.findById(abbonamento.getIdPiano()))
+                .orElse(null);
+        return ProfiloDto.da(utente, piano);
     }
 
     // Email sempre minuscola e senza spazi: "Mario@Esempio.it " e "mario@esempio.it"
