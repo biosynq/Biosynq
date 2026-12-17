@@ -21,12 +21,14 @@ public class CampoService {
     private final CampoRepository campoRepository;
     private final StazioneRepository stazioneRepository;
     private final UtenteRepository utenteRepository;
+    private final PianoService pianoService;   // per il limite dei campi del piano
 
     public CampoService(CampoRepository campoRepository, StazioneRepository stazioneRepository,
-                        UtenteRepository utenteRepository) {
+                        UtenteRepository utenteRepository, PianoService pianoService) {
         this.campoRepository = campoRepository;
         this.stazioneRepository = stazioneRepository;
         this.utenteRepository = utenteRepository;
+        this.pianoService = pianoService;
     }
 
     // Tutti i campi dell'utente, in ordine alfabetico, ognuno con il numero delle sue stazioni.
@@ -39,14 +41,19 @@ public class CampoService {
         return risultato;
     }
 
-    // Crea un campo nuovo. 409 se l'utente ha già un campo con quel nome.
+    // Crea un campo nuovo. 403 se il piano non ne permette altri, 409 se ha già un campo con quel nome.
     public CampoDto crea(String email, String nome) {
         Utente utente = utenteDaEmail(email);
         String nomePulito = nome.trim();   // "  Vigneto " → "Vigneto"
 
-        // LIMITE DEL PIANO (C11, da fare quando il gruppo decide i numeri di Free e Pro):
-        // qui andrà il controllo "campi già creati >= max_campi del piano dell'utente → rifiuta".
-        // Oggi non si può fare: la tabella piani è vuota e alla registrazione non si crea l'abbonamento.
+        // LIMITE DEL PIANO (C11): Free = 1 campo, Pro = 999 (in pratica illimitati).
+        // ">=" e non ">": con 1 campo già creato e limite 1, il nuovo sarebbe il 2° → rifiuta.
+        // 403 Forbidden = "sei entrato, ma questo non ti è permesso" (diverso dal 409 del nome doppione,
+        // così il sito può mostrare due messaggi diversi).
+        int maxCampi = pianoService.pianoAttivo(utente.getIdUtente()).getMaxCampi();
+        if (campoRepository.countByIdUtente(utente.getIdUtente()) >= maxCampi) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "limite di campi del piano raggiunto");
+        }
 
         if (campoRepository.existsByIdUtenteAndNomeCampoIgnoreCase(utente.getIdUtente(), nomePulito)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "hai già un campo con questo nome");

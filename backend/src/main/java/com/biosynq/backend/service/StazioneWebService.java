@@ -60,6 +60,7 @@ public class StazioneWebService {
     private final StatoService statoService;
     private final SuggerimentoRepository suggerimentoRepository;   // per contare i consigli di oggi
     private final SuggerimentoService suggerimentoService;         // per il limite giornaliero (di Mirko)
+    private final PianoService pianoService;                       // per i limiti del piano (stazioni, storico)
 
     // Spring passa tutti i repository (e i service) all'avvio (iniezione delle dipendenze).
     public StazioneWebService(UtenteRepository utenteRepository, StazioneRepository stazioneRepository,
@@ -67,7 +68,8 @@ public class StazioneWebService {
                               StazioneColturaRepository stazioneColturaRepository,
                               ColturaRepository colturaRepository, StatoService statoService,
                               SuggerimentoRepository suggerimentoRepository,
-                              SuggerimentoService suggerimentoService) {
+                              SuggerimentoService suggerimentoService,
+                              PianoService pianoService) {
         this.utenteRepository = utenteRepository;
         this.stazioneRepository = stazioneRepository;
         this.misuraRepository = misuraRepository;
@@ -77,6 +79,7 @@ public class StazioneWebService {
         this.statoService = statoService;
         this.suggerimentoRepository = suggerimentoRepository;
         this.suggerimentoService = suggerimentoService;
+        this.pianoService = pianoService;
     }
 
     // =====================================================================
@@ -212,6 +215,14 @@ public class StazioneWebService {
     public List<PuntoGraficoDto> misure(String email, Long idStazione, String periodo) {
         Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
 
+        // LIMITE DEL PIANO (C11, requisito BE-3 "storico sulla base del piano"):
+        // il grafico a 30 giorni solo se il piano conserva almeno 30 giorni (Free = 7 → 403, Pro = 30 → ok).
+        // L'utente lo prendiamo dalla stazione: è sicuramente il suo (controllato qui sopra).
+        if ("30g".equals(periodo)
+                && pianoService.pianoAttivo(stazione.getIdUtente()).getGiorniStorico() < 30) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "il grafico a 30 giorni non è incluso nel piano");
+        }
+
         // switch con -> (come in gravita() di StatoService): ogni caso restituisce direttamente un valore.
         return switch (periodo) {
             case "24h" -> misureUltime24h(stazione);
@@ -220,6 +231,17 @@ public class StazioneWebService {
             // Qualsiasi altro valore (es. ?periodo=pippo) → 400 Bad Request: la richiesta è sbagliata.
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "periodo non valido: usa 24h, 7g o 30g");
         };
+    }
+
+    // LIMITE DEL PIANO (C11): l'utente può attivare un'altra stazione? Se no → 403.
+    // Free = 1 stazione, Pro = 10. Contano solo quelle già attivate (non le IN_ATTESA, vedi StazioneRepository).
+    // Pubblico perché lo chiama l'attivazione ("Aggiungi stazione"), che sta in AttivazioneStazioneService di Gabri:
+    // così nel suo file basta una riga.
+    public void controllaLimiteStazioni(Long idUtente) {
+        int maxStazioni = pianoService.pianoAttivo(idUtente).getMaxStazioni();
+        if (stazioneRepository.countByIdUtenteAndStatoRegistrazioneNot(idUtente, "IN_ATTESA") >= maxStazioni) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "limite di stazioni del piano raggiunto");
+        }
     }
 
     // =====================================================================

@@ -100,6 +100,9 @@ public class AttivazioneStazioneService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "la stazione non è in attesa di attivazione");
         }
 
+        // 2-bis) Limite del piano (aggiunto da Francesco, 16/12): Free = 1 stazione, Pro = 10 → altrimenti 403.
+        stazioneWebService.controllaLimiteStazioni(utente.getIdUtente());
+
         // 3) Il campo deve essere dell'utente: altrimenti potrebbe mettere la sua stazione nel campo di un altro.
         //    Il DB controlla solo che ATTIVA abbia un id_campo, non di CHI sia: lo controlliamo noi (decisione 17/11).
         campoRepository.findByIdCampoAndIdUtente(dati.idCampo(), utente.getIdUtente())

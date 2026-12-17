@@ -88,6 +88,40 @@ function Profilo({ utente, setUtente }) {
         <dd>{new Date(utente.dataCreazione).toLocaleDateString('it-IT', { dateStyle: 'long' })}</dd>
       </dl>
 
+      {/* Il piano arriva già dentro il profilo (GET /api/v1/auth/me), come la chiave.
+          utente.piano può essere null solo se l'utente non ha un abbonamento: allora non mostriamo niente. */}
+      {utente.piano && (
+        <>
+          <h3>Il mio piano: {utente.piano.nome}</h3>
+          {/* Stessa griglia "nome → valore" dei dati qui sopra (classe profilo-dati) */}
+          <dl className="profilo-dati">
+            {/* Singolare o plurale col ternario: "1 stazione" / "10 stazioni" */}
+            <dt>Stazioni</dt>
+            <dd>{utente.piano.maxStazioni} {utente.piano.maxStazioni === 1 ? 'stazione' : 'stazioni'}</dd>
+            <dt>Campi</dt>
+            {/* 999 nel database = "senza limite": all'utente scriviamo "illimitati" */}
+            <dd>
+              {utente.piano.maxCampi >= 999
+                ? 'illimitati'
+                : `${utente.piano.maxCampi} ${utente.piano.maxCampi === 1 ? 'campo' : 'campi'}`}
+            </dd>
+            <dt>Storico</dt>
+            <dd>grafici degli ultimi {utente.piano.giorniStorico} giorni</dd>
+            <dt>Consigli AI</dt>
+            <dd>
+              {utente.piano.maxAnalisiAi} {utente.piano.maxAnalisiAi === 1 ? 'richiesta' : 'richieste'} al giorno per stazione
+            </dd>
+            <dt>Costo</dt>
+            {/* Number(...) perché costo arriva come numero (0 o 9.9); toLocaleString mette la virgola: "9,90" */}
+            <dd>
+              {Number(utente.piano.costo) === 0
+                ? 'gratuito'
+                : `${Number(utente.piano.costo).toLocaleString('it-IT', { minimumFractionDigits: 2 })} € al mese`}
+            </dd>
+          </dl>
+        </>
+      )}
+
       <h3>Chiave per le stazioni</h3>
       <p>La inserisci nel portale Wi-Fi della stazione per collegarla al tuo account.</p>
 

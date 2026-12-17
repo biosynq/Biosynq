@@ -132,6 +132,9 @@ function ModificaStazione({ attivazione }) {
         // 409 = lo stato della stazione non è quello giusto: in attivazione vuol dire che non è
         // più in attesa (es. doppio clic), in modifica che è ancora in attesa.
         setAvviso(attivazione ? 'La stazione è già stata attivata' : 'La stazione non è ancora stata attivata')
+      } else if (e.stato === 403) {
+        // 403 arriva solo dall'ATTIVAZIONE: il piano non permette altre stazioni (Free = 1, Pro = 10)
+        setAvviso('Hai già attivato tutte le stazioni incluse nel tuo piano. Passa al piano Pro per attivarne fino a 10.')
       } else {
         setAvviso(e.message)
       }

@@ -32,8 +32,15 @@
 
 /* Mouse sopra un bottone NON scelto: verde chiarissimo (come i bottoni secondari).
    Serve scriverlo qui perché la regola di index.css lo farebbe diventare verde scuro. */
-.grafico-bottoni button:hover:not(.scelto) {
+.grafico-bottoni button:hover:not(.scelto):not(.bloccato) {
   background: #e8f5e9;
+}
+
+/* Periodo non incluso nel piano (es. 30 giorni per il Free): sbiadito e con il divieto
+   al posto della manina. Passandoci sopra il browser mostra il "title" (Passa al piano Pro...). */
+.grafico-bottoni button.bloccato {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Il bottone scelto: pieno, verde, testo bianco */

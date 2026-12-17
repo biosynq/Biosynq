@@ -1,8 +1,8 @@
 // Pagina "Aggiungi stazione": guida l'utente a collegare una stazione nuova e ad attivarla.
 // Istruzioni + ricerca automatica della stazione in attesa; il modulo per attivarla arriva dopo.
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { caricaStazioniInAttesa } from '../api.js'
+import { Link, useNavigate } from 'react-router'
+import { caricaStazioni, caricaStazioniInAttesa } from '../api.js'
 import './AggiungiStazione.css'
 
 // Il nome del Wi-Fi della stazione, come lo crea il firmware:
@@ -29,8 +29,40 @@ function AggiungiStazione({ utente }) {
   const [offline, setOffline] = useState(false)   // true = internet assente (telefono sul Wi-Fi della stazione)
   const [tentativi, setTentativi] = useState(0)   // risposte "niente" ricevute: 120 × 5 s = 10 minuti
 
-  // Ricerca automatica: ogni 5 secondi chiediamo al server se è arrivata una stazione.
+  // LIMITE DEL PIANO: quante stazioni ha già attivato (null = non lo sappiamo ancora).
+  // Si chiede UNA volta all'apertura con la stessa richiesta della Home (GET /api/v1/stazioni).
+  const [attivate, setAttivate] = useState(null)
+
   useEffect(() => {
+    async function contaAttivate() {
+      try {
+        const carte = await caricaStazioni()
+        setAttivate(carte.length)
+      } catch {
+        // Se la richiesta fallisce non blocchiamo la procedura: in ogni caso il backend
+        // rifiuta l'attivazione oltre il limite (403).
+        setAttivate(0)
+      }
+    }
+    contaAttivate()
+  }, [])
+
+  // pieno = il piano non permette altre stazioni (Free: 1, Pro: 10).
+  //   null  = non lo sappiamo ancora (conteggio non arrivato) → "Caricamento…"
+  //   true  = avviso al posto della procedura
+  //   false = procedura normale
+  // ?. perché utente all'inizio è undefined; senza piano (non dovrebbe succedere) nessun blocco.
+  const limite = utente?.piano?.maxStazioni
+  const pieno = attivate === null ? null : limite !== undefined && attivate >= limite
+
+  // Ricerca automatica: ogni 5 secondi chiediamo al server se è arrivata una stazione.
+  // Parte solo quando sappiamo che il piano permette un'altra stazione (pieno === false):
+  // se il limite è raggiunto non ha senso cercare. "pieno" tra le dipendenze: quando cambia,
+  // React ferma la ricerca vecchia (pulizia qui sotto) e riesegue questa funzione.
+  useEffect(() => {
+    if (pieno !== false) {
+      return
+    }
     let fermata = false                       // diventa true quando si esce dalla pagina
 
     async function cerca() {
@@ -61,7 +93,7 @@ function AggiungiStazione({ utente }) {
       fermata = true
       clearInterval(timer)
     }
-  }, [vaiA])
+  }, [vaiA, pieno])
 
   // L'indirizzo a cui la stazione manderà i dati, es. "https://biosynq.onrender.com/api/v1/station".
   // window.location.origin = l'inizio dell'indirizzo del sito che stiamo guardando.
@@ -79,11 +111,26 @@ function AggiungiStazione({ utente }) {
     }
   }
 
-  if (!utente) {
+  // Caricamento finché non sappiamo chi è entrato e quante stazioni ha già attivato
+  // (così non compaiono per un attimo le istruzioni che poi spariscono).
+  if (!utente || pieno === null) {
     return (
       <section className="aggiungi">
         <h2>Aggiungi una stazione</h2>
         <p>Caricamento…</p>
+      </section>
+    )
+  }
+
+  // Limite del piano raggiunto: avviso PRIMA della procedura, così l'utente non configura
+  // una stazione che poi non potrebbe attivare.
+  if (pieno) {
+    return (
+      <section className="aggiungi">
+        <h2>Aggiungi una stazione</h2>
+        <p>Hai già attivato tutte le stazioni incluse nel tuo piano.</p>
+        <p>Passa al piano Pro per attivarne fino a 10.</p>
+        <Link to="/">← Torna alle tue stazioni</Link>
       </section>
     )
   }

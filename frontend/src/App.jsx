@@ -57,7 +57,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           {/* :id = parte variabile dell'indirizzo (/stazione/1, /stazione/2, ...) */}
-          <Route path="/stazione/:id" element={<Stazione />} />
+          {/* Stazione riceve utente per sapere il piano: il grafico a 30 giorni è solo per il Pro */}
+          <Route path="/stazione/:id" element={<Stazione utente={utente} />} />
           <Route path="/stazione/:id/modifica" element={<ModificaStazione />} />
           {/* Stessa pagina della modifica, ma per ATTIVARE una stazione in attesa (ultimo passo di "Aggiungi stazione") */}
           <Route path="/stazione/:id/attiva" element={<ModificaStazione attivazione />} />

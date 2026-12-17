@@ -53,6 +53,10 @@ function Campi() {
       vaiA('/login')
     } else if (e.stato === 409) {
       setAvviso(frase409)
+    } else if (e.stato === 403) {
+      // 403 arriva solo dalla CREAZIONE: il piano non permette altri campi (Free = 1 campo)
+      // (con il Pro i campi sono illimitati: in pratica succede solo con il Free)
+      setAvviso('Il piano Free include un solo campo. Passa al piano Pro per crearne quanti vuoi.')
     } else if (e.stato === 400) {
       setAvviso('Scrivi un nome (al massimo 50 caratteri)')   // es. solo spazi: @NotBlank nel backend
     } else if (e.stato === 404) {

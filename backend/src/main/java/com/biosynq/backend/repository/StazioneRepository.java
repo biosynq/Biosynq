@@ -30,4 +30,10 @@ public interface StazioneRepository extends JpaRepository<Stazione, Long> {
     // SELECT COUNT(*) FROM stazioni WHERE id_campo = ?
     // Serve alla pagina dei campi ("3 stazioni") e a impedire di eliminare un campo non vuoto.
     long countByIdCampo(Long idCampo);
+
+    // Quante stazioni dell'utente sono già state attivate (cioè NON sono in attesa).
+    // SELECT COUNT(*) FROM stazioni WHERE id_utente = ? AND stato_registrazione <> ?
+    // Serve al limite del piano (max_stazioni). Le IN_ATTESA non contano: si registrano da sole
+    // dalla scheda e non si possono impedire; il limite si controlla quando l'utente ne ATTIVA una.
+    long countByIdUtenteAndStatoRegistrazioneNot(Long idUtente, String statoRegistrazione);
 }

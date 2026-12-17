@@ -27,4 +27,9 @@ public interface CampoRepository extends JpaRepository<Campo, Long> {
     // ... AND id_campo <> ?
     // Serve alla RINOMINA: se rinomino "Vigneto" in "VIGNETO" non deve trovare sé stesso come doppione.
     boolean existsByIdUtenteAndNomeCampoIgnoreCaseAndIdCampoNot(Long idUtente, String nomeCampo, Long idCampo);
+
+    // Quanti campi ha l'utente.
+    // SELECT COUNT(*) FROM campi WHERE id_utente = ?
+    // Serve al limite del piano (max_campi): Free = 1 campo.
+    long countByIdUtente(Long idUtente);
 }

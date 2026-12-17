@@ -53,6 +53,13 @@ const grafici = [
 // I tre periodi: il valore da mandare al backend → il testo del bottone
 const periodi = { '24h': '24 ore', '7g': '7 giorni', '30g': '30 giorni' }
 
+// Quanti giorni di storico servono per ogni periodo: si confrontano con giorniStorico del piano
+// (Free = 7 → "30 giorni" spento; Pro = 30 → tutti accesi).
+const giorniDelPeriodo = { '24h': 1, '7g': 7, '30g': 30 }
+
+// La frase per chi non ha il periodo nel piano: compare passando il mouse sul bottone (e in caso di 403)
+const FRASE_PRO = 'Passa al piano Pro per vedere il grafico a 30 giorni'
+
 // Orario del JSON (UTC) → "16:00" in ora italiana (per le 24 ore)
 function ora(orarioUtc) {
   return new Date(orarioUtc).toLocaleTimeString('it-IT', {
@@ -70,7 +77,9 @@ function giorno(orarioUtc) {
 // sogliaComune (le linee tratteggiate con più colture) ora sta in logica/soglie.js,
 // perché la usano anche i tachimetri.
 
-function GraficoStorico({ idStazione, colture }) {
+// giorniStorico = quanti giorni permette il piano dell'utente (undefined = non lo sappiamo ancora:
+// allora non spegniamo niente e, se serve, ci pensa il backend con il 403).
+function GraficoStorico({ idStazione, colture, giorniStorico }) {
   const [punti, setPunti] = useState(null)
   const [errore, setErrore] = useState('')
   const [periodo, setPeriodo] = useState('24h')   // quale bottone del periodo è scelto
@@ -90,7 +99,8 @@ function GraficoStorico({ idStazione, colture }) {
         }
       } catch (e) {
         if (!annullata) {
-          setErrore(e.message)
+          // 403 = il periodo non è incluso nel piano (il bottone è spento, ma il backend controlla comunque)
+          setErrore(e.stato === 403 ? FRASE_PRO : e.message)
         }
       }
     }
@@ -109,9 +119,19 @@ function GraficoStorico({ idStazione, colture }) {
     if (valore === periodo) {
       return
     }
+    // Periodo non incluso nel piano (bottone "bloccato"): il clic non fa niente
+    if (nonIncluso(valore)) {
+      return
+    }
     setErrore('')      // dimentica l'errore di prima, altrimenti il grafico non ricompare più
     setPunti(null)     // butta i punti vecchi: compare "Caricamento…" invece del periodo precedente
     setPeriodo(valore) // fa ripartire lo useEffect qui sopra, che chiede i dati nuovi
+  }
+
+  // true se il piano NON include quel periodo (es. Free: '30g' → 30 > 7 → true → bottone spento).
+  // Se giorniStorico non lo sappiamo (undefined) → false: bottone acceso.
+  function nonIncluso(valore) {
+    return giorniStorico !== undefined && giorniDelPeriodo[valore] > giorniStorico
   }
 
   // Il grafico della scheda scelta e le sue soglie (null se non ne ha)
@@ -146,7 +166,17 @@ function GraficoStorico({ idStazione, colture }) {
           [['24h', '24 ore'], ['7g', '7 giorni'], ['30g', '30 giorni']] */}
       <div className="grafico-bottoni">
         {Object.entries(periodi).map(([valore, testo]) => (
-          <button key={valore} className={valore === periodo ? 'scelto' : ''} onClick={() => cambiaPeriodo(valore)}>
+          // Periodo non incluso nel piano: classe "bloccato" (sbiadito, vedi CSS) e "title" =
+          // la scritta che il browser mostra quando il mouse resta fermo sul bottone.
+          // Niente "disabled": su un bottone disabled alcuni browser non mostrano il title.
+          // Il clic lo ignora cambiaPeriodo. aria-disabled dice ai lettori di schermo che è spento.
+          <button
+            key={valore}
+            className={valore === periodo ? 'scelto' : nonIncluso(valore) ? 'bloccato' : ''}
+            onClick={() => cambiaPeriodo(valore)}
+            title={nonIncluso(valore) ? FRASE_PRO : undefined}
+            aria-disabled={nonIncluso(valore)}
+          >
             {testo}
           </button>
         ))}

@@ -11,7 +11,8 @@ import GraficoStorico from '../components/GraficoStorico.jsx'
 import ConsigliAi from '../components/ConsigliAi.jsx'
 import './Stazione.css'
 
-function Stazione() {
+// utente = il profilo che arriva da App (serve solo a passare il piano ai grafici)
+function Stazione({ utente }) {
   // useParams legge le parti variabili dell'indirizzo: per /stazione/2 → { id: '2' }
   const { id } = useParams()
 
@@ -151,8 +152,14 @@ function Stazione() {
           )}
 
           {/* Grafici dello storico: il componente chiede da solo le misure al backend.
-              Le colture gli servono per le linee tratteggiate di minimo e massimo. */}
-          <GraficoStorico idStazione={id} colture={dettaglio.colture} />
+              Le colture gli servono per le linee tratteggiate di minimo e massimo,
+              i giorni di storico del piano per spegnere i periodi non inclusi.
+              ?. = "se utente o piano non ci sono, non dare errore: vale undefined". */}
+          <GraficoStorico
+            idStazione={id}
+            colture={dettaglio.colture}
+            giorniStorico={utente?.piano?.giorniStorico}
+          />
 
           {/* Nutrienti e colture stanno ANCHE LORO a sinistra, sotto i grafici: così la colonna di
               sinistra si allunga e non resta un buco quando il consiglio dell'AI è lungo. */}
