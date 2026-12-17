@@ -157,6 +157,7 @@ function Stazione({ utente }) {
               ?. = "se utente o piano non ci sono, non dare errore: vale undefined". */}
           <GraficoStorico
             idStazione={id}
+            nomeStazione={carta.nome}
             colture={dettaglio.colture}
             giorniStorico={utente?.piano?.giorniStorico}
           />

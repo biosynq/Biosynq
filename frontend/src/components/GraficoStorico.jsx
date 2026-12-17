@@ -8,6 +8,7 @@ import {
 } from 'recharts'
 import { caricaMisure } from '../api.js'
 import { sogliaComune } from '../logica/soglie.js'
+import { scaricaCsv } from '../logica/csv.js'
 import './GraficoStorico.css'
 
 // ELENCO DEI GRAFICI: uno per scheda. Aggiungere un grafico = aggiungere un oggetto qui.
@@ -79,7 +80,8 @@ function giorno(orarioUtc) {
 
 // giorniStorico = quanti giorni permette il piano dell'utente (undefined = non lo sappiamo ancora:
 // allora non spegniamo niente e, se serve, ci pensa il backend con il 403).
-function GraficoStorico({ idStazione, colture, giorniStorico }) {
+// nomeStazione = serve solo al nome del file CSV
+function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
   const [punti, setPunti] = useState(null)
   const [errore, setErrore] = useState('')
   const [periodo, setPeriodo] = useState('24h')   // quale bottone del periodo è scelto
@@ -162,24 +164,38 @@ function GraficoStorico({ idStazione, colture, giorniStorico }) {
         ))}
       </div>
 
-      {/* Periodi. Object.entries trasforma l'oggetto "periodi" in coppie [valore, testo]:
-          [['24h', '24 ore'], ['7g', '7 giorni'], ['30g', '30 giorni']] */}
-      <div className="grafico-bottoni">
-        {Object.entries(periodi).map(([valore, testo]) => (
-          // Periodo non incluso nel piano: classe "bloccato" (sbiadito, vedi CSS) e "title" =
-          // la scritta che il browser mostra quando il mouse resta fermo sul bottone.
-          // Niente "disabled": su un bottone disabled alcuni browser non mostrano il title.
-          // Il clic lo ignora cambiaPeriodo. aria-disabled dice ai lettori di schermo che è spento.
-          <button
-            key={valore}
-            className={valore === periodo ? 'scelto' : nonIncluso(valore) ? 'bloccato' : ''}
-            onClick={() => cambiaPeriodo(valore)}
-            title={nonIncluso(valore) ? FRASE_PRO : undefined}
-            aria-disabled={nonIncluso(valore)}
-          >
-            {testo}
-          </button>
-        ))}
+      {/* Riga dei periodi: a sinistra i periodi, a destra "Scarica CSV" (vedi .grafico-riga-periodi nel CSS) */}
+      <div className="grafico-riga-periodi">
+        {/* Periodi. Object.entries trasforma l'oggetto "periodi" in coppie [valore, testo]:
+            [['24h', '24 ore'], ['7g', '7 giorni'], ['30g', '30 giorni']] */}
+        <div className="grafico-bottoni">
+          {Object.entries(periodi).map(([valore, testo]) => (
+            // Periodo non incluso nel piano: classe "bloccato" (sbiadito, vedi CSS) e "title" =
+            // la scritta che il browser mostra quando il mouse resta fermo sul bottone.
+            // Niente "disabled": su un bottone disabled alcuni browser non mostrano il title.
+            // Il clic lo ignora cambiaPeriodo. aria-disabled dice ai lettori di schermo che è spento.
+            <button
+              key={valore}
+              className={valore === periodo ? 'scelto' : nonIncluso(valore) ? 'bloccato' : ''}
+              onClick={() => cambiaPeriodo(valore)}
+              title={nonIncluso(valore) ? FRASE_PRO : undefined}
+              aria-disabled={nonIncluso(valore)}
+            >
+              {testo}
+            </button>
+          ))}
+        </div>
+
+        {/* Esportazione (FE-9): tutti i valori del periodo scelto, gli stessi punti del grafico.
+            Spento finché i punti non sono arrivati o se non ce ne sono (file vuoto inutile).
+            Nome del file: "Oliveto di prova - 7 giorni.csv" (periodi[periodo] = il testo del bottone). */}
+        <button
+          type="button"
+          onClick={() => scaricaCsv(punti, periodo === '24h', `${nomeStazione} - ${periodi[periodo]}.csv`)}
+          disabled={!punti || punti.length === 0}
+        >
+          Scarica CSV
+        </button>
       </div>
 
       {/* 7 e 30 giorni: ogni punto è la MEDIA di un giorno (pioggia = totale del giorno) */}

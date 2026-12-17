@@ -12,6 +12,22 @@
   margin-top: 0;
 }
 
+/* Riga dei periodi: periodi a sinistra, "Scarica CSV" a destra.
+   space-between = spinge i due gruppi ai lati opposti; flex-wrap = sul telefono il bottone va sotto. */
+.grafico-riga-periodi {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* Dentro la riga i periodi non hanno bisogno dello spazio sotto: ce l'ha già la riga */
+.grafico-riga-periodi .grafico-bottoni {
+  margin-bottom: 0;
+}
+
 /* Una fila di bottoni; flex-wrap = se non c'è spazio (smartphone) vanno a capo */
 .grafico-bottoni {
   display: flex;
