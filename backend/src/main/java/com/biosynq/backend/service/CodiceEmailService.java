@@ -7,13 +7,14 @@ import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 
-// I link mandati per email: per ora la CONFERMA della registrazione (poi la password dimenticata).
+// I link mandati per email: CONFERMA della registrazione e PASSWORD dimenticata.
 // Il giro: crea un codice casuale → salva la sua IMPRONTA nel database → manda il link col codice in chiaro.
 // Quando l'utente apre il link, rifacciamo l'impronta del codice ricevuto e la cerchiamo nel database.
 // Stessa idea dei token delle stazioni: chi legge il database vede solo impronte, inutili per confermare.
@@ -22,33 +23,33 @@ public class CodiceEmailService {
 
     private static final String TIPO_CONFERMA = "CONFERMA";
     private static final int ORE_VALIDITA_CONFERMA = 24;
+    private static final String TIPO_PASSWORD = "PASSWORD";
+    private static final int MINUTI_VALIDITA_PASSWORD = 30;   // più breve: chi ha il link può cambiare la password
 
     private final CodiceEmailRepository codiceEmailRepository;
     private final UtenteRepository utenteRepository;
     private final EmailService emailService;
+    private final PasswordEncoder passwordEncoder;   // BCrypt, per salvare la password nuova (come la registrazione)
     private final String indirizzoSito;   // es. http://localhost:5173 (da application.properties)
 
     public CodiceEmailService(CodiceEmailRepository codiceEmailRepository,
                               UtenteRepository utenteRepository,
                               EmailService emailService,
+                              PasswordEncoder passwordEncoder,
                               @Value("${sito.indirizzo}") String indirizzoSito) {
         this.codiceEmailRepository = codiceEmailRepository;
         this.utenteRepository = utenteRepository;
         this.emailService = emailService;
+        this.passwordEncoder = passwordEncoder;
         this.indirizzoSito = indirizzoSito;
     }
+
+    // ---------- CONFERMA DELLA REGISTRAZIONE ----------
 
     // Crea un link di conferma per l'utente e glielo manda.
     // Se l'email non parte, EmailService lancia un'eccezione: decide chi chiama cosa fare.
     public void inviaConferma(Utente utente) {
-        String codice = TokenUtil.generaToken();   // 32 caratteri casuali, già "sicuri" dentro un indirizzo web
-
-        CodiceEmail riga = new CodiceEmail();
-        riga.setIdUtente(utente.getIdUtente());
-        riga.setCodice(TokenUtil.hash(codice));   // nel database SOLO l'impronta
-        riga.setTipo(TIPO_CONFERMA);
-        riga.setScadenza(OffsetDateTime.now().plusHours(ORE_VALIDITA_CONFERMA));
-        codiceEmailRepository.save(riga);
+        String codice = creaCodice(utente, TIPO_CONFERMA, OffsetDateTime.now().plusHours(ORE_VALIDITA_CONFERMA));
 
         // Il link porta a una pagina del SITO (React), non al backend: sarà la pagina a chiamare conferma().
         String link = indirizzoSito + "/conferma?codice=" + codice;
@@ -103,5 +104,69 @@ public class CodiceEmailService {
         utenteRepository.findByEmail(email.trim().toLowerCase())
                 .filter(utente -> !utente.getConfermato())    // filter: tiene l'utente solo se la condizione è vera
                 .ifPresent(this::inviaConferma);              // ifPresent: chiama inviaConferma solo se è rimasto qualcuno
+    }
+
+    // ---------- PASSWORD DIMENTICATA ----------
+
+    // "Mandami il link": come rimandaConferma, non fa niente (e non lo dice) se l'email non esiste.
+    public void inviaRecuperoPassword(String email) {
+        utenteRepository.findByEmail(email.trim().toLowerCase()).ifPresent(utente -> {
+            String codice = creaCodice(utente, TIPO_PASSWORD,
+                    OffsetDateTime.now().plusMinutes(MINUTI_VALIDITA_PASSWORD));
+            String link = indirizzoSito + "/nuova-password?codice=" + codice;
+
+            String testo = """
+                    Ciao %s,
+
+                    per scegliere una nuova password BIOSYNQ apri questo link:
+                    %s
+
+                    Il link vale %d minuti. Se non l'hai chiesto tu, ignora questa email:
+                    la tua password resta quella di prima.
+
+                    Il team BIOSYNQ
+                    """.formatted(utente.getNomeUtente(), link, MINUTI_VALIDITA_PASSWORD);
+
+            emailService.invia(utente.getEmail(), "Nuova password BIOSYNQ", testo);
+        });
+    }
+
+    // La pagina "Nuova password" manda il codice del link e la password scelta.
+    // 400 = link non valido; 410 = scaduto o già usato.
+    @Transactional
+    public void cambiaPassword(String codice, String nuovaPassword) {
+        CodiceEmail riga = codiceEmailRepository.findByCodiceAndTipo(TokenUtil.hash(codice), TIPO_PASSWORD)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "link non valido"));
+
+        if (riga.getUsato() || riga.getScadenza().isBefore(OffsetDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.GONE, "link scaduto");
+        }
+
+        Utente utente = utenteRepository.findById(riga.getIdUtente())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "link non valido"));
+
+        utente.setPasswordHash(passwordEncoder.encode(nuovaPassword));   // mai in chiaro, come alla registrazione
+        // Ha aperto un link arrivato a quella casella: l'email è sua, quindi vale anche come conferma.
+        utente.setConfermato(true);
+        riga.setUsato(true);
+        utenteRepository.save(utente);
+        codiceEmailRepository.save(riga);
+    }
+
+    // ---------- PEZZO IN COMUNE ----------
+
+    // Crea un codice casuale, salva nel database la sua IMPRONTA (con tipo e scadenza)
+    // e restituisce il codice IN CHIARO, da mettere nel link. Il codice in chiaro non viene salvato da nessuna parte.
+    private String creaCodice(Utente utente, String tipo, OffsetDateTime scadenza) {
+        String codice = TokenUtil.generaToken();   // 32 caratteri casuali, già "sicuri" dentro un indirizzo web
+
+        CodiceEmail riga = new CodiceEmail();
+        riga.setIdUtente(utente.getIdUtente());
+        riga.setCodice(TokenUtil.hash(codice));   // nel database SOLO l'impronta
+        riga.setTipo(tipo);
+        riga.setScadenza(scadenza);
+        codiceEmailRepository.save(riga);
+
+        return codice;
     }
 }

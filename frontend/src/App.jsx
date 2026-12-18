@@ -12,6 +12,8 @@ import Stazione from './pages/Stazione.jsx'
 import Login from './pages/Login.jsx'
 import Registrazione from './pages/Registrazione.jsx'
 import Conferma from './pages/Conferma.jsx'
+import PasswordDimenticata from './pages/PasswordDimenticata.jsx'
+import NuovaPassword from './pages/NuovaPassword.jsx'
 import Profilo from './pages/Profilo.jsx'
 import Campi from './pages/Campi.jsx'
 import ModificaStazione from './pages/ModificaStazione.jsx'
@@ -69,6 +71,9 @@ function App() {
           <Route path="/registrazione" element={<Registrazione />} />
           {/* Pagina aperta dal link dell'email: /conferma?codice=... */}
           <Route path="/conferma" element={<Conferma />} />
+          {/* Password dimenticata: la richiesta del link, poi la pagina aperta dal link (/nuova-password?codice=...) */}
+          <Route path="/password-dimenticata" element={<PasswordDimenticata />} />
+          <Route path="/nuova-password" element={<NuovaPassword />} />
           {/* Profilo riceve anche utente: lo mostra senza richiederlo al backend */}
           <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
           <Route path="/campi" element={<Campi />} />

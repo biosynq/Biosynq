@@ -94,6 +94,24 @@ export function rimandaConferma(email) {
   })
 }
 
+// POST /api/v1/auth/password-dimenticata → 204 SEMPRE (come rimandaConferma); 503 = email non partita.
+export function passwordDimenticata(email) {
+  return richiesta('/api/v1/auth/password-dimenticata', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+}
+
+// POST /api/v1/auth/nuova-password → 204 = cambiata; 400 = link non valido; 410 = link scaduto o già usato.
+export function nuovaPassword(codice, password) {
+  return richiesta('/api/v1/auth/nuova-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ codice, password }),
+  })
+}
+
 // GET /api/v1/auth/me → il profilo dell'utente loggato, oppure 401 se non lo è.
 export function chiSonoIo() {
   return richiesta('/api/v1/auth/me')

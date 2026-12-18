@@ -33,6 +33,8 @@ public class SicurezzaConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/registrazione", "/api/v1/auth/login").permitAll()
                 // - conferma dell'email: chi apre il link (o chiede di rimandarlo) non può essere ancora loggato
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/conferma", "/api/v1/auth/rimanda-conferma").permitAll()
+                // - password dimenticata: per definizione chi la usa non riesce a fare login
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-dimenticata", "/api/v1/auth/nuova-password").permitAll()
                 // - la "sveglia" di cron-job.org per Render
                 .requestMatchers(HttpMethod.GET, "/api/ping").permitAll()
                 // - l'elenco delle colture: dati uguali per tutti, niente di riservato

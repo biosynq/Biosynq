@@ -107,6 +107,10 @@ function Login({ setUtente }) {
         </button>
       </form>
 
+      <p>
+        <Link to="/password-dimenticata">Password dimenticata?</Link>
+      </p>
+
       {/* Fuori dal modulo del login: RimandaEmail ha il SUO <form> (un form dentro un form non è permesso). */}
       {nonConfermato && <RimandaEmail email={email} />}
 

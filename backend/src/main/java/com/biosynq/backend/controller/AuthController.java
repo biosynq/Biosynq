@@ -3,6 +3,7 @@ package com.biosynq.backend.controller;
 import com.biosynq.backend.dto.CodiceDto;
 import com.biosynq.backend.dto.EmailDto;
 import com.biosynq.backend.dto.LoginDto;
+import com.biosynq.backend.dto.NuovaPasswordDto;
 import com.biosynq.backend.dto.ProfiloDto;
 import com.biosynq.backend.dto.RegistrazioneDto;
 import com.biosynq.backend.service.CodiceEmailService;
@@ -146,5 +147,25 @@ public class AuthController {
         } catch (RestClientException | IllegalStateException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "email non inviata");
         }
+    }
+
+    // POST /api/v1/auth/password-dimenticata  (aperto a tutti: chi l'ha dimenticata non può fare login)
+    // Come rimanda-conferma: 204 sempre, 503 solo se l'email c'era ma non è partita.
+    @PostMapping("/api/v1/auth/password-dimenticata")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void passwordDimenticata(@Valid @RequestBody EmailDto dati) {
+        try {
+            codiceEmailService.inviaRecuperoPassword(dati.email());
+        } catch (RestClientException | IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "email non inviata");
+        }
+    }
+
+    // POST /api/v1/auth/nuova-password  (aperto a tutti)
+    // 204 = password cambiata; 400 = link non valido o password fuori regola; 410 = link scaduto.
+    @PostMapping("/api/v1/auth/nuova-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void nuovaPassword(@Valid @RequestBody NuovaPasswordDto dati) {
+        codiceEmailService.cambiaPassword(dati.codice(), dati.password());
     }
 }
