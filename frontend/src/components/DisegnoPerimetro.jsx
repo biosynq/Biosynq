@@ -60,11 +60,12 @@ function DisegnoPerimetro({ punti, alCambio }) {
 
         {/* Polygon = la forma: unisce gli angoli nell'ordine dato, chiude da solo l'ultimo col primo
             e colora l'interno (fillOpacity 0.3 = trasparente, si vede la cartina sotto).
+            Blu e non verde: nella pagina Mappa il verde vuol dire "stazione a posto".
             Con 2 soli angoli Leaflet disegna una linea: va bene come "anteprima". */}
         {punti.length >= 2 && (
           <Polygon
             positions={punti}
-            pathOptions={{ color: '#2e7d32', weight: 2, fillColor: '#2e7d32', fillOpacity: 0.3 }}
+            pathOptions={{ color: '#1565c0', weight: 2, fillColor: '#1565c0', fillOpacity: 0.3 }}
           />
         )}
 
@@ -75,7 +76,7 @@ function DisegnoPerimetro({ punti, alCambio }) {
             key={i}
             center={p}
             radius={5}
-            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#2e7d32', fillOpacity: 1 }}
+            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#1565c0', fillOpacity: 1 }}
           />
         ))}
       </MapContainer>
