@@ -3,7 +3,8 @@
 // Serve PRIMA di "Aggiungi stazione": quando si attiva una stazione si sceglie in quale campo metterla.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { caricaCampi, creaCampo, rinominaCampo, eliminaCampo } from '../api.js'
+import { caricaCampi, creaCampo, rinominaCampo, eliminaCampo, salvaPerimetro } from '../api.js'
+import DisegnoPerimetro from '../components/DisegnoPerimetro.jsx'
 import './Campi.css'
 
 // "1 stazione" ma "0 stazioni", "3 stazioni". Funzione normale (non un componente): restituisce testo.
@@ -20,6 +21,8 @@ function Campi() {
   const [avviso, setAvviso] = useState('')
   // Testo della casella "Nuovo campo".
   const [nuovoNome, setNuovoNome] = useState('')
+  // Angoli disegnati sulla mappa del modulo "Nuovo campo": [] = nessuno (il perimetro è facoltativo).
+  const [nuoviPunti, setNuoviPunti] = useState([])
   // Quale campo si sta rinominando (il suo id); null = nessuno. Uno alla volta.
   const [idInModifica, setIdInModifica] = useState(null)
   // Testo della casella di rinomina.
@@ -70,13 +73,34 @@ function Campi() {
   async function crea(evento) {
     evento.preventDefault()   // il modulo non deve ricaricare la pagina (come nel Login)
     setAvviso('')
+
+    // 1 o 2 angoli = disegno lasciato a metà: meglio fermarsi che creare il campo senza perimetro.
+    // (0 angoli va bene: il perimetro è facoltativo.)
+    if (nuoviPunti.length > 0 && nuoviPunti.length < 3) {
+      setAvviso('Per il perimetro servono almeno 3 angoli (oppure toglili con "Annulla ultimo punto")')
+      return
+    }
+
     setInInvio(true)
     try {
-      const campo = await creaCampo(nuovoNome)
-      // Il backend risponde con il campo nuovo (con il suo id): lo aggiungiamo in fondo all'elenco
-      // senza richiedere tutto. Ricaricando la pagina torna in ordine alfabetico.
+      // Richiesta 1: crea il campo col solo nome. Il backend risponde con il campo nuovo, che ha il suo id.
+      let campo = await creaCampo(nuovoNome)
+
+      // Richiesta 2 (solo se c'è un disegno): salva il perimetro su quel campo, usando l'id appena ricevuto.
+      // Ha un try/catch tutto suo: se fallisce, il campo ESISTE già (la richiesta 1 è andata),
+      // quindi non va trattato come "campo non creato": lo mostriamo comunque e avvisiamo.
+      if (nuoviPunti.length >= 3) {
+        try {
+          campo = await salvaPerimetro(campo.idCampo, nuoviPunti)   // stesso campo, ora col perimetro
+        } catch {
+          setAvviso('Campo creato, ma il perimetro non è stato salvato: potrai disegnarlo di nuovo più tardi')
+        }
+      }
+
+      // Lo aggiungiamo in fondo all'elenco senza richiedere tutto. Ricaricando la pagina torna in ordine alfabetico.
       setCampi([...campi, campo])
       setNuovoNome('')        // svuota la casella
+      setNuoviPunti([])       // svuota la mappa
     } catch (e) {
       gestisciErrore(e, 'Hai già un campo con questo nome')
     } finally {
@@ -170,6 +194,13 @@ function Campi() {
           required
           maxLength={50}
         />
+        {/* La mappa occupa tutta la riga (vedi .campi-nuovo-mappa nel CSS), sotto la casella del nome. */}
+        <div className="campi-nuovo-mappa">
+          <p className="campi-nota">
+            Facoltativo: clicca sulla mappa gli angoli del campo per disegnarne il perimetro.
+          </p>
+          <DisegnoPerimetro punti={nuoviPunti} alCambio={setNuoviPunti} />
+        </div>
         <button type="submit" disabled={inInvio}>Crea</button>
       </form>
 

@@ -7,6 +7,12 @@
   margin-bottom: 16px;
 }
 
+/* Mappa del perimetro dentro il modulo "Nuovo campo": flex-basis 100% = "prendi tutta la riga".
+   Con flex-wrap (sopra) la mappa va a capo da sola e anche il bottone Crea finisce sotto di lei. */
+.campi-nuovo-mappa {
+  flex-basis: 100%;
+}
+
 /* Elenco senza i pallini e senza il rientro che il browser mette di default a <ul> */
 .campi-elenco {
   list-style: none;

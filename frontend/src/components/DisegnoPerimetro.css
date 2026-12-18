@@ -1,0 +1,18 @@
+/* Stessa misura della mappa di SceltaPosizione: sta dentro la pagina Campi.
+   L'altezza è obbligatoria, altrimenti Leaflet la disegna alta 0. */
+.disegno-perimetro {
+  height: 300px;
+  width: 100%;
+  border-radius: 8px;
+}
+
+/* Mirino al posto della manina: si clicca per mettere un angolo (stesso trucco di SceltaPosizione). */
+.disegno-perimetro.leaflet-container {
+  cursor: crosshair;
+}
+
+.disegno-perimetro-nota {
+  font-size: 0.9rem;
+  color: #5f6b5f;
+  margin: 4px 0 8px;
+}

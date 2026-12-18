@@ -200,6 +200,16 @@ export function rinominaCampo(id, nomeCampo) {
   })
 }
 
+// PUT /api/v1/campi/{id}/perimetro → il campo aggiornato.
+// punti = [{ lat, lng }, ...] in ordine di clic (almeno 3). 400 se sono meno di 3 o più di 100.
+export function salvaPerimetro(id, punti) {
+  return richiesta(`/api/v1/campi/${id}/perimetro`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ punti }),
+  })
+}
+
 // DELETE /api/v1/campi/{id} → 204 senza corpo (richiesta() restituisce null).
 // 409 = il campo ha ancora delle stazioni e non si può eliminare.
 export function eliminaCampo(id) {
