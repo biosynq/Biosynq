@@ -31,6 +31,8 @@ public class SicurezzaConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/station").permitAll()
                 // - per registrarsi e fare login ovviamente non si può essere già loggati
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/registrazione", "/api/v1/auth/login").permitAll()
+                // - conferma dell'email: chi apre il link (o chiede di rimandarlo) non può essere ancora loggato
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/conferma", "/api/v1/auth/rimanda-conferma").permitAll()
                 // - la "sveglia" di cron-job.org per Render
                 .requestMatchers(HttpMethod.GET, "/api/ping").permitAll()
                 // - l'elenco delle colture: dati uguali per tutti, niente di riservato

@@ -1,8 +1,11 @@
 package com.biosynq.backend.controller;
 
+import com.biosynq.backend.dto.CodiceDto;
+import com.biosynq.backend.dto.EmailDto;
 import com.biosynq.backend.dto.LoginDto;
 import com.biosynq.backend.dto.ProfiloDto;
 import com.biosynq.backend.dto.RegistrazioneDto;
+import com.biosynq.backend.service.CodiceEmailService;
 import com.biosynq.backend.service.UtenteService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,11 +25,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 
-// Indirizzi dell'autenticazione: registrazione, login, "chi sono io".
+// Indirizzi dell'autenticazione: registrazione, login, "chi sono io", conferma dell'email.
 // Il logout (POST /api/v1/auth/logout) non è qui: lo fa Spring da solo (vedi SicurezzaConfig).
 @RestController
 public class AuthController {
@@ -39,9 +43,14 @@ public class AuthController {
     // Dove si salva "chi è loggato": nella sessione (la scheda sul server collegata al cookie).
     private final SecurityContextRepository archivioSessioni = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UtenteService utenteService, AuthenticationManager authenticationManager) {
+    // I link mandati per email (conferma della registrazione).
+    private final CodiceEmailService codiceEmailService;
+
+    public AuthController(UtenteService utenteService, AuthenticationManager authenticationManager,
+                          CodiceEmailService codiceEmailService) {
         this.utenteService = utenteService;
         this.authenticationManager = authenticationManager;
+        this.codiceEmailService = codiceEmailService;
     }
 
     // POST /api/v1/auth/registrazione  (aperto a tutti: vedi SicurezzaConfig)
@@ -73,6 +82,10 @@ public class AuthController {
             // così chi prova a indovinare non scopre quali email sono registrate.
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "email o password errati");
         }
+
+        // 1-bis) Password giusta, ma l'email è confermata? Se no 403, e la sessione NON nasce.
+        //        Il controllo sta DOPO la password: chi sbaglia password non scopre se l'account esiste.
+        utenteService.controllaConfermato(autenticazione.getName());
 
         // 2) Se il browser aveva già una sessione (es. da un login precedente) la buttiamo
         //    e ne creiamo una nuova: un numero di sessione "vecchio", magari copiato da altri,
@@ -110,5 +123,28 @@ public class AuthController {
     @PostMapping("/api/v1/auth/me/chiave")
     public ProfiloDto rigeneraChiave(Principal principal) {
         return utenteService.rigeneraChiave(principal.getName());
+    }
+
+    // POST /api/v1/auth/conferma  (aperto a tutti: chi apre il link non è loggato)
+    // La pagina /conferma del sito legge il codice dall'indirizzo e lo manda qui.
+    // 204 = confermato; 400 = link non valido; 410 = link scaduto (il sito propone "Rimanda l'email").
+    @PostMapping("/api/v1/auth/conferma")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void conferma(@Valid @RequestBody CodiceDto dati) {
+        codiceEmailService.conferma(dati.codice());
+    }
+
+    // POST /api/v1/auth/rimanda-conferma  (aperto a tutti: chi non ha confermato non può fare login)
+    // Risponde 204 anche se l'email non esiste o è già confermata (vedi CodiceEmailService.rimandaConferma).
+    // Unico errore: 503 "servizio non disponibile" se l'email c'era ma Brevo non l'ha mandata,
+    // così il sito può dire "riprova più tardi" invece di "email inviata".
+    @PostMapping("/api/v1/auth/rimanda-conferma")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rimandaConferma(@Valid @RequestBody EmailDto dati) {
+        try {
+            codiceEmailService.rimandaConferma(dati.email());
+        } catch (RestClientException | IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "email non inviata");
+        }
     }
 }

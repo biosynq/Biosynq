@@ -37,7 +37,11 @@ CREATE TABLE utenti (
     data_creazione          TIMESTAMPTZ NOT NULL DEFAULT now(), -- data e ora con fuso orario
     -- chiave da scrivere nel portale della stazione; 16-128 caratteri come chiede il firmware
     chiave_utente_stazioni  TEXT NOT NULL UNIQUE
-                            CHECK (length(chiave_utente_stazioni) BETWEEN 16 AND 128)
+                            CHECK (length(chiave_utente_stazioni) BETWEEN 16 AND 128),
+    -- false = registrato ma non ha ancora cliccato il link dell'email: il login è bloccato.
+    -- DEFAULT true: gli utenti creati prima delle email (18/12/2026) restano confermati;
+    -- è la registrazione (backend) a mettere false agli utenti nuovi.
+    confermato              BOOLEAN NOT NULL DEFAULT true
 );
 
 -- ---------------------------------------------------------------------
@@ -60,6 +64,21 @@ CREATE TABLE abbonamenti (
 -- "unico, ma solo tra le righe con stato ATTIVO" (indice unico parziale).
 CREATE UNIQUE INDEX un_abbonamento_attivo_per_utente
     ON abbonamenti (id_utente) WHERE stato = 'ATTIVO';
+
+-- ---------------------------------------------------------------------
+-- 3-bis) CODICI_EMAIL: i link mandati per email (aggiunta il 18/12/2026)
+--    Una riga per ogni link: conferma della registrazione o password dimenticata.
+--    Tabella e non colonna di utenti: con "Rimanda l'email" ogni link ha la sua riga e la sua scadenza.
+-- ---------------------------------------------------------------------
+CREATE TABLE codici_email (
+    id_codice       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_utente       BIGINT NOT NULL REFERENCES utenti (id_utente) ON DELETE CASCADE,
+    codice          TEXT NOT NULL UNIQUE,                      -- impronta SHA-256 della parte segreta del link (come token_hash)
+    tipo            TEXT NOT NULL CHECK (tipo IN ('CONFERMA', 'PASSWORD')),
+    scadenza        TIMESTAMPTZ NOT NULL,                      -- dopo questa ora il link non vale più
+    usato           BOOLEAN NOT NULL DEFAULT false,            -- un link vale una volta sola
+    data_creazione  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- ---------------------------------------------------------------------
 -- 4) CAMPI: gli appezzamenti di un utente

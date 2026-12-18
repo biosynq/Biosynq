@@ -33,4 +33,7 @@ public class Utente {
     @Column(name = "chiave_utente_stazioni", nullable = false, unique = true)
     private String chiaveUtenteStazioni;
 
+    @Column(name = "confermato", nullable = false)
+    private Boolean confermato = true;                      // false = non ha ancora cliccato il link dell'email (login bloccato). Aggiunto da Francesco il 18/12
+
 }

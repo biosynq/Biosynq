@@ -9,6 +9,8 @@ import com.biosynq.backend.repository.AbbonamentoRepository;
 import com.biosynq.backend.repository.PianoRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
+import org.slf4j.Logger;                    // per scrivere avvisi nel terminale del backend (e nei log di Render)
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -17,6 +19,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;   // "tutto o niente" sulle scritture
+import org.springframework.web.client.RestClientException;   // errore di una chiamata HTTP verso fuori (qui: Brevo)
 import org.springframework.web.server.ResponseStatusException;
 
 // Logica degli account del sito: registrazione, login, profilo, (poi) rigenera chiave.
@@ -28,6 +31,10 @@ public class UtenteService implements UserDetailsService {
     // Il piano che riceve chi si registra (deciso il 9/12: utente nuovo → Free).
     private static final String PIANO_INIZIALE = "Free";
 
+    // Il "registro" di questa classe: log.warn(...) scrive una riga di avviso nel terminale,
+    // con data, ora e nome della classe. Meglio di System.out: su Render finisce nei log consultabili.
+    private static final Logger log = LoggerFactory.getLogger(UtenteService.class);
+
     private final UtenteRepository utenteRepository;
     private final AbbonamentoRepository abbonamentoRepository;
     private final PianoRepository pianoRepository;
@@ -35,14 +42,19 @@ public class UtenteService implements UserDetailsService {
     // Il cifratore BCrypt creato con @Bean in SicurezzaConfig: Spring ce lo passa qui.
     private final PasswordEncoder passwordEncoder;
 
+    // Per mandare il link di conferma dopo la registrazione.
+    private final CodiceEmailService codiceEmailService;
+
     public UtenteService(UtenteRepository utenteRepository,
                          AbbonamentoRepository abbonamentoRepository,
                          PianoRepository pianoRepository,
-                         PasswordEncoder passwordEncoder) {
+                         PasswordEncoder passwordEncoder,
+                         CodiceEmailService codiceEmailService) {
         this.utenteRepository = utenteRepository;
         this.abbonamentoRepository = abbonamentoRepository;
         this.pianoRepository = pianoRepository;
         this.passwordEncoder = passwordEncoder;
+        this.codiceEmailService = codiceEmailService;
     }
 
     // Crea un nuovo account. I controlli di forma (email valida, password ≥ 8...) li ha già
@@ -72,6 +84,9 @@ public class UtenteService implements UserDetailsService {
         // stesso generatore dei token delle stazioni (il database ne chiede 16–128).
         utente.setChiaveUtenteStazioni(TokenUtil.generaToken());
 
+        // Account NON confermato finché non apre il link dell'email (login bloccato fino ad allora).
+        utente.setConfermato(false);
+
         // ruolo (AGRICOLTORE) e data_creazione hanno già il valore di default nell'entity.
         Utente salvato = utenteRepository.save(utente);
 
@@ -87,6 +102,17 @@ public class UtenteService implements UserDetailsService {
         // stato (ATTIVO) e data_sottoscrizione (adesso) hanno già il valore di default nell'entity;
         // data_scadenza resta null = il Free non scade.
         abbonamentoRepository.save(abbonamento);
+
+        // Email con il link di conferma. Se non parte (Brevo irraggiungibile, chiave mancante...)
+        // l'account resta creato lo stesso: il sito mostra comunque "Controlla la tua email",
+        // e l'utente può premere "Rimanda l'email". Annullare tutta la registrazione per un'email
+        // non partita sarebbe peggio. Per questo l'errore lo "catturiamo" e lo scriviamo solo nel log.
+        // RestClientException = Brevo non risponde o risponde con un errore; IllegalStateException = chiave mancante.
+        try {
+            codiceEmailService.inviaConferma(salvato);
+        } catch (RestClientException | IllegalStateException e) {
+            log.warn("Email di conferma non inviata a {}: {}", salvato.getEmail(), e.getMessage());
+        }
 
         return ProfiloDto.da(salvato, free);
     }
@@ -104,6 +130,17 @@ public class UtenteService implements UserDetailsService {
                 .password(utente.getPasswordHash())
                 .roles(utente.getRuolo())          // per ora sempre AGRICOLTORE
                 .build();
+    }
+
+    // Chiamato dal login DOPO il controllo della password: se l'account non è confermato, 403.
+    // 403 e non 401: la password era giusta, ma l'accesso non è ancora permesso.
+    // Il sito, col 403, mostra "Devi prima confermare la tua email" e il bottone "Rimanda l'email".
+    public void controllaConfermato(String email) {
+        Utente utente = utenteRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
+        if (!utente.getConfermato()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "email non confermata");
+        }
     }
 
     // Il profilo dell'utente loggato ("chi sono io"), già filtrato dal DTO.
