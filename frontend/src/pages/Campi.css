@@ -7,10 +7,18 @@
   margin-bottom: 16px;
 }
 
-/* Mappa del perimetro dentro il modulo "Nuovo campo": flex-basis 100% = "prendi tutta la riga".
-   Con flex-wrap (sopra) la mappa va a capo da sola e anche il bottone Crea finisce sotto di lei. */
-.campi-nuovo-mappa {
+/* Mappa del perimetro, sia nel modulo "Nuovo campo" sia sotto la riga di un campo esistente.
+   flex-basis 100% = "prendi tutta la riga": con flex-wrap la mappa va a capo da sola
+   (nel modulo anche il bottone Crea finisce sotto di lei). */
+.campi-mappa {
   flex-basis: 100%;
+}
+
+/* "Salva perimetro" e "Annulla" un po' staccati da "Annulla ultimo punto", uno accanto all'altro */
+.campi-mappa-bottoni {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* Elenco senza i pallini e senza il rientro che il browser mette di default a <ul> */

@@ -27,6 +27,10 @@ function Campi() {
   const [idInModifica, setIdInModifica] = useState(null)
   // Testo della casella di rinomina.
   const [nomeInModifica, setNomeInModifica] = useState('')
+  // Di quale campo si sta disegnando il perimetro (il suo id); null = nessuno. Come la rinomina: uno alla volta.
+  const [idPerimetro, setIdPerimetro] = useState(null)
+  // Gli angoli sulla mappa di quel campo, mentre li si modifica (non ancora salvati).
+  const [puntiInModifica, setPuntiInModifica] = useState([])
   // true mentre aspettiamo il backend: tutti i bottoni spenti (niente doppi clic).
   const [inInvio, setInInvio] = useState(false)
 
@@ -113,6 +117,7 @@ function Campi() {
   // Clic su "Rinomina": quella riga diventa una casella, già riempita con il nome attuale.
   function iniziaRinomina(campo) {
     setAvviso('')
+    setIdPerimetro(null)      // se era aperta una mappa, la chiude: una modifica alla volta
     setIdInModifica(campo.idCampo)
     setNomeInModifica(campo.nomeCampo)
   }
@@ -133,6 +138,37 @@ function Campi() {
       setIdInModifica(null)   // la riga torna normale
     } catch (e) {
       gestisciErrore(e, 'Hai già un altro campo con questo nome')
+    } finally {
+      setInInvio(false)
+    }
+  }
+
+  // ----- PERIMETRO DI UN CAMPO ESISTENTE (stessi 3 momenti della rinomina) -----
+
+  // Clic su "Disegna/Modifica perimetro": sotto la riga si apre la mappa con il perimetro attuale.
+  // ?? = "se a sinistra c'è null, usa la destra": campo senza perimetro → mappa vuota.
+  function iniziaPerimetro(campo) {
+    setAvviso('')
+    setIdInModifica(null)     // se era aperta una rinomina, la chiude
+    setIdPerimetro(campo.idCampo)
+    setPuntiInModifica(campo.perimetro ?? [])
+  }
+
+  // Clic su "Annulla": la mappa si chiude e il perimetro salvato resta quello di prima.
+  function annullaPerimetro() {
+    setIdPerimetro(null)
+  }
+
+  async function salvaDisegno() {
+    setAvviso('')
+    setInInvio(true)
+    try {
+      const aggiornato = await salvaPerimetro(idPerimetro, puntiInModifica)
+      // Stesso trucco della rinomina: nell'elenco sostituiamo solo il campo aggiornato.
+      setCampi(campi.map((c) => (c.idCampo === aggiornato.idCampo ? aggiornato : c)))
+      setIdPerimetro(null)    // la mappa si chiude
+    } catch (e) {
+      gestisciErrore(e, 'Perimetro non salvato')
     } finally {
       setInInvio(false)
     }
@@ -194,8 +230,8 @@ function Campi() {
           required
           maxLength={50}
         />
-        {/* La mappa occupa tutta la riga (vedi .campi-nuovo-mappa nel CSS), sotto la casella del nome. */}
-        <div className="campi-nuovo-mappa">
+        {/* La mappa occupa tutta la riga (vedi .campi-mappa nel CSS), sotto la casella del nome. */}
+        <div className="campi-mappa">
           <p className="campi-nota">
             Facoltativo: clicca sulla mappa gli angoli del campo per disegnarne il perimetro.
           </p>
@@ -242,6 +278,30 @@ function Campi() {
                   >
                     Elimina
                   </button>
+                  {/* Il testo dipende da cosa c'è già: perimetro null → "Disegna", altrimenti "Modifica". */}
+                  <button type="button" onClick={() => iniziaPerimetro(campo)} disabled={inInvio}>
+                    {campo.perimetro ? 'Modifica perimetro' : 'Disegna perimetro'}
+                  </button>
+
+                  {/* Mappa aperta solo sotto il campo scelto. campi-mappa = tutta la larghezza → va a capo. */}
+                  {campo.idCampo === idPerimetro && (
+                    <div className="campi-mappa">
+                      <DisegnoPerimetro punti={puntiInModifica} alCambio={setPuntiInModifica} />
+                      <div className="campi-mappa-bottoni">
+                        {/* Spento con meno di 3 angoli: il backend risponderebbe 400. */}
+                        <button
+                          type="button"
+                          onClick={salvaDisegno}
+                          disabled={inInvio || puntiInModifica.length < 3}
+                        >
+                          Salva perimetro
+                        </button>
+                        <button type="button" onClick={annullaPerimetro} disabled={inInvio}>
+                          Annulla
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </li>
