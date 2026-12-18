@@ -63,7 +63,7 @@ export function login(email, password) {
 }
 
 // POST /api/v1/auth/registrazione → crea l'utente (201) e restituisce il suo profilo.
-// ATTENZIONE: il backend NON fa entrare l'utente (niente cookie): il login va fatto dopo.
+// Il backend NON fa entrare l'utente: l'account va prima confermato col link dell'email.
 // 409 = esiste già un account con questa email; 400 = dati non validi (es. password corta).
 export function registrazione(nomeUtente, email, password) {
   return richiesta('/api/v1/auth/registrazione', {
@@ -71,6 +71,26 @@ export function registrazione(nomeUtente, email, password) {
     headers: { 'Content-Type': 'application/json' },
     // I nomi dei campi devono essere uguali a quelli di RegistrazioneDto nel backend.
     body: JSON.stringify({ nomeUtente, email, password }),
+  })
+}
+
+// POST /api/v1/auth/conferma → 204 = account confermato (anche se lo era già).
+// 400 = link non valido (codice inventato o tagliato); 410 = link scaduto o già usato.
+export function confermaEmail(codice) {
+  return richiesta('/api/v1/auth/conferma', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ codice }),
+  })
+}
+
+// POST /api/v1/auth/rimanda-conferma → 204 SEMPRE (anche se l'email non esiste: così nessuno scopre chi è registrato).
+// 503 = l'email c'era ma Brevo non l'ha mandata (per richiesta() è un errore "Server non raggiungibile").
+export function rimandaConferma(email) {
+  return richiesta('/api/v1/auth/rimanda-conferma', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
   })
 }
 

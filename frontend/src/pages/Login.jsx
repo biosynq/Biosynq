@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { login } from '../api.js'
+import RimandaEmail from '../components/RimandaEmail.jsx'
 
 // setUtente arriva da App: serve ad avvisarla che qualcuno è entrato (così il menu cambia).
 function Login({ setUtente }) {
@@ -17,6 +18,10 @@ function Login({ setUtente }) {
   // true mentre aspettiamo la risposta del backend: serve a disattivare il bottone
   // (così un doppio clic non manda due login).
   const [inInvio, setInInvio] = useState(false)
+
+  // true se il backend ha risposto 403: password giusta, ma email non ancora confermata.
+  // Fa comparire il bottone "Rimanda l'email" sotto il messaggio.
+  const [nonConfermato, setNonConfermato] = useState(false)
 
   // useNavigate restituisce una funzione per cambiare pagina DA CODICE
   // (come un <Link>, ma senza che l'utente clicchi un link).
@@ -38,6 +43,7 @@ function Login({ setUtente }) {
     evento.preventDefault()
 
     setErrore('')
+    setNonConfermato(false)
     setInInvio(true)
     try {
       // Il backend risponde con il profilo (ProfiloDto): lo passiamo ad App.
@@ -49,6 +55,9 @@ function Login({ setUtente }) {
       // 401 = email o password errati; per gli altri casi (server spento...) usiamo il messaggio dell'errore.
       if (e.stato === 401) {
         setErrore('Email o password errati')
+      } else if (e.stato === 403) {
+        setErrore('Devi prima confermare la tua email: apri il link che ti abbiamo mandato.')
+        setNonConfermato(true)
       } else {
         setErrore(e.message)
       }
@@ -97,6 +106,9 @@ function Login({ setUtente }) {
           {inInvio ? 'Accesso in corso…' : 'Accedi'}
         </button>
       </form>
+
+      {/* Fuori dal modulo del login: RimandaEmail ha il SUO <form> (un form dentro un form non è permesso). */}
+      {nonConfermato && <RimandaEmail email={email} />}
 
       <p>
         Non hai un account? <Link to="/registrazione">Registrati</Link>

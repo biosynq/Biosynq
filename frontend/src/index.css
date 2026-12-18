@@ -147,6 +147,11 @@ select:focus {
   color: var(--rosso);
 }
 
+/* Messaggio "è andata bene" (es. "Email inviata"): stesso verde dei bottoni. */
+.messaggio-ok {
+  color: var(--verde);
+}
+
 footer {
   margin-top: auto;   /* prende tutto lo spazio vuoto SOPRA di sé → scende in fondo (come il saluto nel menu, ma in verticale) */
   padding-top: 12px;

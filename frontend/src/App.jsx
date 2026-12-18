@@ -11,6 +11,7 @@ import Home from './pages/Home.jsx'
 import Stazione from './pages/Stazione.jsx'
 import Login from './pages/Login.jsx'
 import Registrazione from './pages/Registrazione.jsx'
+import Conferma from './pages/Conferma.jsx'
 import Profilo from './pages/Profilo.jsx'
 import Campi from './pages/Campi.jsx'
 import ModificaStazione from './pages/ModificaStazione.jsx'
@@ -63,9 +64,11 @@ function App() {
           {/* Stessa pagina della modifica, ma per ATTIVARE una stazione in attesa (ultimo passo di "Aggiungi stazione") */}
           <Route path="/stazione/:id/attiva" element={<ModificaStazione attivazione />} />
           <Route path="/aggiungi-stazione" element={<AggiungiStazione utente={utente} />} />
-          {/* Login e Registrazione ricevono setUtente per avvisare App quando qualcuno entra */}
+          {/* Login riceve setUtente per avvisare App quando qualcuno entra (la Registrazione non fa più entrare: prima la conferma) */}
           <Route path="/login" element={<Login setUtente={setUtente} />} />
-          <Route path="/registrazione" element={<Registrazione setUtente={setUtente} />} />
+          <Route path="/registrazione" element={<Registrazione />} />
+          {/* Pagina aperta dal link dell'email: /conferma?codice=... */}
+          <Route path="/conferma" element={<Conferma />} />
           {/* Profilo riceve anche utente: lo mostra senza richiederlo al backend */}
           <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
           <Route path="/campi" element={<Campi />} />
