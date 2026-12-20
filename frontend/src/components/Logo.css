@@ -7,7 +7,8 @@
 
 .logo-simbolo {
   flex: none;
-  filter: drop-shadow(0 6px 14px rgba(16, 163, 127, 0.35));
+  object-fit: contain;   /* l'immagine resta intera e proporzionata dentro il quadrato */
+  filter: drop-shadow(0 4px 10px rgba(16, 163, 127, 0.25));
 }
 
 .logo-testo {
@@ -16,27 +17,31 @@
   line-height: 1.1;
 }
 
+/* Nome e slogan con un carattere "con le grazie" (serif), come nel logo ufficiale.
+   Georgia c'è su tutti i computer: niente font da scaricare. */
 .logo-nome {
-  font-family: var(--font-titoli);
-  font-weight: 800;
-  font-size: 1.15rem;
-  letter-spacing: 0.14em;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
   color: var(--bosco-900);
 }
 
 .logo-sottotitolo {
-  margin-top: 3px;
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--smeraldo-600);
+  margin-top: 2px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--bosco-900);
+  opacity: 0.85;
 }
 
 .logo-chiaro .logo-nome {
   color: #ffffff;
 }
 
+/* Sugli sfondi scuri lo slogan diventa menta chiaro, altrimenti non si leggerebbe */
 .logo-chiaro .logo-sottotitolo {
   color: var(--menta-300);
+  opacity: 1;
 }
