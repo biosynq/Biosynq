@@ -43,7 +43,7 @@ function SceltaPosizione({ latitudine, longitudine, alCambio }) {
           <CircleMarker
             center={[latitudine, longitudine]}
             radius={10}
-            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#2e7d32', fillOpacity: 1 }}
+            pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#10b981', fillOpacity: 1 }}
           />
         )}
       </MapContainer>

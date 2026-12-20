@@ -1,58 +1,76 @@
-// Componente che disegna UNA carta con i dati principali di una stazione.
-// Non sa da dove arrivano i dati: li riceve dal genitore (la Home) tramite le props.
-// I nomi dei campi sono quelli del JSON del backend (CartaStazioneDto).
+// UNA carta della panoramica: nome, stato, i 4 valori principali con una barra
+// di riferimento e quando è arrivata l'ultima misura. Tutta la carta è un link al dettaglio.
 import { Link } from 'react-router'
-import { etichette, valore, testoOffline } from '../logica/testi.js'
+import { etichette, valore, testoOffline, tempoFa, statoDi } from '../logica/testi.js'
+import {
+  IconaStazione, IconaGoccia, IconaTermometro, IconaPh, IconaPioggia, IconaOrologio, IconaFreccia,
+} from './Icone.jsx'
 import './CartaStazione.css'
 
-// { stazione } = prendo dalle props solo il campo "stazione"
-// (equivale a scrivere function CartaStazione(props) e poi usare props.stazione)
+// Percentuale per le barrette (sempre tra 0 e 100)
+function percento(numero, min, max) {
+  if (numero === null || numero === undefined) return 0
+  return Math.min(Math.max(((numero - min) / (max - min)) * 100, 0), 100)
+}
+
 function CartaStazione({ stazione }) {
-  // Variabile di comodo; può essere null se la stazione non ha ancora mandato misure.
   const misura = stazione.ultimaMisura
+  const stato = statoDi(stazione)
 
-  // Lo stato lo calcola il BACKEND (StatoService): arriva in maiuscolo ("GIALLO"),
-  // le classi CSS e le etichette sono in minuscolo → toLowerCase().
-  // Se è offline vince il grigio: i valori sono vecchi, il colore non sarebbe affidabile.
-  const stato = stazione.offline ? 'offline' : stazione.stato.toLowerCase()
+  // Riga di spiegazione: perché è di quel colore
+  let nota = null
+  if (stazione.offline) nota = testoOffline(stazione.ultimoContatto)
+  else if (stazione.causaStato) nota = stazione.causaStato
 
-  // Sottotitolo, es. "Olivo, Mandorlo · Campo di prova".
-  // join(', ') unisce l'array in un testo; filter(Boolean) toglie i pezzi vuoti
-  // (es. nessun campo → solo "Olivo, Mandorlo", senza " · " alla fine).
-  const sottotitolo = [stazione.colture.join(', '), stazione.nomeCampo]
-    .filter(Boolean)
-    .join(' · ')
+  // I 4 valori della carta: icona, nome, testo, posizione della barretta
+  const valori = misura === null ? [] : [
+    { Icona: IconaGoccia, nome: 'Umidità suolo', testo: valore(misura.umiditaSuolo, '%'),
+      barra: percento(misura.umiditaSuolo, 0, 100) },
+    { Icona: IconaTermometro, nome: 'Temp. aria', testo: valore(misura.temperaturaAria, ' °C'),
+      barra: percento(misura.temperaturaAria, -5, 45) },
+    { Icona: IconaPh, nome: 'pH suolo', testo: valore(misura.phSuolo, ''),
+      barra: percento(misura.phSuolo, 0, 14) },
+    { Icona: IconaPioggia, nome: 'Pioggia 24 h', testo: `${stazione.pioggia24hMm} mm`,
+      barra: percento(Number(stazione.pioggia24hMm), 0, 30) },
+  ]
 
   return (
-    // Tutta la carta è un link alla pagina della stazione (es. /stazione/2)
     <Link to={`/stazione/${stazione.idStazione}`} className="carta-link">
-      {/* Due classi: quella fissa della carta + quella del colore (es. "carta-giallo") */}
-      <article className={`carta-stazione carta-${stato}`}>
-        <span className="carta-stato">{etichette[stato]}</span>
-        <h3>{stazione.nome}</h3>
-        <p className="carta-sottotitolo">{sottotitolo}</p>
+      <article className={`carta carta-${stato}`}>
+        <div className="carta-testa">
+          <span className="carta-icona"><IconaStazione dimensione={20} /></span>
+          <div className="carta-titolo">
+            <h3>{stazione.nome}</h3>
+            <p>{[stazione.nomeCampo, stazione.colture.join(', ')].filter(Boolean).join(' · ') || 'Nessun campo'}</p>
+          </div>
+        </div>
 
-        {/* Perché è di quel colore: da quanto è offline, oppure la causa scritta dal backend
-            (es. "Olivo: umidità del suolo sotto il minimo..."; null se è verde). */}
-        {stazione.offline && <p className="carta-nota">{testoOffline(stazione.ultimoContatto)}</p>}
-        {!stazione.offline && stazione.causaStato && <p className="carta-nota">{stazione.causaStato}</p>}
+        <span className={`badge badge-${stato}`}>{etichette[stato]}</span>
 
-        {/* I valori più importanti a colpo d'occhio (il dettaglio completo
-            è nella pagina della stazione). Se non ci sono misure, un avviso. */}
+        {nota && <p className="carta-nota">{nota}</p>}
+
         {misura === null ? (
-          <p className="carta-nota">Nessuna misura ancora</p>
+          <p className="carta-vuota">In attesa della prima misura…</p>
         ) : (
           <ul className="carta-valori">
-            <li>Umidità suolo: {valore(misura.umiditaSuolo, '%')}</li>
-            <li>Temp. aria: {valore(misura.temperaturaAria, ' °C')}</li>
-            <li>pH: {valore(misura.phSuolo, '')}</li>
-            <li>
-              Pioggia 24h: {stazione.pioggia24hMm} mm
-              {stazione.staPiovendo && ' (sta piovendo)'}
-            </li>
-            <li>Umidità aria: {valore(misura.umiditaAria, '%')}</li>
+            {valori.map(({ Icona, nome, testo, barra }) => (
+              <li key={nome}>
+                <span className="carta-valore-nome"><Icona dimensione={15} />{nome}</span>
+                <strong>{testo}</strong>
+                <span className="carta-barra"><span style={{ width: `${barra}%` }} /></span>
+              </li>
+            ))}
           </ul>
         )}
+
+        <div className="carta-piede">
+          <span>
+            <IconaOrologio dimensione={14} />
+            {misura ? `Aggiornata ${tempoFa(misura.dataRicezione)}` : 'Mai aggiornata'}
+            {stazione.staPiovendo && <em className="carta-piove">· piove</em>}
+          </span>
+          <span className="carta-apri">Dettagli <IconaFreccia dimensione={14} /></span>
+        </div>
       </article>
     </Link>
   )

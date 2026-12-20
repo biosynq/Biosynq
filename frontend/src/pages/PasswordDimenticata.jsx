@@ -1,6 +1,9 @@
 // Pagina "Password dimenticata": l'utente scrive la sua email e riceve un link (valido 30 minuti)
 // per sceglierne una nuova. Stesso schema di RimandaEmail.
 import { useState } from 'react'
+import CornicePubblica from '../components/CornicePubblica.jsx'
+import Logo from '../components/Logo.jsx'
+import { IconaAllarme, IconaOk, IconaChiave } from '../components/Icone.jsx'
 import { Link } from 'react-router'
 import { passwordDimenticata } from '../api.js'
 
@@ -24,21 +27,25 @@ function PasswordDimenticata() {
   // così nessuno può usare questa pagina per scoprire chi è registrato.
   if (stato === 'inviata') {
     return (
-      <section className="pagina-accesso">
+      <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+        <div className="esito-icona"><IconaOk dimensione={28} /></div>
         <h2>Controlla la tua email</h2>
-        <p>
+        <p className="sottotitolo">
           Se <strong>{email}</strong> è registrata, ti abbiamo mandato un link per scegliere
           una nuova password. Vale 30 minuti. Non lo trovi? Guarda anche nello spam.
         </p>
-        <Link to="/login">Torna ad Accedi</Link>
-      </section>
+        <p className="pubblica-cambio"><Link to="/login">← Torna ad Accedi</Link></p>
+      </CornicePubblica>
     )
   }
 
   return (
-    <section className="pagina-accesso">
+    <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+      <div className="esito-icona azzurro"><IconaChiave dimensione={28} /></div>
       <h2>Password dimenticata</h2>
-      <p>Scrivi l'email del tuo account: ti mandiamo un link per sceglierne una nuova.</p>
+      <p className="sottotitolo">Scrivi l'email del tuo account: ti mandiamo un link per sceglierne una nuova.</p>
 
       <form onSubmit={invia} className="modulo-login">
         <label htmlFor="email">Email</label>
@@ -52,7 +59,7 @@ function PasswordDimenticata() {
         />
 
         {stato === 'errore' && (
-          <p className="messaggio-errore">Email non inviata, riprova tra qualche minuto.</p>
+          <p className="messaggio-errore"><IconaAllarme dimensione={18} /> Email non inviata, riprova tra qualche minuto.</p>
         )}
 
         <button type="submit" disabled={stato === 'invio'}>
@@ -60,10 +67,10 @@ function PasswordDimenticata() {
         </button>
       </form>
 
-      <p>
-        <Link to="/login">Torna ad Accedi</Link>
+      <p className="pubblica-cambio">
+        <p className="pubblica-cambio"><Link to="/login">← Torna ad Accedi</Link></p>
       </p>
-    </section>
+    </CornicePubblica>
   )
 }
 

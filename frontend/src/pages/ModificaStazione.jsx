@@ -6,6 +6,9 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
 import { caricaDettaglio, caricaCampi, caricaColture, modificaStazione, attivaStazione } from '../api.js'
 import SceltaPosizione from '../components/SceltaPosizione.jsx'
+import {
+  IconaIndietro, IconaStazione, IconaAllarme, IconaFoglia, IconaPosizione, IconaOk, IconaAi,
+} from '../components/Icone.jsx'
 import './ModificaStazione.css'
 
 function ModificaStazione({ attivazione }) {
@@ -142,115 +145,137 @@ function ModificaStazione({ attivazione }) {
     }
   }
 
-  // ----- DISEGNO -----
+  // ----- Disegno -----
+  const titolo = attivazione ? 'Attiva stazione' : 'Modifica stazione'
+  const testoIndietro = attivazione ? 'Aggiungi stazione' : 'Torna alla stazione'
 
   if (nonTrovata) {
     return (
-      <section>
-        <h2>Stazione non trovata</h2>
-        <Link to="/">Torna alle tue stazioni</Link>
-      </section>
+      <div className="pannello vuoto">
+        <span className="icona-grande"><IconaStazione dimensione={32} /></span>
+        <h3>Stazione non trovata</h3>
+        <p>La stazione non esiste oppure appartiene a un altro account.</p>
+        <button onClick={() => vaiA('/')}>Torna alla panoramica</button>
+      </div>
     )
   }
 
   if (errore) {
     return (
-      <section>
-        <Link to={indietro}>{attivazione ? '← Indietro' : '← Torna alla stazione'}</Link>
-        <p className="messaggio-errore">{errore}</p>
-      </section>
+      <>
+        <div className="briciole"><Link to={indietro}><IconaIndietro dimensione={16} /> {testoIndietro}</Link></div>
+        <p className="messaggio-errore"><IconaAllarme dimensione={18} /> {errore}</p>
+      </>
     )
   }
 
   if (campi === null || colture === null) {
-    return <p>Caricamento…</p>
+    return <div className="scheletro" style={{ height: 520 }} />
   }
 
   return (
-    <section className="modifica">
-      <Link to={indietro}>{attivazione ? '← Indietro' : '← Torna alla stazione'}</Link>
-      <h2>{attivazione ? 'Attiva stazione' : 'Modifica stazione'}</h2>
+    <>
+      <div className="briciole"><Link to={indietro}><IconaIndietro dimensione={16} /> {testoIndietro}</Link></div>
+      <div className="pagina-testa">
+        <div>
+          <span className="occhiello">{attivazione ? 'Ultimo passo' : 'Configurazione'}</span>
+          <h1>{titolo}</h1>
+          <p>{attivazione
+            ? 'Dai un nome alla stazione, assegnala a un campo e scegli cosa coltivi lì.'
+            : 'Aggiorna nome, campo, colture e posizione della stazione.'}</p>
+        </div>
+      </div>
 
-      <form onSubmit={salva}>
-        <label htmlFor="modifica-nome">Nome</label>
-        <input
-          id="modifica-nome"
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
-          required
-          maxLength={50}
-        />
+      <form onSubmit={salva} className="modifica">
+        {/* 1. Dati generali */}
+        <section className="pannello modifica-sezione">
+          <div className="modifica-sezione-testa">
+            <span className="icona-tondo"><IconaStazione dimensione={18} /></span>
+            <div>
+              <h2>Dati generali</h2>
+              <p>Come la riconosci e dove si trova</p>
+            </div>
+          </div>
+          <div className="modifica-campi">
+            <div className="campo-modulo">
+              <label htmlFor="modifica-nome">Nome della stazione</label>
+              <input id="modifica-nome" value={nome} onChange={(e) => setNome(e.target.value)}
+                     required maxLength={50} placeholder="Es. Oliveto nord" />
+            </div>
+            <div className="campo-modulo">
+              <label htmlFor="modifica-campo">Campo</label>
+              {campi.length === 0 ? (
+                <p className="avviso avviso-giallo">Non hai ancora campi:&nbsp;<Link to="/campi">creane uno</Link>.</p>
+              ) : (
+                <select id="modifica-campo" value={idCampo} onChange={(e) => setIdCampo(e.target.value)} required>
+                  <option value="" disabled>Scegli un campo</option>
+                  {campi.map((c) => <option key={c.idCampo} value={String(c.idCampo)}>{c.nomeCampo}</option>)}
+                </select>
+              )}
+            </div>
+          </div>
+        </section>
 
-        <label htmlFor="modifica-campo">Campo</label>
-        {campi.length === 0 ? (
-          // Senza campi la tendina sarebbe vuota: mandiamo l'utente a crearne uno.
-          <p>Non hai ancora campi: <Link to="/campi">creane uno</Link>.</p>
-        ) : (
-          // <select> = tendina; ogni <option> è una scelta. value = cosa si salva, il testo = cosa si vede.
-          <select
-            id="modifica-campo"
-            value={idCampo}
-            onChange={(e) => setIdCampo(e.target.value)}
-            required
-          >
-            {/* Scelta vuota iniziale, solo se la stazione non ha ancora un campo */}
-            <option value="" disabled>Scegli un campo</option>
-            {campi.map((c) => (
-              <option key={c.idCampo} value={String(c.idCampo)}>{c.nomeCampo}</option>
+        {/* 2. Colture: chip da accendere/spegnere */}
+        <section className="pannello modifica-sezione">
+          <div className="modifica-sezione-testa">
+            <span className="icona-tondo"><IconaFoglia dimensione={18} /></span>
+            <div>
+              <h2>Colture</h2>
+              <p>Le soglie ideali usate per lo stato arrivano da qui · {idColture.length} selezionat{idColture.length === 1 ? 'a' : 'e'}</p>
+            </div>
+          </div>
+          <fieldset className="modifica-colture">
+            <legend className="nascosto">Colture</legend>
+            {colture.map((c) => (
+              <label key={c.idColtura} className={idColture.includes(c.idColtura) ? 'chip acceso' : 'chip'}>
+                <input type="checkbox" checked={idColture.includes(c.idColtura)} onChange={() => cambiaColtura(c.idColtura)} />
+                <IconaFoglia dimensione={15} />
+                {c.nomeColtura}
+              </label>
             ))}
-          </select>
-        )}
-
-        {/* <fieldset> raggruppa più caselle che rispondono alla stessa domanda; <legend> è il titolo del gruppo */}
-        <fieldset className="modifica-colture">
-          <legend>Colture</legend>
-          {colture.map((c) => (
-            // <label> intorno alla casella: si può cliccare anche sul nome, non solo sul quadratino.
-            <label key={c.idColtura}>
-              <input
-                type="checkbox"
-                checked={idColture.includes(c.idColtura)}
-                onChange={() => cambiaColtura(c.idColtura)}
-              />
-              {c.nomeColtura}
-            </label>
-          ))}
-        </fieldset>
-
-        {/* Avviso deciso il 6/12: colori e soglie si aggiornano subito, il consiglio dell'AI no.
-            In attivazione non serve: una stazione nuova non ha ancora nessun consiglio. */}
-        {!attivazione && coltureCambiate && (
-          <p className="modifica-nota">
-            L'ultimo consiglio dell'AI si riferisce alle colture di prima: dopo il salvataggio puoi chiederne uno nuovo.
-          </p>
-        )}
-
-        {/* Posizione sulla mappa. Un componente da solo non è un campo del modulo:
-            il valore lo teniamo noi (latitudine, longitudine) e SceltaPosizione ci avvisa a ogni clic. */}
-        <fieldset className="modifica-posizione">
-          <legend>Posizione</legend>
-          <SceltaPosizione latitudine={latitudine} longitudine={longitudine} alCambio={cambiaPosizione} />
-          {campoCambiato && (
-            <p className="modifica-nota">
-              Hai cambiato campo: controlla che il punto sulla mappa sia ancora giusto.
+          </fieldset>
+          {!attivazione && coltureCambiate && (
+            <p className="avviso avviso-azzurro modifica-nota">
+              <IconaAi dimensione={18} />
+              L'ultimo consiglio dell'AI si riferisce alle colture di prima: dopo il salvataggio puoi chiederne uno nuovo.
             </p>
           )}
-        </fieldset>
+        </section>
 
-        {avviso && <p className="messaggio-errore">{avviso}</p>}
+        {/* 3. Posizione */}
+        <section className="pannello modifica-sezione">
+          <div className="modifica-sezione-testa">
+            <span className="icona-tondo azzurro"><IconaPosizione dimensione={18} /></span>
+            <div>
+              <h2>Posizione</h2>
+              <p>{latitudine != null ? `${latitudine.toFixed(5)}, ${longitudine.toFixed(5)}` : 'Non ancora impostata'}</p>
+            </div>
+          </div>
+          <fieldset className="modifica-posizione">
+            <legend className="nascosto">Posizione</legend>
+            <SceltaPosizione latitudine={latitudine} longitudine={longitudine} alCambio={cambiaPosizione} />
+          </fieldset>
+          {campoCambiato && (
+            <p className="avviso avviso-giallo modifica-nota">
+              <IconaAllarme dimensione={18} /> Hai cambiato campo: controlla che il punto sulla mappa sia ancora giusto.
+            </p>
+          )}
+        </section>
 
-        <div className="modifica-bottoni">
-          <button type="submit" disabled={inInvio || campi.length === 0}>
-            {attivazione
-              ? (inInvio ? 'Attivazione…' : 'Attiva')
-              : (inInvio ? 'Salvataggio…' : 'Salva')}
-          </button>
-          <button type="button" onClick={() => vaiA(indietro)} disabled={inInvio}>
-            Annulla
-          </button>
+        {/* Barra delle azioni: resta in fondo allo schermo mentre si scorre */}
+        <div className="modifica-barra">
+          {avviso ? <p className="messaggio-errore"><IconaAllarme dimensione={18} /> {avviso}</p> : <span />}
+          <div className="pagina-azioni">
+            <button type="button" onClick={() => vaiA(indietro)} disabled={inInvio}>Annulla</button>
+            <button type="submit" disabled={inInvio || campi.length === 0}>
+              <IconaOk dimensione={18} />
+              {attivazione ? (inInvio ? 'Attivazione…' : 'Attiva stazione') : (inInvio ? 'Salvataggio…' : 'Salva modifiche')}
+            </button>
+          </div>
         </div>
       </form>
-    </section>
+    </>
   )
 }
 

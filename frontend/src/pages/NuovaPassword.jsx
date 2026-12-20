@@ -1,6 +1,9 @@
 // Pagina aperta dal link dell'email "Nuova password": /nuova-password?codice=kQ8x...
 // A differenza di Conferma.jsx NON parte da sola: prima l'utente sceglie la password, poi preme Salva.
 import { useState } from 'react'
+import CornicePubblica from '../components/CornicePubblica.jsx'
+import Logo from '../components/Logo.jsx'
+import { IconaAllarme, IconaOk, IconaChiave } from '../components/Icone.jsx'
 import { Link, useSearchParams } from 'react-router'
 import { nuovaPassword } from '../api.js'
 
@@ -45,26 +48,32 @@ function NuovaPassword() {
   // Link senza codice (tagliato) = come un link scaduto.
   if (!codice || esito === 'scaduto') {
     return (
-      <section className="pagina-accesso">
+      <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+        <div className="esito-icona errore"><IconaAllarme dimensione={28} /></div>
         <h2>Link scaduto o non valido</h2>
-        <p>Il link vale 30 minuti e si può usare una volta sola. Chiedine uno nuovo.</p>
-        <Link to="/password-dimenticata">Chiedi un nuovo link</Link>
-      </section>
+        <p className="sottotitolo">Il link vale 30 minuti e si può usare una volta sola. Chiedine uno nuovo.</p>
+        <Link to="/password-dimenticata" className="bottone-link">Chiedi un nuovo link</Link>
+      </CornicePubblica>
     )
   }
 
   if (esito === 'ok') {
     return (
-      <section className="pagina-accesso">
+      <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+        <div className="esito-icona"><IconaOk dimensione={28} /></div>
         <h2>Password cambiata!</h2>
-        <p>Ora puoi entrare con la nuova password.</p>
-        <Link to="/login">Accedi</Link>
-      </section>
+        <p className="sottotitolo">Ora puoi entrare con la nuova password.</p>
+        <Link to="/login" className="bottone-link">Accedi</Link>
+      </CornicePubblica>
     )
   }
 
   return (
-    <section className="pagina-accesso">
+    <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+      <div className="esito-icona azzurro"><IconaChiave dimensione={28} /></div>
       <h2>Scegli una nuova password</h2>
 
       <form onSubmit={salva} className="modulo-login">
@@ -90,13 +99,13 @@ function NuovaPassword() {
           onChange={(e) => setRipeti(e.target.value)}
         />
 
-        {errore && <p className="messaggio-errore">{errore}</p>}
+        {errore && <p className="messaggio-errore"><IconaAllarme dimensione={18} /> {errore}</p>}
 
         <button type="submit" disabled={inInvio}>
           {inInvio ? 'Salvataggio…' : 'Salva'}
         </button>
       </form>
-    </section>
+    </CornicePubblica>
   )
 }
 

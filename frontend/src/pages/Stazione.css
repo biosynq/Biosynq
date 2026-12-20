@@ -1,111 +1,376 @@
-/* Stile della pagina della stazione. Prefisso "stazione-" nei nomi delle classi:
-   i CSS valgono per tutta l'app, così non si scontrano con quelli della carta. */
+/* =====================================================================
+   DETTAGLIO STAZIONE
+   ===================================================================== */
 
-/* Riquadro in alto con nome e stato: stessa idea della carta (striscia colorata a sinistra) */
-.stazione-testa,
-.stazione-coltura {
-  background: white;
-  border: 1px solid #d5ddd2;
-  border-left-width: 8px;
-  border-radius: 12px;
-  padding: 16px;
-  margin: 12px 0;
-}
-
-.stazione-testa h2 {
-  margin: 4px 0;
-}
-
-/* Nome della stazione e link "Modifica" sulla stessa riga, ai due estremi */
-.stazione-titolo {
+/* ----- Intestazione ----- */
+.stazione-testa {
+  --c: var(--spento);
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: space-between;   /* il primo figlio tutto a sinistra, l'ultimo tutto a destra */
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 14px;
+  padding: 24px 26px;
+  background:
+    radial-gradient(500px 200px at 100% 0%, rgba(14, 165, 233, 0.08), transparent 70%),
+    radial-gradient(400px 200px at 0% 100%, rgba(16, 185, 129, 0.08), transparent 70%),
+    var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--raggio-l);
+  box-shadow: var(--ombra-1);
+}
+
+/* Fascia sinistra col colore dello stato */
+.stazione-testa::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--c);
+}
+
+.testa-verde       { --c: linear-gradient(#10b981, #14b8a6); }
+.testa-giallo      { --c: #f59e0b; }
+.testa-rosso       { --c: #ef4444; }
+.testa-sconosciuto { --c: #cbd5e1; }
+.testa-offline     { --c: #94a3b8; }
+
+.stazione-identita {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.stazione-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  color: #ffffff;
+  background: var(--gradiente-marchio);
+  box-shadow: 0 10px 24px -10px rgba(15, 81, 50, 0.6);
+}
+
+.stazione-nome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.stazione-nome h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+  font-weight: 800;
+}
+
+.stazione-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: var(--testo-2);
+}
+
+.stazione-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stazione-meta svg {
+  color: var(--smeraldo-600);
+}
+
+.stazione-avvisi {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* ----- Griglia a due colonne ----- */
+.stazione-griglia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.stazione-colonna,
+.stazione-lato {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.stazione-lato {
+  position: sticky;
+  top: 86px;
+}
+
+@media (max-width: 1100px) {
+  .stazione-griglia {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stazione-lato {
+    position: static;
+  }
+}
+
+/* ----- Parametri chiave ----- */
+.stazione-tachimetri {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.stazione-testa p,
-.stazione-coltura p {
-  margin: 4px 0;
-}
-
-/* Colore della striscia secondo lo stato (classe scelta da Stazione.jsx) */
-.stazione-verde { border-left-color: #2e7d32; }
-.stazione-giallo { border-left-color: #f9a825; }
-.stazione-rosso { border-left-color: #c62828; }
-.stazione-sconosciuto { border-left-color: #9e9e9e; }
-.stazione-offline { border-left-color: #616161; background: #f2f2f2; color: #757575; }
-
-/* Etichetta testuale dello stato ("Attenzione") */
-.stazione-etichetta {
-  font-size: 0.85rem;
-  font-weight: bold;
-  text-transform: uppercase;
-  color: #5f6b5f;
-}
-
-/* Nella coltura nome ed etichetta stanno sulla stessa riga, distanziati */
-.stazione-coltura strong {
-  margin-right: 12px;
-}
-
-.stazione-secondario {
-  color: #5f6b5f;
-  font-size: 0.9rem;
-}
-
-/* Valori attuali: griglia di "caselle" nome + valore, responsive come le carte */
-.stazione-valori {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 8px;
-}
-
-.stazione-valori li {
-  background: white;
-  border: 1px solid #d5ddd2;
-  border-radius: 8px;
-  padding: 8px 12px;
-  display: flex;                    /* nome e valore sulla stessa riga... */
-  justify-content: space-between;   /* ...uno a sinistra e uno a destra */
-}
-
-.stazione-colture {
-  list-style: none;
-  padding: 0;
-}
-
-/* Le due colonne (D7). grid-template-columns = quanto è larga ogni colonna:
-   1fr = "tutto lo spazio che resta" (sinistra), 340px = larghezza fissa (destra, l'AI).
-   align-items: start = ogni colonna alta quanto il suo contenuto (non stirata). */
-.stazione-griglia {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 24px;
-  align-items: start;
-}
-
-/* @media = regole che valgono SOLO a una condizione: qui schermi larghi al massimo 900px
-   (telefono, tablet). Una sola colonna: l'AI va sotto i grafici, stesso ordine del JSX. */
-@media (max-width: 900px) {
-  .stazione-griglia {
+@media (max-width: 720px) {
+  .stazione-tachimetri {
     grid-template-columns: 1fr;
   }
 }
 
-/* Riga "Altri valori" sotto i tachimetri, centrata come loro */
-.stazione-altri-valori {
-  text-align: center;
-  color: #5f6b5f;
+.stazione-altri {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
 }
 
-/* I 3 tachimetri in fila; flex-wrap = sul telefono vanno a capo uno sotto l'altro */
-.stazione-tachimetri {
+@media (max-width: 900px) {
+  .stazione-altri {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.piastrella {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--linea);
+  background: var(--superficie);
+}
+
+.piastrella-icona {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--azzurro-700);
+  background: var(--azzurro-50);
+}
+
+.piastrella div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.piastrella span {
+  font-size: 0.74rem;
+  color: var(--testo-3);
+}
+
+.piastrella strong {
+  font-size: 1.05rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.piastrella em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--azzurro-600);
+}
+
+/* ----- Nutrienti e colture affiancati ----- */
+.stazione-coppia {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.nutrienti {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.nutrienti li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.nutriente-sigla {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.nutriente-sigla.n, .nutriente-barra .n { background: linear-gradient(135deg, #059669, #34d399); }
+.nutriente-sigla.p, .nutriente-barra .p { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+.nutriente-sigla.k, .nutriente-barra .k { background: linear-gradient(135deg, #0f766e, #2dd4bf); }
+
+.nutriente-corpo {
+  flex: 1;
+  min-width: 0;
+}
+
+.nutriente-riga {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--testo-2);
+}
+
+.nutriente-riga strong {
+  color: var(--testo);
+  font-variant-numeric: tabular-nums;
+}
+
+.nutriente-barra {
+  display: block;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 8px;
+  background: #eaf0ec;
+  overflow: hidden;
+}
+
+.nutriente-barra span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  animation: allunga-barra 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes allunga-barra {
+  from { width: 0; }
+}
+
+/* Colture */
+.colture {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.coltura {
+  --c: var(--spento);
+  padding: 13px 14px 13px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--linea);
+  border-left: 4px solid var(--c);
+  background: var(--superficie-2);
+}
+
+.coltura-verde  { --c: var(--ok); }
+.coltura-giallo { --c: var(--attenzione); }
+.coltura-rosso  { --c: var(--pericolo); }
+
+.coltura-testa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.coltura-causa {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--testo-2);
+}
+
+.coltura-soglie {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 24px;
-  margin: 16px 0;
+  gap: 6px;
+  margin-top: 10px;
 }
+
+.coltura-soglie span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--testo-2);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+}
+
+.coltura-soglie svg {
+  color: var(--azzurro-600);
+}
+
+/* ----- Scheda tecnica ----- */
+.scheda-tecnica dl {
+  margin: 0;
+  display: grid;
+}
+
+.scheda-tecnica dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #eef3f0;
+  font-size: 0.86rem;
+}
+
+.scheda-tecnica dl > div:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.scheda-tecnica dt {
+  color: var(--testo-3);
+}
+
+.scheda-tecnica dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.scheda-tecnica dd a,
+.scheda-tecnica dd span.ok,
+.scheda-tecnica dd span.ko {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.scheda-tecnica .ok { color: var(--smeraldo-700); }
+.scheda-tecnica .ko { color: #b91c1c; }
+.scheda-tecnica .tenue { color: var(--testo-3); font-weight: 500; }

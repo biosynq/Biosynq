@@ -1,0 +1,134 @@
+/* Barra in alto: vetro chiaro che resta fisso mentre si scorre */
+.barra-alta {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 68px;
+  padding: 0 32px;
+  background: rgba(243, 246, 244, 0.78);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: 1px solid rgba(207, 218, 212, 0.6);
+}
+
+.barra-alta-sezione {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--testo-3);
+  white-space: nowrap;
+}
+
+.barra-alta-sezione strong {
+  color: var(--testo);
+  font-weight: 700;
+}
+
+.separatore {
+  color: var(--linea-forte);
+}
+
+.barra-alta-destra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+/* "Sistema operativo" con il pallino verde che pulsa */
+.pillola-stato {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--smeraldo-700);
+  background: var(--menta-50);
+  border: 1px solid var(--menta-100);
+}
+
+.punto-vivo {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--smeraldo-500);
+}
+
+.punto-vivo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--smeraldo-500);
+  animation: onda-viva 1.8s ease-out infinite;
+}
+
+@keyframes onda-viva {
+  to { transform: scale(2.8); opacity: 0; }
+}
+
+.barra-alta-data {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--testo-2);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+}
+
+.barra-alta-data .data-lunga::first-letter {
+  text-transform: uppercase;
+}
+
+.barra-alta-data strong {
+  color: var(--testo);
+  font-variant-numeric: tabular-nums;
+}
+
+.avatar-piccolo {
+  width: 36px;
+  height: 36px;
+  font-size: 0.76rem;
+}
+
+.barra-alta-menu,
+.barra-alta-logo-mobile {
+  display: none !important;
+}
+
+@media (max-width: 960px) {
+  .barra-alta {
+    padding: 0 16px;
+  }
+
+  .barra-alta-menu {
+    display: inline-flex !important;
+    padding: 8px !important;
+  }
+
+  .barra-alta-logo-mobile {
+    display: inline-flex !important;
+  }
+
+  .barra-alta-sezione span:not(strong),
+  .barra-alta-data .data-lunga {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .pillola-stato,
+  .barra-alta-data {
+    display: none;
+  }
+}

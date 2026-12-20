@@ -3,9 +3,10 @@
 // Il componente chiede i dati da solo: la pagina gli passa l'id della stazione e le sue colture (per le soglie).
 import { useEffect, useState } from 'react'
 import {
-  ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis,
-  CartesianGrid, Tooltip, Legend, ReferenceLine,
+  ResponsiveContainer, ComposedChart, ReferenceArea, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, Legend, ReferenceLine, Area,
 } from 'recharts'
+import { IconaCalendario } from './Icone.jsx'
 import { caricaMisure } from '../api.js'
 import { sogliaComune } from '../logica/soglie.js'
 import { scaricaCsv } from '../logica/csv.js'
@@ -14,39 +15,40 @@ import './GraficoStorico.css'
 // ELENCO DEI GRAFICI: uno per scheda. Aggiungere un grafico = aggiungere un oggetto qui.
 //   serie  = le linee (o barre) da disegnare: "campo" è il nome del campo nel JSON del backend
 //   soglie = (facoltativo) come leggere min e max dalla coltura → linee tratteggiate
+// Palette della piattaforma: verdi, azzurri e acqua (l'ambra solo per la temperatura dell'aria)
 const grafici = [
   {
     titolo: 'Umidità suolo', unita: '%',
-    serie: [{ campo: 'umiditaSuolo', nome: 'Umidità suolo', colore: '#2e7d32' }],
+    serie: [{ campo: 'umiditaSuolo', nome: 'Umidità suolo', colore: '#059669' }],
     soglie: (c) => [c.umidSuoloMin, c.umidSuoloMax],
   },
   {
     titolo: 'Temperatura', unita: '°C',
     serie: [
-      { campo: 'temperaturaAria', nome: 'Aria', colore: '#e65100' },
-      { campo: 'temperaturaSuolo', nome: 'Suolo', colore: '#6d4c41' },
+      { campo: 'temperaturaAria', nome: 'Aria', colore: '#f59e0b' },
+      { campo: 'temperaturaSuolo', nome: 'Suolo', colore: '#0f766e' },
     ],
     soglie: (c) => [c.tempAriaMin, c.tempAriaMax],   // le soglie della coltura sono per l'ARIA
   },
   {
     titolo: 'Pioggia', unita: 'mm',
-    serie: [{ campo: 'pioggiaMm', nome: 'Pioggia', colore: '#1565c0', barre: true }],
+    serie: [{ campo: 'pioggiaMm', nome: 'Pioggia', colore: '#0ea5e9', barre: true }],
   },
   {
     titolo: 'Umidità aria', unita: '%',
-    serie: [{ campo: 'umiditaAria', nome: 'Umidità aria', colore: '#00838f' }],
+    serie: [{ campo: 'umiditaAria', nome: 'Umidità aria', colore: '#0284c7' }],
   },
   {
     titolo: 'pH', unita: '',
-    serie: [{ campo: 'phSuolo', nome: 'pH', colore: '#6a1b9a' }],
+    serie: [{ campo: 'phSuolo', nome: 'pH', colore: '#14b8a6' }],
     soglie: (c) => [c.phMin, c.phMax],
   },
   {
-    titolo: 'Nutrienti (indicativi)', unita: 'mg/kg',
+    titolo: 'Nutrienti', unita: 'mg/kg',
     serie: [
-      { campo: 'azoto', nome: 'Azoto (N)', colore: '#2e7d32' },
-      { campo: 'fosforo', nome: 'Fosforo (P)', colore: '#f9a825' },
-      { campo: 'potassio', nome: 'Potassio (K)', colore: '#c62828' },
+      { campo: 'azoto', nome: 'Azoto (N)', colore: '#059669' },
+      { campo: 'fosforo', nome: 'Fosforo (P)', colore: '#0ea5e9' },
+      { campo: 'potassio', nome: 'Potassio (K)', colore: '#0f766e' },
     ],
   },
 ]
@@ -78,8 +80,7 @@ function giorno(orarioUtc) {
 // sogliaComune (le linee tratteggiate con più colture) ora sta in logica/soglie.js,
 // perché la usano anche i tachimetri.
 
-// giorniStorico = quanti giorni permette il piano dell'utente (undefined = non lo sappiamo ancora:
-// allora non spegniamo niente e, se serve, ci pensa il backend con il 403).
+// giorniStorico = quanti giorni permette il piano (undefined = non lo sappiamo: non spegniamo niente)
 // nomeStazione = serve solo al nome del file CSV
 function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
   const [punti, setPunti] = useState(null)
@@ -101,7 +102,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
         }
       } catch (e) {
         if (!annullata) {
-          // 403 = il periodo non è incluso nel piano (il bottone è spento, ma il backend controlla comunque)
+          // 403 = il periodo non è incluso nel piano
           setErrore(e.stato === 403 ? FRASE_PRO : e.message)
         }
       }
@@ -130,8 +131,8 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
     setPeriodo(valore) // fa ripartire lo useEffect qui sopra, che chiede i dati nuovi
   }
 
-  // true se il piano NON include quel periodo (es. Free: '30g' → 30 > 7 → true → bottone spento).
-  // Se giorniStorico non lo sappiamo (undefined) → false: bottone acceso.
+  // true se il piano NON include quel periodo (es. Free: '30g' → 30 > 7).
+  // giorniStorico sconosciuto (undefined) → false: bottone acceso, ci pensa il backend col 403.
   function nonIncluso(valore) {
     return giorniStorico !== undefined && giorniDelPeriodo[valore] > giorniStorico
   }
@@ -151,107 +152,121 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
   const limitiAsse = aBarre ? [0, (massimo) => Math.max(1, Math.ceil(massimo))] : ['auto', 'auto']
 
   return (
-    <div className="grafico-storico">
-      <h3>Storico</h3>
+    <section className="pannello grafico-storico">
+      <div className="pannello-testa grafico-testa">
+        <div>
+          <h2><span className="icona-tondo azzurro"><IconaCalendario dimensione={18} /></span>Andamento storico</h2>
+          <p>
+            {periodo === '24h' ? 'Una misura per punto' : 'Medie giornaliere (pioggia: totale del giorno)'}
+            {soglia && ' · la fascia verde è la zona ideale'}
+          </p>
+        </div>
+        <div className="grafico-comandi">
+          {/* Periodi: controllo segmentato. Un periodo fuori dal piano è "bloccato" (sbiadito, con il
+              title "Passa al piano Pro"); niente disabled, così il browser mostra comunque il title. */}
+          <div className="segmentato" role="group" aria-label="Periodo">
+            {Object.entries(periodi).map(([valore, testo]) => (
+              <button
+                type="button"
+                key={valore}
+                className={valore === periodo ? 'scelto' : nonIncluso(valore) ? 'bloccato' : ''}
+                onClick={() => cambiaPeriodo(valore)}
+                title={nonIncluso(valore) ? FRASE_PRO : undefined}
+                aria-disabled={nonIncluso(valore)}
+              >
+                {testo}
+                {nonIncluso(valore) && <span className="etichetta-pro">PRO</span>}
+              </button>
+            ))}
+          </div>
 
-      {/* Schede: un bottone per grafico. i = posizione nell'array (0, 1, 2...).
-          La classe "scelto" evidenzia il bottone attivo. */}
-      <div className="grafico-bottoni">
+          {/* Esportazione (FE-9): gli stessi punti del grafico, spento finché non ci sono */}
+          <button
+            type="button"
+            className="piccolo"
+            onClick={() => scaricaCsv(punti, periodo === '24h', `${nomeStazione} - ${periodi[periodo]}.csv`)}
+            disabled={!punti || punti.length === 0}
+          >
+            Scarica CSV
+          </button>
+        </div>
+      </div>
+
+      {/* Schede: un grafico per parametro */}
+      <div className="grafico-schede" role="tablist">
         {grafici.map((g, i) => (
-          <button key={g.titolo} className={i === scheda ? 'scelto' : ''} onClick={() => setScheda(i)}>
+          <button type="button" role="tab" aria-selected={i === scheda} key={g.titolo}
+                  className={i === scheda ? 'scelto' : ''} onClick={() => setScheda(i)}>
             {g.titolo}
           </button>
         ))}
       </div>
 
-      {/* Riga dei periodi: a sinistra i periodi, a destra "Scarica CSV" (vedi .grafico-riga-periodi nel CSS) */}
-      <div className="grafico-riga-periodi">
-        {/* Periodi. Object.entries trasforma l'oggetto "periodi" in coppie [valore, testo]:
-            [['24h', '24 ore'], ['7g', '7 giorni'], ['30g', '30 giorni']] */}
-        <div className="grafico-bottoni">
-          {Object.entries(periodi).map(([valore, testo]) => (
-            // Periodo non incluso nel piano: classe "bloccato" (sbiadito, vedi CSS) e "title" =
-            // la scritta che il browser mostra quando il mouse resta fermo sul bottone.
-            // Niente "disabled": su un bottone disabled alcuni browser non mostrano il title.
-            // Il clic lo ignora cambiaPeriodo. aria-disabled dice ai lettori di schermo che è spento.
-            <button
-              key={valore}
-              className={valore === periodo ? 'scelto' : nonIncluso(valore) ? 'bloccato' : ''}
-              onClick={() => cambiaPeriodo(valore)}
-              title={nonIncluso(valore) ? FRASE_PRO : undefined}
-              aria-disabled={nonIncluso(valore)}
-            >
-              {testo}
-            </button>
-          ))}
-        </div>
-
-        {/* Esportazione (FE-9): tutti i valori del periodo scelto, gli stessi punti del grafico.
-            Spento finché i punti non sono arrivati o se non ce ne sono (file vuoto inutile).
-            Nome del file: "Oliveto di prova - 7 giorni.csv" (periodi[periodo] = il testo del bottone). */}
-        <button
-          type="button"
-          onClick={() => scaricaCsv(punti, periodo === '24h', `${nomeStazione} - ${periodi[periodo]}.csv`)}
-          disabled={!punti || punti.length === 0}
-        >
-          Scarica CSV
-        </button>
-      </div>
-
-      {/* 7 e 30 giorni: ogni punto è la MEDIA di un giorno (pioggia = totale del giorno) */}
-      {periodo !== '24h' && <p className="grafico-nota">Medie giornaliere (pioggia: totale del giorno)</p>}
-
-      {/* Tre casi prima del grafico: errore, caricamento, nessun dato */}
-      {errore && <p className="messaggio-errore">{errore}</p>}    {/* se l'errore c'è, mostra l'errore */}
-      {!errore && punti === null && <p>Caricamento del grafico…</p>}    {/* se l'errore non c'è ma i dati sono null, mostra la scritta di caricamento dati*/}
-      {!errore && punti !== null && punti.length === 0 && <p>Nessuna misura in questo periodo.</p>}   {/* se l'errore non c'è, i dati non sono null, ma non ci sono, cioè lenght=0, mostra messaggio di assenza dati */}
+      {errore && <p className="messaggio-errore">{errore}</p>}
+      {!errore && punti === null && <div className="scheletro" style={{ height: 300 }} />}
+      {!errore && punti !== null && punti.length === 0 && (
+        <div className="grafico-vuoto">Nessuna misura in questo periodo.</div>
+      )}
 
       {!errore && punti !== null && punti.length > 0 && (
-        <ResponsiveContainer width="100%" height={280}>   
-          {/* ComposedChart = grafico che accetta sia linee sia barre (la pioggia è a barre) */}
-          <ComposedChart data={punti}>
-            <CartesianGrid strokeDasharray="3 3" />
-            {/* tickMargin = spazio tra l'asse e le date, così la prima non tocca il numero dell'asse verticale */}
-            <XAxis dataKey="orario" tickFormatter={formatoAsse} tickMargin={8} />
-            {/* allowDecimals: per le barre solo tacche intere (0, 1, 2, 3 mm), altrimenti Recharts
-                divide l'asse in 4 parti uguali e scrive 0.75, 2.25... */}
+        <ResponsiveContainer width="100%" height={300}>
+          <ComposedChart data={punti} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+            {/* Gradienti per riempire le aree sotto le linee: dal colore pieno al trasparente */}
+            <defs>
+              {grafico.serie.map((s) => (
+                <linearGradient key={s.campo} id={`sfumatura-${s.campo}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.colore} stopOpacity={grafico.serie.length > 1 ? 0.12 : 0.28} />
+                  <stop offset="100%" stopColor={s.colore} stopOpacity={0} />
+                </linearGradient>
+              ))}
+            </defs>
+
+            <CartesianGrid strokeDasharray="4 6" vertical={false} stroke="#e6ede9" />
+            <XAxis dataKey="orario" tickFormatter={formatoAsse} tickMargin={10}
+                   axisLine={false} tickLine={false} tick={{ fill: '#83948c', fontSize: 12 }} minTickGap={24} />
             <YAxis domain={limitiAsse} allowDecimals={!aBarre}
-                   unit={grafico.unita ? ` ${grafico.unita}` : ''} width={70} />
+                   unit={grafico.unita ? ` ${grafico.unita}` : ''} width={72}
+                   axisLine={false} tickLine={false} tick={{ fill: '#83948c', fontSize: 12 }} />
             <Tooltip
               labelFormatter={formatoAsse}
               formatter={(v) => (v === null ? 'n.d.' : `${v} ${grafico.unita}`)}
+              contentStyle={{
+                borderRadius: 12, border: '1px solid #e2e9e5',
+                boxShadow: '0 10px 30px -10px rgba(15,31,24,0.25)', fontSize: 13,
+              }}
+              cursor={{ stroke: '#a7f3d0', strokeWidth: 2 }}
             />
-            {/* La legenda (i nomi colorati) serve solo se ci sono più linee */}
-            {grafico.serie.length > 1 && <Legend />}
+            {grafico.serie.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 8 }} />}
 
-            {/* Linee tratteggiate del minimo e del massimo della coltura, calcolate con la funzione sogliaComune
-                ifOverflow="extendDomain" = allarga l'asse se serve, così si vedono sempre.
-                position = dove scrivere "min"/"max": a destra, appena SOPRA il minimo e appena
-                SOTTO il massimo (cioè dentro la zona buona), così non si sovrappone alle date. */}
+            {/* Zona ideale della coltura: fascia verde chiara tra minimo e massimo */}
             {soglia && (
-              <ReferenceLine y={soglia.min} stroke="#9e9e9e" strokeDasharray="6 4"
-                             label={{ value: 'min', position: 'insideBottomRight', fill: '#757575' }}
+              <ReferenceArea y1={soglia.min} y2={soglia.max} fill="#10b981" fillOpacity={0.07}
                              ifOverflow="extendDomain" />
             )}
             {soglia && (
-              <ReferenceLine y={soglia.max} stroke="#9e9e9e" strokeDasharray="6 4"
-                             label={{ value: 'max', position: 'insideTopRight', fill: '#757575' }}
+              <ReferenceLine y={soglia.min} stroke="#34d399" strokeDasharray="5 5"
+                             label={{ value: 'min', position: 'insideBottomRight', fill: '#059669', fontSize: 11 }}
+                             ifOverflow="extendDomain" />
+            )}
+            {soglia && (
+              <ReferenceLine y={soglia.max} stroke="#34d399" strokeDasharray="5 5"
+                             label={{ value: 'max', position: 'insideTopRight', fill: '#059669', fontSize: 11 }}
                              ifOverflow="extendDomain" />
             )}
 
-            {/* Una linea (o una barra) per ogni serie del grafico scelto.
-                name = il nome mostrato nel tooltip e nella legenda. */}
             {grafico.serie.map((s) =>
               s.barre ? (
-                <Bar key={s.campo} dataKey={s.campo} name={s.nome} fill={s.colore} />
+                <Bar key={s.campo} dataKey={s.campo} name={s.nome} fill={s.colore} radius={[6, 6, 0, 0]} maxBarSize={28} />
               ) : (
-                <Line key={s.campo} dataKey={s.campo} name={s.nome} stroke={s.colore} strokeWidth={2} />
+                <Area key={s.campo} type="monotone" dataKey={s.campo} name={s.nome}
+                      stroke={s.colore} strokeWidth={2.5} fill={`url(#sfumatura-${s.campo})`}
+                      dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#ffffff' }} connectNulls />
               ),
             )}
           </ComposedChart>
         </ResponsiveContainer>
       )}
-    </div>
+    </section>
   )
 }
 

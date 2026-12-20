@@ -3,6 +3,7 @@
 // email = l'indirizzo a cui rimandare. Se non lo conosciamo (pagina /conferma), mostra una casella per scriverlo.
 import { useState } from 'react'
 import { rimandaConferma } from '../api.js'
+import { IconaAllarme } from './Icone.jsx'
 
 function RimandaEmail({ email }) {
   // Se la pagina ci passa l'email usiamo quella; altrimenti la scrive l'utente nella casella.
@@ -46,7 +47,7 @@ function RimandaEmail({ email }) {
         </>
       )}
       {stato === 'errore' && (
-        <p className="messaggio-errore">Email non inviata, riprova tra qualche minuto.</p>
+        <p className="messaggio-errore"><IconaAllarme dimensione={18} /> Email non inviata, riprova tra qualche minuto.</p>
       )}
       <button type="submit" disabled={stato === 'invio'}>
         {stato === 'invio' ? 'Invio in corso…' : "Rimanda l'email"}

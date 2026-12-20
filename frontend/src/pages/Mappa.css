@@ -1,13 +1,290 @@
-/* La cornice della mappa. L'altezza è OBBLIGATORIA: Leaflet riempie il riquadro che trova,
-   e un riquadro senza altezza è alto 0 → la mappa non si vede. */
-.mappa {
-  height: 450px;
-  width: 100%;
-  border-radius: 8px;
+.mappa-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
 }
 
-/* Avviso "N stazioni non hanno ancora una posizione" */
-.mappa-avviso {
-  font-size: 0.9rem;
-  color: #5f6b5f;
+@media (max-width: 960px) {
+  .mappa-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .mappa-layout .mappa-elenco {
+    order: 2;
+  }
+}
+
+/* ----- Elenco laterale ----- */
+.mappa-elenco {
+  display: flex;
+  flex-direction: column;
+  max-height: 640px;
+  padding: 18px 12px 12px;
+}
+
+.mappa-elenco .pannello-testa {
+  padding: 0 8px;
+  margin-bottom: 10px;
+}
+
+.mappa-elenco ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+}
+
+button.mappa-voce {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 12px;
+  padding: 10px 10px;
+  text-align: left;
+  white-space: normal;
+  color: var(--testo);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+button.mappa-voce:hover:not(:disabled) {
+  color: var(--testo);
+  background: var(--superficie-2);
+  border-color: var(--linea);
+  transform: none;
+  box-shadow: none;
+}
+
+button.mappa-voce.scelta {
+  background: var(--menta-50);
+  border-color: var(--menta-200);
+}
+
+.mappa-punto {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px var(--linea);
+}
+
+.mappa-voce-testo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mappa-voce-testo strong {
+  font-size: 0.88rem;
+}
+
+.mappa-voce-testo span {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--testo-3);
+}
+
+.mappa-senza {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px 10px 4px;
+  border-top: 1px solid var(--linea);
+  font-size: 0.82rem;
+}
+
+.mappa-senza > span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--testo-3);
+}
+
+.mappa-senza a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ----- Mappa ----- */
+.mappa-cornice {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--raggio-l);
+  border: 1px solid var(--linea);
+  box-shadow: var(--ombra-2);
+}
+
+/* L'altezza è obbligatoria: senza, Leaflet disegna la mappa alta 0 */
+.mappa {
+  height: 640px;
+  width: 100%;
+}
+
+@media (max-width: 960px) {
+  .mappa {
+    height: 460px;
+  }
+}
+
+.mappa.leaflet-container {
+  font-family: inherit;
+  background: #eef3f0;
+}
+
+/* Segnaposti: ombra morbida; quelli in pericolo pulsano */
+.segnaposto {
+  filter: drop-shadow(0 3px 5px rgba(15, 31, 24, 0.35));
+  transition: stroke-width 0.2s;
+}
+
+.segnaposto-rosso {
+  animation: segnaposto-pulsa 1.6s ease-in-out infinite;
+}
+
+@keyframes segnaposto-pulsa {
+  50% { stroke-width: 8px; stroke: rgba(239, 68, 68, 0.35); }
+}
+
+/* Fumetto */
+.mappa .leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  box-shadow: var(--ombra-3);
+}
+
+.mappa .leaflet-popup-content {
+  margin: 14px 16px;
+}
+
+.fumetto {
+  display: grid;
+  gap: 6px;
+  min-width: 200px;
+  font-family: var(--font-titoli);
+}
+
+.fumetto .badge {
+  justify-self: start;
+}
+
+.fumetto strong {
+  font-size: 1rem;
+}
+
+.fumetto-sotto {
+  font-size: 0.78rem;
+  color: var(--testo-3);
+}
+
+.fumetto-valori {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+
+.fumetto-valori span {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  color: var(--testo-2);
+  background: var(--superficie-2);
+  border: 1px solid var(--linea);
+}
+
+.fumetto a {
+  font-size: 0.84rem;
+}
+
+/* Bottoni + / − */
+.mappa .leaflet-bar {
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--ombra-2);
+}
+
+.mappa .leaflet-bar a {
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+  color: var(--testo);
+  border-color: var(--linea);
+}
+
+/* Legenda in basso a sinistra, sopra la mappa */
+.mappa-legenda {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--testo-2);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--ombra-2);
+}
+
+.mappa-legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mappa-legenda i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* ----- Campi disegnati (elenco laterale e legenda) ----- */
+.mappa-campi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--linea);
+}
+
+.mappa-campi > span {
+  padding: 0 10px 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--testo-3);
+}
+
+.mappa-campo-icona {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--azzurro-700);
+  background: var(--azzurro-50);
+  border: 1px dashed var(--azzurro-600);
+}
+
+/* Quadratino tratteggiato azzurro = "campo" nella legenda */
+.mappa-legenda i.legenda-campo {
+  border-radius: 3px;
+  background: rgba(2, 132, 199, 0.18);
+  border: 1.5px dashed #0284c7;
 }

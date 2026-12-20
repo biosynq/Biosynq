@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { caricaSuggerimenti, chiediConsiglio, caricaRichiesteAi } from '../api.js'
 import { valore, orarioItaliano } from '../logica/testi.js'
+import { IconaAi } from './Icone.jsx'
 import './ConsigliAi.css'
 
 // Testo da mostrare per l'urgenza decisa dall'AI (nel JSON arriva in maiuscolo)
@@ -137,52 +138,69 @@ function ConsigliAi({ idStazione, offline }) {
   const daMostrare = consigli === null ? [] : consigli.slice(0, 1)
 
   return (
-    <div className="consigli-ai">
-      <h3>Consigli dell'AI</h3>
+    <section className="pannello consigli-ai">
+      <div className="consigli-testa">
+        <span className="consigli-icona"><IconaAi dimensione={22} /></span>
+        <div>
+          <h2>Assistente agronomico</h2>
+          <p>Analisi AI delle ultime misure</p>
+        </div>
+      </div>
 
-      {/* disabled = bottone spento (le condizioni sono in "spento", sopra). Il testo cambia con un ternario. */}
-      <button onClick={chiedi} disabled={spento}>
-        {inAttesa ? "L'AI sta analizzando…" : 'Chiedi un consiglio'}
-      </button>
-      {avviso && <p className="consigli-avviso">{avviso}</p>}
-      {erroreRichiesta && <p className="messaggio-errore">{erroreRichiesta}</p>}
-
-      {/* Stessi tre casi del grafico: errore, caricamento, nessun consiglio */}
-      {errore && <p className="messaggio-errore">{errore}</p>}    {/* se c'è errore da messaggio di errore */}
-      {!errore && consigli === null && <p>Caricamento dei consigli…</p>}    {/* se non c'è l'errore ma i consigli sono = null, mostra messaggio di caricamento */}
+      {/* L'ultimo consiglio (o i messaggi di stato) */}
+      {errore && <p className="messaggio-errore">{errore}</p>}
+      {!errore && consigli === null && <div className="scheletro" style={{ height: 140 }} />}
       {!errore && consigli !== null && consigli.length === 0 && (
-        <p>Ancora nessun consiglio: l'AI interviene quando un valore esce dalle soglie.</p>
-      )}    {/* se onn c'è errore e nessun consiglio, avverte che non ci sono consigli*/}
+        <div className="consigli-vuoto">
+          <IconaAi dimensione={26} />
+          <p>Ancora nessun consiglio: l'AI interviene da sola quando un valore esce dalle soglie, oppure puoi chiederne uno.</p>
+        </div>
+      )}
 
       {!errore && daMostrare.map((c) => {
         const datiUsati = leggiDatiUsati(c.parametriPassati)
         return (
-          // La classe con l'urgenza in minuscolo colora il bordo (urgenza-attenzione, ...)
           <article key={c.idSuggerimento} className={`consiglio urgenza-${c.urgenza.toLowerCase()}`}>
-            {/* Riga piccola in alto: urgenza · chi l'ha chiesto · quando */}
-            <p className="consiglio-info">
-              <strong>{testiUrgenza[c.urgenza] ?? c.urgenza}</strong>
-              {' · '}
-              {c.tipoAnalisi === 'MANUALE' ? 'richiesto da te' : 'automatico'}
-              {' · '}
-              {orarioItaliano(c.dataCreazione)}
-            </p>
+            <div className="consiglio-info">
+              <span className="consiglio-urgenza">{testiUrgenza[c.urgenza] ?? c.urgenza}</span>
+              <span>{c.tipoAnalisi === 'MANUALE' ? 'Richiesto da te' : 'Automatico'} · {orarioItaliano(c.dataCreazione)}</span>
+            </div>
 
             <h4>{c.titolo}</h4>
-            <p>{c.testo}</p>
+            <p className="consiglio-testo">{c.testo}</p>
 
-            {/* I dati che l'AI aveva davanti. Ogni voce diventa "umidità suolo 12%";
-                join(', ') le unisce in una sola riga separata da virgole. */}
+            {/* I dati che l'AI aveva davanti, come piccole etichette */}
             {datiUsati && (
-              <p className="consiglio-dati">
-                Dati usati:{' '}
-                {datiDaMostrare.map((d) => `${d.nome} ${valore(datiUsati[d.campo], d.unita)}`).join(', ')}
-              </p>
+              <div className="consiglio-dati">
+                <span className="consiglio-dati-titolo">Dati analizzati</span>
+                <div>
+                  {datiDaMostrare.map((d) => (
+                    <span key={d.campo}>{d.nome} <strong>{valore(datiUsati[d.campo], d.unita)}</strong></span>
+                  ))}
+                </div>
+              </div>
             )}
           </article>
         )
       })}
-    </div>
+
+      {/* Bottone e contatore delle richieste di oggi */}
+      <div className="consigli-azione">
+        <button onClick={chiedi} disabled={spento}>
+          {inAttesa ? <><span className="rotella" /> Analisi in corso…</> : <><IconaAi dimensione={18} /> Chiedi un nuovo consiglio</>}
+        </button>
+        {richieste !== null && !offline && (
+          <div className="contatore" title={avviso}>
+            <span className="contatore-barra">
+              <span style={{ width: `${(richieste.rimaste / richieste.limite) * 100}%` }} />
+            </span>
+            <span>{richieste.rimaste}/{richieste.limite} oggi</span>
+          </div>
+        )}
+      </div>
+      {avviso && (offline || finite) && <p className="consigli-avviso">{avviso}</p>}
+      {erroreRichiesta && <p className="messaggio-errore">{erroreRichiesta}</p>}
+    </section>
   )
 }
 

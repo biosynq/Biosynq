@@ -1,161 +1,646 @@
-/* Stili globali: valgono per tutta l'app */
+/* =====================================================================
+   BIOSYNQ — design system "Agritech Enterprise"
+   Chiaro, pulito e professionale: barra laterale verde bosco, contenuto su
+   fondo carta, schede bianche con ombre morbide. Colori: tutte le sfumature
+   del verde (bosco → smeraldo → menta) con l'azzurro come colore dei dati.
+   ===================================================================== */
 
-/* Variabili CSS: i colori si definiscono una volta sola e si riusano ovunque */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap');
+
 :root {
-  --testo: #1f2a1f;
-  --sfondo: #f6f8f4;
-  --verde: #2e7d32;
-  --verde-scuro: #1b5e20;   /* bottone verde quando ci passa sopra il mouse */
-  --rosso: #c62828;         /* stesso rosso delle carte "Pericolo" */
-  --bordo: #d5ddd2;         /* stesso bordo dei riquadri dei grafici */
-  --grigio: #5f6b5f;        /* testi secondari (note, piè di pagina) */
+  /* --- Verdi --- */
+  --bosco-950: #04251a;
+  --bosco-900: #0a3a2a;
+  --bosco-800: #0f5132;
+  --bosco-700: #146c43;
+  --smeraldo-700: #047857;
+  --smeraldo-600: #059669;
+  --smeraldo-500: #10b981;
+  --menta-300: #6ee7b7;
+  --menta-200: #a7f3d0;
+  --menta-100: #d1fae5;
+  --menta-50: #ecfdf5;
+  --salvia: #84a98c;
+  --lime: #84cc16;
 
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* --- Azzurri --- */
+  --azzurro-700: #0369a1;
+  --azzurro-600: #0284c7;
+  --azzurro-500: #0ea5e9;
+  --azzurro-300: #7dd3fc;
+  --azzurro-100: #e0f2fe;
+  --azzurro-50: #f0f9ff;
+  --acqua: #14b8a6;
+
+  /* --- Neutri --- */
+  --carta: #f3f6f4;
+  --superficie: #ffffff;
+  --superficie-2: #f8faf9;
+  --linea: #e2e9e5;
+  --linea-forte: #cfdad4;
+  --testo: #0f1f18;
+  --testo-2: #4a5c54;
+  --testo-3: #83948c;
+
+  /* --- Stati (semaforo del backend) --- */
+  --ok: #10b981;
+  --ok-chiaro: #d1fae5;
+  --attenzione: #f59e0b;
+  --attenzione-chiaro: #fef3c7;
+  --pericolo: #ef4444;
+  --pericolo-chiaro: #fee2e2;
+  --spento: #94a3b8;
+  --spento-chiaro: #eef2f6;
+
+  /* --- Nomi vecchi del progetto (li usano ancora alcune regole) --- */
+  --verde: var(--smeraldo-600);
+  --verde-scuro: var(--smeraldo-700);
+  --rosso: var(--pericolo);
+  --bordo: var(--linea);
+  --grigio: var(--testo-2);
+  --sfondo: var(--carta);
+
+  /* --- Gradienti firma --- */
+  --gradiente-marchio: linear-gradient(135deg, #0f5132 0%, #10a37f 55%, #0ea5e9 100%);
+  --gradiente-azione: linear-gradient(135deg, #059669 0%, #10b981 60%, #14b8a6 100%);
+
+  /* --- Forme e ombre --- */
+  --raggio-s: 10px;
+  --raggio: 16px;
+  --raggio-l: 22px;
+  --ombra-1: 0 1px 2px rgba(15, 31, 24, 0.04), 0 1px 3px rgba(15, 31, 24, 0.06);
+  --ombra-2: 0 2px 4px rgba(15, 31, 24, 0.04), 0 8px 24px -6px rgba(15, 31, 24, 0.10);
+  --ombra-3: 0 4px 10px rgba(15, 31, 24, 0.05), 0 20px 40px -12px rgba(15, 81, 50, 0.22);
+
+  --font-titoli: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --larghezza-barra: 264px;
+
+  font-family: 'Plus Jakarta Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--testo);
-  background: var(--sfondo);
+  background: var(--carta);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
-  margin: 0; /* il browser di default aggiunge un margine attorno alla pagina */
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1000px 500px at 100% -10%, rgba(14, 165, 233, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 20% -20%, rgba(16, 185, 129, 0.07), transparent 60%),
+    var(--carta);
 }
 
-main {
-  max-width: 1100px; /* su schermi grandi il contenuto non si allarga troppo */
-  margin: 0 auto;    /* "auto" a destra e sinistra = centrato */
-  padding: 16px;
+h1, h2, h3, h4 {
+  font-family: var(--font-titoli);
+  color: var(--testo);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
 
-  /* Piè di pagina sempre in fondo allo schermo, anche quando la pagina è corta
-  Funziona insieme a "margin-top: auto" del footer, più in basso. */
-  min-height: 100vh;       /* main alto ALMENO quanto lo schermo (vh = altezza dello schermo, 100 = tutta) */
-  box-sizing: border-box;  /* i 16px di padding stanno DENTRO quell'altezza: senza, la pagina sarebbe
-   più alta dello schermo di 32px e comparirebbe la barra di scorrimento */
+p {
+  margin: 0 0 8px;
+}
+
+a {
+  color: var(--smeraldo-700);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a:hover {
+  color: var(--bosco-800);
+}
+
+::selection {
+  background: var(--menta-200);
+}
+
+/* =====================================================================
+   STRUTTURA: barra laterale + contenuto
+   ===================================================================== */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--larghezza-barra) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.shell-contenuto {
   display: flex;
-  flex-direction: column;  /* barra, pagina e piè di pagina uno SOTTO l'altro (come prima) */
+  flex-direction: column;
+  min-width: 0;
 }
 
-/* ----- BARRA IN ALTO (header in App.jsx) ----- */
-/* Riquadro bianco come quelli dei grafici: nome a sinistra, menu a destra. */
-.testata {
+.area-pagina {
+  flex: 1;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 8px 32px 40px;
+  animation: pagina-entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes pagina-entra {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.piede {
+  padding: 18px 32px 26px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--testo-3);
+  border-top: 1px solid var(--linea);
+}
+
+@media (max-width: 960px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .area-pagina {
+    padding: 8px 16px 32px;
+  }
+
+  .piede {
+    padding: 16px;
+  }
+}
+
+/* Schermata d'avvio (mentre chiediamo "chi sono io?") */
+.avvio {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  color: var(--testo-3);
+  font-size: 0.85rem;
+}
+
+.avvio .logo-simbolo {
+  animation: respiro 1.6s ease-in-out infinite;
+}
+
+@keyframes respiro {
+  50% { transform: scale(1.08); }
+}
+
+/* =====================================================================
+   INTESTAZIONE DI PAGINA (titolo + sottotitolo + azioni)
+   ===================================================================== */
+
+.pagina-testa {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0 24px;
+}
+
+.pagina-testa h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+  font-weight: 800;
+}
+
+.pagina-testa p {
+  margin: 6px 0 0;
+  color: var(--testo-2);
+}
+
+.pagina-azioni {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.occhiello {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--smeraldo-600);
+}
+
+/* Briciole di pane: "Panoramica / Oliveto nord" */
+.briciole {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;          /* sul telefono il menu va a capo SOTTO il nome invece di uscire dallo schermo */
-  gap: 8px 24px;            /* 8px tra le righe (telefono), 24px tra nome e menu (computer) */
-  background: white;
-  border: 1px solid var(--bordo);
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  color: var(--testo-3);
+}
+
+.briciole a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--testo-2);
+  font-weight: 600;
+}
+
+.briciole a:hover {
+  color: var(--smeraldo-700);
+}
+
+/* =====================================================================
+   PANNELLI (le "schede" bianche)
+   ===================================================================== */
+
+.pannello {
+  position: relative;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--raggio-l);
+  box-shadow: var(--ombra-1);
+  padding: 22px;
+}
+
+.pannello-testa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pannello-testa h2,
+.pannello-testa h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pannello-testa p {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--testo-3);
+}
+
+/* Icona dentro un quadratino colorato (titoli dei pannelli, KPI...) */
+.icona-tondo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--smeraldo-700);
+  background: var(--menta-50);
+  border: 1px solid var(--menta-100);
+}
+
+.icona-tondo.azzurro {
+  color: var(--azzurro-700);
+  background: var(--azzurro-50);
+  border-color: var(--azzurro-100);
+}
+
+/* =====================================================================
+   BOTTONI
+   ===================================================================== */
+
+/* Principale (submit o senza type): verde pieno */
+button,
+.bottone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: #ffffff;
+  background: var(--gradiente-azione);
+  border: 1px solid var(--smeraldo-600);
   border-radius: 12px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
+  padding: 10px 18px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.25), 0 6px 16px -6px rgba(16, 185, 129, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.15s, box-shadow 0.2s, background 0.2s, border-color 0.2s, color 0.2s;
 }
 
-.testata h1 {
-  margin: 0;                /* il browser mette margini grandi sopra e sotto gli h1 */
-  font-size: 1.5rem;
-  color: var(--verde);
+button:hover:not(:disabled),
+.bottone:hover {
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(4, 120, 87, 0.25), 0 12px 24px -8px rgba(16, 185, 129, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-/* ----- LINK ----- */
-/* Tutti i link del sito verdi, come quelli del menu.
-   Senza questa regola il browser li colora da solo: blu, oppure viola se la pagina è già stata visitata. */
-a {
-  color: var(--verde);
+button:active:not(:disabled) {
+  transform: translateY(0);
 }
 
-/* ----- BOTTONI ----- */
-/* Tutti i bottoni: verdi, pieni. È lo stile dell'azione PRINCIPALE (Accedi, Salva, Crea...). */
-button {
-  font: inherit;            /* stesso carattere della pagina (il browser ne usa uno suo, più piccolo) */
-  background: var(--verde);
-  color: white;
-  border: 1px solid var(--verde);
-  border-radius: 8px;
-  padding: 8px 14px;
-  cursor: pointer;          /* manina al passaggio del mouse */
+/* Secondario (type="button"): bianco con bordo */
+button[type='button'],
+.bottone-secondario {
+  color: var(--testo);
+  background: var(--superficie);
+  border: 1px solid var(--linea-forte);
+  box-shadow: var(--ombra-1);
 }
 
-/* :hover = "mentre il mouse ci passa sopra". :not(:disabled) = solo se il bottone è acceso. */
-button:hover:not(:disabled) {
-  background: var(--verde-scuro);
+button[type='button']:hover:not(:disabled),
+.bottone-secondario:hover {
+  color: var(--bosco-800);
+  background: var(--menta-50);
+  border-color: var(--menta-300);
+  box-shadow: var(--ombra-1);
 }
 
-/* Bottoni SECONDARI: bianchi con il bordo verde.
-   [type="button"] = "solo i bottoni che nell'HTML hanno type="button"". Da noi sono proprio quelli
-   che NON inviano un modulo: Esci, Annulla, Rinomina, Elimina, Copia, Azzera filtri...
-   Quelli che inviano un modulo (type="submit") restano verdi pieni. */
-button[type='button'] {
-  background: white;
-  color: var(--verde);
+/* Fantasma: solo testo, per azioni leggere */
+button.bottone-fantasma {
+  color: var(--testo-2);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
-button[type='button']:hover:not(:disabled) {
-  background: #e8f5e9;      /* verde chiarissimo */
+button.bottone-fantasma:hover:not(:disabled) {
+  color: var(--bosco-800);
+  background: var(--menta-50);
+  box-shadow: none;
+  transform: none;
 }
 
-/* Bottone spento (disabled): sbiadito, e il mouse mostra il divieto invece della manina. */
+/* Pericolo (Elimina) */
+button.bottone-pericolo:hover:not(:disabled) {
+  color: #b91c1c;
+  background: var(--pericolo-chiaro);
+  border-color: #fca5a5;
+}
+
+/* Piccolo */
+button.piccolo,
+.bottone.piccolo {
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  border-radius: 10px;
+}
+
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-/* ----- CASELLE E TENDINE ----- */
-/* Le caselle di testo e le tendine. Le caselle da spuntare (checkbox) restano come sono:
-   :not([type='checkbox']) = "tutti gli input TRANNE le checkbox". */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(16, 185, 129, 0.35);
+  outline-offset: 2px;
+}
+
+/* =====================================================================
+   CASELLE, TENDINE, ETICHETTE
+   ===================================================================== */
+
 input:not([type='checkbox']),
 select {
   font: inherit;
-  padding: 8px 10px;
-  border: 1px solid #b8c4b5;
-  border-radius: 8px;
-  background: white;
+  font-size: 0.92rem;
+  color: var(--testo);
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--superficie);
+  border: 1px solid var(--linea-forte);
+  border-radius: 12px;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-/* :focus = la casella in cui si sta scrivendo: bordo verde, così si vede dove si è. */
+input::placeholder {
+  color: var(--testo-3);
+}
+
+input:not([type='checkbox']):hover,
+select:hover {
+  border-color: #b5c6bd;
+}
+
 input:focus,
 select:focus {
-  outline: 2px solid var(--verde);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--smeraldo-500);
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15);
 }
 
-/* ----- MODULI DI LOGIN E REGISTRAZIONE ----- */
-/* Tutta la pagina di login (o registrazione) al CENTRO sul computer.
-   È la <section className="pagina-accesso"> di Login.jsx e Registrazione.jsx. */
-.pagina-accesso {
-  max-width: 400px;   /* il blocco è largo al massimo 400px */
-  margin: 0 auto;     /* lo spazio che avanza a destra e a sinistra si divide a metà → blocco al centro */
+select {
+  appearance: none;
+  padding-right: 38px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234a5c54' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
 }
 
-/* Un elemento SOTTO l'altro (scritta, casella, scritta, casella, bottone), non troppo largo. */
-.modulo-login {
+input[type='checkbox'] {
+  accent-color: var(--smeraldo-600);
+  width: 16px;
+  height: 16px;
+}
+
+.campo-modulo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-width: 400px;
+  gap: 7px;
 }
 
-/* Più spazio sopra ogni scritta: separa una domanda dalla precedente. */
-.modulo-login label {
-  margin-top: 8px;
-  font-weight: bold;
+.campo-modulo > label,
+.etichetta {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--testo-2);
 }
 
-/* Il bottone un po' staccato dall'ultima casella. */
-.modulo-login button {
-  margin-top: 12px;
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
 }
 
-/* ----- MESSAGGI E PIÈ DI PAGINA ----- */
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+/* =====================================================================
+   BADGE DI STATO (uguali in tutte le pagine)
+   ===================================================================== */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--testo-2);
+  background: var(--spento-chiaro);
+  border: 1px solid transparent;
+}
+
+.badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge-verde       { color: #047857; background: var(--ok-chiaro); border-color: #a7f3d0; }
+.badge-giallo      { color: #b45309; background: var(--attenzione-chiaro); border-color: #fde68a; }
+.badge-rosso       { color: #b91c1c; background: var(--pericolo-chiaro); border-color: #fecaca; }
+.badge-sconosciuto { color: #475569; background: var(--spento-chiaro); border-color: #e2e8f0; }
+.badge-offline     { color: #475569; background: var(--spento-chiaro); border-color: #e2e8f0; }
+
+/* Il pallino del pericolo pulsa: attira l'occhio senza essere invadente */
+.badge-rosso::before {
+  animation: pulsa-pericolo 1.6s ease-out infinite;
+}
+
+@keyframes pulsa-pericolo {
+  0%   { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+  100% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+}
+
+/* =====================================================================
+   MESSAGGI, AVVISI, STATI VUOTI, CARICAMENTO
+   ===================================================================== */
+
 .messaggio-errore {
-  color: var(--rosso);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 11px 14px;
+  font-size: 0.88rem;
+  color: #991b1b;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
 }
 
-/* Messaggio "è andata bene" (es. "Email inviata"): stesso verde dei bottoni. */
+/* Avviso colorato (causa dello stato, sensori guasti...) */
+.avviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 0.88rem;
+  border-radius: 12px;
+  border: 1px solid;
+}
+
+.avviso svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.avviso-giallo { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+.avviso-rosso  { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
+.avviso-grigio { color: #334155; background: #f8fafc; border-color: #e2e8f0; }
+.avviso-azzurro { color: #075985; background: var(--azzurro-50); border-color: var(--azzurro-100); }
+
+/* Stato vuoto: icona grande, titolo, testo, azione */
+.vuoto {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--testo-2);
+}
+
+.vuoto h3 {
+  margin: 6px 0 0;
+  font-size: 1.1rem;
+}
+
+.vuoto p {
+  max-width: 420px;
+  margin: 0;
+}
+
+.vuoto .icona-grande {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  color: var(--smeraldo-600);
+  background: linear-gradient(135deg, var(--menta-50), var(--azzurro-50));
+  border: 1px solid var(--menta-100);
+}
+
+/* "Scheletro" di caricamento: rettangoli grigi con un riflesso che scorre */
+.scheletro {
+  border-radius: var(--raggio);
+  background: linear-gradient(90deg, #e9efeb 0%, #f5f8f6 40%, #e9efeb 80%);
+  background-size: 200% 100%;
+  animation: luccica 1.3s linear infinite;
+}
+
+@keyframes luccica {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+.caricamento-pagina {
+  display: grid;
+  gap: 16px;
+}
+
+/* =====================================================================
+   ACCESSIBILITÀ
+   ===================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Messaggio "è andata bene" (es. "Email inviata") */
 .messaggio-ok {
-  color: var(--verde);
-}
-
-footer {
-  margin-top: auto;   /* prende tutto lo spazio vuoto SOPRA di sé → scende in fondo (come il saluto nel menu, ma in verticale) */
-  padding-top: 12px;
-  border-top: 1px solid var(--bordo);
-  font-size: 0.85rem;
-  color: var(--grigio);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 11px 14px;
+  font-size: 0.88rem;
+  color: #065f46;
+  background: var(--menta-50);
+  border: 1px solid var(--menta-200);
+  border-radius: 12px;
 }

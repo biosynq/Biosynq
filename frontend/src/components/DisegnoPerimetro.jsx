@@ -50,7 +50,7 @@ function DisegnoPerimetro({ punti, alCambio }) {
   }
 
   return (
-    <div>
+    <div className="disegno-perimetro-guscio">
       <MapContainer {...inquadratura} className="disegno-perimetro">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -65,7 +65,7 @@ function DisegnoPerimetro({ punti, alCambio }) {
         {punti.length >= 2 && (
           <Polygon
             positions={punti}
-            pathOptions={{ color: '#1565c0', weight: 2, fillColor: '#1565c0', fillOpacity: 0.3 }}
+            pathOptions={{ color: '#0284c7', weight: 2, fillColor: '#0284c7', fillOpacity: 0.3 }}
           />
         )}
 
@@ -76,18 +76,20 @@ function DisegnoPerimetro({ punti, alCambio }) {
             key={i}
             center={p}
             radius={5}
-            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#1565c0', fillOpacity: 1 }}
+            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#0284c7', fillOpacity: 1 }}
           />
         ))}
       </MapContainer>
 
-      <p className="disegno-perimetro-nota">{nota}</p>
+      <div className="disegno-perimetro-piede">
+        <p className="disegno-perimetro-nota">{nota}</p>
 
       {/* type="button" è IMPORTANTE: questa mappa starà anche dentro il <form> di creazione,
           e un bottone in un form senza type è "submit" → premendolo si creerebbe il campo. */}
-      <button type="button" onClick={annullaUltimo} disabled={punti.length === 0}>
+      <button type="button" className="piccolo" onClick={annullaUltimo} disabled={punti.length === 0}>
         Annulla ultimo punto
       </button>
+      </div>
     </div>
   )
 }

@@ -1,94 +1,96 @@
-// UN tachimetro (requisito del PDF §3.6): mezzo cerchio colorato + lancetta sul valore attuale.
-// Scritto una volta, usato 3 volte nella pagina della stazione (umidità suolo, temp. aria, pH).
-// Le fasce seguono la STESSA regola di StatoService nel backend:
-//   dentro [min, max] = verde; fuori fino a 1/4 dell'ampiezza = giallo; oltre = rosso.
-import { PieChart, Pie } from 'recharts'
+// Tachimetro: mezzo quadrante SVG con la zona ideale della coltura in verde,
+// le zone di attenzione ai lati e una lancetta che indica il valore attuale.
+// Stessa logica di prima (soglie → 5 fasce, valore → angolo), disegno nuovo e più pulito.
 import { valore as testoValore } from '../logica/testi.js'
 import './Tachimetro.css'
 
-const colori = { verde: '#2e7d32', giallo: '#f9a825', rosso: '#c62828' }
+// Centro e raggio del quadrante (in unità del viewBox 0 0 200 118)
+const CX = 100
+const CY = 104
+const R = 80
 
-// Props:
-//   nome   = es. 'Umidità suolo'
-//   valore = il numero misurato, oppure null se il sensore è guasto
-//   unita  = es. '%', ' °C', ''
-//   soglia = { min, max } da sogliaComune, oppure null
-//   spento = true se la stazione è offline → tutto grigio (il valore è vecchio)
-function Tachimetro({ nome, valore, unita, soglia, spento }) { //sono le 5 info che arrivano da .map()
-  // Classe CSS: sempre "tachimetro", più "tachimetro-spento" se la stazione è offline
+// Punto sull'arco: frazione 0 = tutto a sinistra, 1 = tutto a destra
+function punto(frazione, raggio = R) {
+  const angolo = Math.PI * (1 - frazione)          // 180° → 0°
+  return [CX + raggio * Math.cos(angolo), CY - raggio * Math.sin(angolo)]
+}
+
+// Pezzo di arco tra due frazioni (comando SVG "A" = arco di cerchio)
+function arco(da, a) {
+  const [x1, y1] = punto(da)
+  const [x2, y2] = punto(a)
+  return `M ${x1} ${y1} A ${R} ${R} 0 0 1 ${x2} ${y2}`
+}
+
+function Tachimetro({ nome, valore, unita, soglia, spento, Icona }) {
   const classe = spento ? 'tachimetro tachimetro-spento' : 'tachimetro'
 
-  // Senza soglie, o con colture che non hanno una zona in comune (min più alto del max),
-  // non possiamo disegnare le fasce: mostriamo solo il numero.
+  // Senza soglie (o soglie incoerenti) mostriamo solo il numero
   if (soglia === null || soglia.min >= soglia.max) {
     return (
       <div className={classe}>
-        <p className="tachimetro-nome">{nome}</p>
-        <p className="tachimetro-valore">{testoValore(valore, unita)}</p>
+        <p className="tachimetro-nome">{Icona && <Icona dimensione={16} />}{nome}</p>
+        <p className="tachimetro-valore solo">{testoValore(valore, unita)}</p>
+        <p className="tachimetro-ideale">Nessuna soglia definita</p>
       </div>
     )
   }
 
-  // Es. umidità ideale 20–35 → quarto = 3,75.
-  // Il quadrante va da 2 quarti sotto il min a 2 quarti sopra il max (12,5 → 42,5):
-  // così ogni fascia rossa e gialla è larga un quarto e il verde occupa metà del quadrante.
+  // Il quadrante va da "min − 2 quarti" a "max + 2 quarti" (come prima)
   const quarto = (soglia.max - soglia.min) / 4
   const inizio = soglia.min - 2 * quarto
   const fine = soglia.max + 2 * quarto
+  const f = (x) => (x - inizio) / (fine - inizio)   // valore → frazione 0..1
 
-  // Le 5 fasce da sinistra a destra. Recharts le disegna come fette di una torta:
-  // "ampiezza" dice quanto è larga ogni fetta, "fill" il suo colore.
-  const fasce = [
-    { ampiezza: quarto, fill: colori.rosso },
-    { ampiezza: quarto, fill: colori.giallo },
-    { ampiezza: soglia.max - soglia.min, fill: colori.verde },
-    { ampiezza: quarto, fill: colori.giallo },
-    { ampiezza: quarto, fill: colori.rosso },
-  ]
+  const haValore = valore !== null && valore !== undefined
+  const frazione = haValore ? f(Math.min(Math.max(valore, inizio), fine)) : null
 
-  // Angolo della lancetta: -90° = tutta a sinistra, 0° = in alto, +90° = tutta a destra.
-  // Un valore fuori dal quadrante viene "bloccato" sul bordo (il numero sotto resta quello vero).
-  let angolo = null
-  if (valore !== null && valore !== undefined) {
-    const bloccato = Math.min(Math.max(valore, inizio), fine)
-    const frazione = (bloccato - inizio) / (fine - inizio)   // da 0 (inizio) a 1 (fine)
-    angolo = -90 + frazione * 180
+  // Dove cade il valore: dentro la zona ideale, vicino, o lontano
+  let esito = 'nd'
+  if (haValore) {
+    if (valore >= soglia.min && valore <= soglia.max) esito = 'ok'
+    else if (valore >= soglia.min - quarto && valore <= soglia.max + quarto) esito = 'attenzione'
+    else esito = 'pericolo'
   }
+  const testiEsito = { ok: 'Nella norma', attenzione: 'Vicino al limite', pericolo: 'Fuori soglia', nd: 'Sensore non disponibile' }
+
+  const [px, py] = haValore ? punto(frazione, R - 22) : [CX, CY]
 
   return (
-    <div className={classe}>
-      <p className="tachimetro-nome">{nome}</p>
+    <div className={`${classe} tachimetro-${esito}`}>
+      <p className="tachimetro-nome">{Icona && <Icona dimensione={16} />}{nome}</p>
 
-      {/* Il disegno: la torta e sopra la lancetta (posizionata col CSS) */}
-      <div className="tachimetro-disegno">
-        {/* Mezza torta: startAngle 180 (sinistra) → endAngle 0 (destra).
-            cx/cy = centro della torta: in basso al centro, così si vede solo la metà superiore.
-            innerRadius = il buco in mezzo (torta → ciambella). Niente animazione. */}
-        <PieChart width={200} height={110}>
-          <Pie
-            data={fasce}
-            dataKey="ampiezza"
-            cx={100}
-            cy={100}
-            startAngle={180}
-            endAngle={0}
-            innerRadius={60}
-            outerRadius={90}
-            stroke="none"
-            isAnimationActive={false}
-          />
-        </PieChart>
+      <svg className="tachimetro-svg" viewBox="0 0 200 118" role="img"
+           aria-label={`${nome}: ${testoValore(valore, unita)}`}>
+        {/* Binario grigio di fondo */}
+        <path d={arco(0, 1)} className="t-binario" />
+        {/* Zone: rossa | gialla | VERDE (ideale) | gialla | rossa */}
+        <path d={arco(0, f(soglia.min - quarto))} className="t-zona t-rossa" />
+        <path d={arco(f(soglia.min - quarto), f(soglia.min))} className="t-zona t-gialla" />
+        <path d={arco(f(soglia.min), f(soglia.max))} className="t-zona t-verde" />
+        <path d={arco(f(soglia.max), f(soglia.max + quarto))} className="t-zona t-gialla" />
+        <path d={arco(f(soglia.max + quarto), 1)} className="t-zona t-rossa" />
 
-        {/* Lancetta: un <div> sottile che RUOTA attorno al suo piede.
-            Se il sensore è guasto (angolo null) la lancetta non c'è. */}
-        {angolo !== null && (
-          <div className="tachimetro-lancetta" style={{ transform: `translateX(-50%) rotate(${angolo}deg)` }} />
+        {/* Tacche ai bordi della zona ideale */}
+        {[soglia.min, soglia.max].map((s) => {
+          const [x1, y1] = punto(f(s), R + 12)
+          const [x2, y2] = punto(f(s), R - 12)
+          return <line key={s} x1={x1} y1={y1} x2={x2} y2={y2} className="t-tacca" />
+        })}
+
+        {/* Lancetta e perno */}
+        {haValore && (
+          <line x1={CX} y1={CY} x2={px} y2={py} className="t-lancetta" />
         )}
-        <div className="tachimetro-perno" />
-      </div>
+        <circle cx={CX} cy={CY} r="7" className="t-perno" />
+        <circle cx={CX} cy={CY} r="2.5" className="t-perno-centro" />
+      </svg>
 
       <p className="tachimetro-valore">{testoValore(valore, unita)}</p>
-      <p className="tachimetro-ideale">ideale {soglia.min}–{soglia.max}{unita}</p>
+      <p className="tachimetro-ideale">
+        <span className={`esito esito-${esito}`}>{testiEsito[esito]}</span>
+        ideale {soglia.min}–{soglia.max}{unita}
+      </p>
     </div>
   )
 }

@@ -46,3 +46,38 @@ export function orarioItaliano(orarioUtc) {
     minute: '2-digit',
   })
 }
+
+// Tempo passato in forma breve, es. "adesso", "12 min fa", "3 h fa", "2 g fa".
+// Serve nelle carte e nelle liste, dove l'orario preciso sarebbe troppo lungo.
+export function tempoFa(orarioUtc) {
+  if (!orarioUtc) {
+    return 'mai'
+  }
+  const minuti = Math.floor((Date.now() - new Date(orarioUtc)) / 60000)
+  if (minuti < 1) return 'adesso'
+  if (minuti < 60) return `${minuti} min fa`
+  const ore = Math.floor(minuti / 60)
+  if (ore < 24) return `${ore} h fa`
+  return `${Math.floor(ore / 24)} g fa`
+}
+
+// Le iniziali di un nome per l'avatar, es. "Mario Rossi" → "MR", "gabriele" → "GA".
+export function iniziali(nome) {
+  if (!nome) return '?'
+  const parole = nome.trim().split(/\s+/)
+  const testo = parole.length > 1 ? parole[0][0] + parole[1][0] : nome.slice(0, 2)
+  return testo.toUpperCase()
+}
+
+// Lo stato di una carta come lo vede l'utente: se è offline vince il grigio.
+export function statoDi(carta) {
+  return carta.offline ? 'offline' : carta.stato.toLowerCase()
+}
+
+// Saluto secondo l'ora del giorno (ora italiana).
+export function saluto() {
+  const ora = Number(new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome', hour: 'numeric' }))
+  if (ora < 13) return 'Buongiorno'
+  if (ora < 18) return 'Buon pomeriggio'
+  return 'Buonasera'
+}

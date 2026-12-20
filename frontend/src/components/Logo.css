@@ -1,0 +1,42 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.logo-simbolo {
+  flex: none;
+  filter: drop-shadow(0 6px 14px rgba(16, 163, 127, 0.35));
+}
+
+.logo-testo {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.logo-nome {
+  font-family: var(--font-titoli);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.14em;
+  color: var(--bosco-900);
+}
+
+.logo-sottotitolo {
+  margin-top: 3px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--smeraldo-600);
+}
+
+.logo-chiaro .logo-nome {
+  color: #ffffff;
+}
+
+.logo-chiaro .logo-sottotitolo {
+  color: var(--menta-300);
+}

@@ -1,181 +1,252 @@
-// Pagina Mappa (FE-4): tutte le stazioni dell'utente come pallini colorati sulla cartina.
-// Usa gli stessi dati della Home (GET /api/v1/stazioni), che ora contengono anche latitudine e longitudine.
-// Come promesso nel PDF, la mappa compare solo a chi ha almeno 2 stazioni.
-// Sotto i pallini ci sono i campi che hanno un perimetro, come forme blu trasparenti (GET /api/v1/campi).
-import { useEffect, useState } from 'react'
+// MAPPA: tutte le stazioni sulla cartina, con un elenco laterale, e sotto i pallini i campi
+// che hanno un perimetro, come forme azzurre trasparenti (GET /api/v1/campi).
+// Cliccando una stazione nell'elenco la mappa ci vola sopra e apre il suo fumetto.
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-// react-leaflet: i pezzi della mappa sotto forma di componenti React
 import { MapContainer, TileLayer, CircleMarker, Polygon, Popup } from 'react-leaflet'
-// Lo stile di Leaflet (posizione dei quadratini, bottoni + e −, fumetti): senza, la mappa esce "a pezzi"
 import 'leaflet/dist/leaflet.css'
 import { caricaStazioni, caricaCampi } from '../api.js'
-import { etichette } from '../logica/testi.js'
+import { etichette, statoDi, valore } from '../logica/testi.js'
+import { IconaMappa, IconaPosizione, IconaAllarme, IconaFreccia, IconaCampi } from '../components/Icone.jsx'
 import './Mappa.css'
 
-// Stessi colori della striscia delle carte (CartaStazione.css), così pallino e carta coincidono.
 const colori = {
-  verde: '#2e7d32',
-  giallo: '#f9a825',
-  rosso: '#c62828',
-  sconosciuto: '#9e9e9e',
-  offline: '#616161',
+  verde: '#10b981',
+  giallo: '#f59e0b',
+  rosso: '#ef4444',
+  sconosciuto: '#94a3b8',
+  offline: '#64748b',
 }
 
-// Colore dei campi: blu, così non si confonde con verde/giallo/rosso/grigio, che qui vogliono dire "stato".
+// Colore dei campi: azzurro, così non si confonde con verde/giallo/rosso/grigio, che qui vogliono dire "stato".
 // Stesso colore della mappa di disegno (DisegnoPerimetro).
-const COLORE_CAMPO = '#1565c0'
+const COLORE_CAMPO = '#0284c7'
+
+// Sfondo cartografico OpenStreetMap (gratuito, senza chiave; i crediti sono obbligatori).
+// Prima c'era CARTO Voyager, ma ora chiede una API key e mostra "API KEY REQUIRED" sulle tile.
+const SFONDO = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const CREDITI = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 
 function Mappa() {
-  // Come nella Home: null = dati non ancora arrivati, [] = nessuna stazione.
   const [carte, setCarte] = useState(null)
+  const [errore, setErrore] = useState('')
+  const [scelta, setScelta] = useState(null)   // id della stazione evidenziata
   // I campi dell'utente (servono solo quelli con un perimetro). Arrivano insieme alle stazioni.
   const [campi, setCampi] = useState([])
-  const [errore, setErrore] = useState('')
+  const mappa = useRef(null)                    // l'oggetto Leaflet, per spostare la vista da codice
+  const segnaposti = useRef({})                 // id stazione → cerchio Leaflet (per aprirne il fumetto)
   const vaiA = useNavigate()
 
-  // Stesso caricamento della Home: una volta sola, quando la pagina compare.
   useEffect(() => {
     async function carica() {
       try {
-        // Due richieste, una dopo l'altra. Salviamo i campi PRIMA delle carte: la pagina smette di dire
-        // "Caricamento…" quando arrivano le carte, e a quel punto i campi devono esserci già.
+        // Salviamo i campi PRIMA delle carte: la pagina smette di caricare quando arrivano le carte,
+        // e a quel punto i campi devono esserci già.
         const stazioni = await caricaStazioni()
         const elencoCampi = await caricaCampi()
         setCampi(elencoCampi)
         setCarte(stazioni)
       } catch (e) {
-        if (e.stato === 401) {
-          vaiA('/login')
-        } else {
-          setErrore(e.message)
-        }
+        if (e.stato === 401) vaiA('/login')
+        else setErrore(e.message)
       }
     }
     carica()
   }, [vaiA])
 
+  function volaSu(c) {
+    setScelta(c.idStazione)
+    if (mappa.current) {
+      mappa.current.flyTo([c.latitudine, c.longitudine], 15, { duration: 0.8 })
+      segnaposti.current[c.idStazione]?.openPopup()
+    }
+  }
+
+  const intestazione = (
+    <div className="pagina-testa">
+      <div>
+        <span className="occhiello">Monitoraggio</span>
+        <h1>Mappa delle stazioni</h1>
+        <p>Posizione e stato di ogni punto di misura.</p>
+      </div>
+    </div>
+  )
+
   if (errore) {
-    return (
-      <section>
-        <h2>Mappa delle stazioni</h2>
-        <p className="messaggio-errore">{errore}</p>
-      </section>
-    )
+    return <>{intestazione}<p className="messaggio-errore"><IconaAllarme dimensione={18} /> {errore}</p></>
   }
 
   if (carte === null) {
-    return (
-      <section>
-        <h2>Mappa delle stazioni</h2>
-        <p>Caricamento…</p>
-      </section>
-    )
+    return <>{intestazione}<div className="scheletro" style={{ height: 560 }} /></>
   }
 
-  // Regola del PDF: mappa solo per chi ha più stazioni.
   if (carte.length < 2) {
     return (
-      <section>
-        <h2>Mappa delle stazioni</h2>
-        <p>La mappa è riservata ad utenti con almeno 2 stazioni.</p>
-      </section>
+      <>
+        {intestazione}
+        <div className="pannello vuoto">
+          <span className="icona-grande"><IconaMappa dimensione={32} /></span>
+          <h3>Mappa non ancora disponibile</h3>
+          <p>La mappa si attiva quando hai almeno 2 stazioni.</p>
+          <button onClick={() => vaiA('/aggiungi-stazione')}>Aggiungi una stazione</button>
+        </div>
+      </>
     )
   }
 
-  // Solo le stazioni con una posizione possono diventare un pallino.
-  // != null scarta sia null sia undefined (posizione mai scelta).
   const conPosizione = carte.filter((c) => c.latitudine != null && c.longitudine != null)
-  const senzaPosizione = carte.length - conPosizione.length
+  const senzaPosizione = carte.filter((c) => c.latitudine == null || c.longitudine == null)
 
-  // Avviso sotto la mappa (o al suo posto), al singolare o al plurale.
-  const avviso = senzaPosizione === 1
-    ? '1 stazione non ha ancora una posizione: puoi sceglierla da "Modifica stazione".'
-    : `${senzaPosizione} stazioni non hanno ancora una posizione: puoi sceglierla da "Modifica stazione".`
-
-  // Solo i campi disegnati diventano una forma (perimetro null = mai disegnato).
+  // Solo i campi disegnati diventano una forma (perimetro null = mai disegnato)
   const conPerimetro = campi.filter((c) => c.perimetro != null)
 
-  // Niente da mostrare sulla mappa: né pallini né forme.
+  // Niente da mostrare sulla mappa: né pallini né forme
   if (conPosizione.length === 0 && conPerimetro.length === 0) {
     return (
-      <section>
-        <h2>Mappa delle stazioni</h2>
-        <p>{avviso}</p>
-      </section>
+      <>
+        {intestazione}
+        <div className="pannello vuoto">
+          <span className="icona-grande"><IconaPosizione dimensione={32} /></span>
+          <h3>Nessuna stazione posizionata</h3>
+          <p>Scegli la posizione di ogni stazione da "Modifica stazione".</p>
+        </div>
+      </>
     )
   }
 
-  // Leaflet vuole i punti come [latitudine, longitudine].
-  // Nell'inquadratura mettiamo le stazioni E tutti gli angoli dei campi, così nessuna forma resta tagliata.
-  // flatMap = map che "appiattisce": ogni campo dà un elenco di angoli, e alla fine resta UN elenco solo
-  // (con map avremmo un elenco di elenchi: [[a, b, c], [d, e, f]] invece di [a, b, c, d, e, f]).
+  // Nell'inquadratura le stazioni E tutti gli angoli dei campi, così nessuna forma resta tagliata
   const punti = [
     ...conPosizione.map((c) => [c.latitudine, c.longitudine]),
     ...conPerimetro.flatMap((c) => c.perimetro.map((p) => [p.lat, p.lng])),
   ]
-
-  // Cosa inquadrare all'apertura:
-  //  - più punti → bounds = il rettangolo più piccolo che li contiene tutti (Leaflet sceglie lo zoom);
-  //  - un punto solo → un rettangolo non esiste: centriamo su di lui con uno zoom da "paese".
   const inquadratura = punti.length > 1
-    ? { bounds: punti, boundsOptions: { padding: [40, 40] } }
+    ? { bounds: punti, boundsOptions: { padding: [50, 50] } }
     : { center: punti[0], zoom: 13 }
 
   return (
-    <section>
-      <h2>Mappa delle stazioni</h2>
+    <>
+      {intestazione}
 
-      {/* MapContainer = la cornice della mappa. {...inquadratura} "spacchetta" l'oggetto:
-          è come scrivere bounds={...} boundsOptions={...} oppure center={...} zoom={...}. */}
-      <MapContainer {...inquadratura} className="mappa">
-        {/* TileLayer = lo sfondo: i quadratini di cartina scaricati da OpenStreetMap.
-            {z}/{x}/{y} li riempie Leaflet (zoom, colonna, riga). La scritta © è obbligatoria. */}
-        <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        />
+      <div className="mappa-layout">
+        {/* Elenco laterale */}
+        <aside className="pannello mappa-elenco">
+          <div className="pannello-testa">
+            <div>
+              <h2>Stazioni</h2>
+              <p>{conPosizione.length} sulla mappa</p>
+            </div>
+          </div>
+          <ul>
+            {conPosizione.map((c) => {
+              const s = statoDi(c)
+              return (
+                <li key={c.idStazione}>
+                  <button type="button" className={scelta === c.idStazione ? 'mappa-voce scelta' : 'mappa-voce'}
+                          onClick={() => volaSu(c)}>
+                    <span className="mappa-punto" style={{ background: colori[s] }} />
+                    <span className="mappa-voce-testo">
+                      <strong>{c.nome}</strong>
+                      <span>{c.nomeCampo ?? 'Nessun campo'} · {etichette[s]}</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {/* Campi disegnati: cliccando la mappa li inquadra tutti */}
+          {conPerimetro.length > 0 && (
+            <div className="mappa-campi">
+              <span>Campi disegnati</span>
+              {conPerimetro.map((c) => (
+                <button key={c.idCampo} type="button" className="mappa-voce"
+                        onClick={() => mappa.current?.flyToBounds(c.perimetro.map((p) => [p.lat, p.lng]), { padding: [40, 40], duration: 0.8 })}>
+                  <span className="mappa-campo-icona"><IconaCampi dimensione={14} /></span>
+                  <span className="mappa-voce-testo">
+                    <strong>{c.nomeCampo}</strong>
+                    <span>{c.perimetro.length} angoli</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {senzaPosizione.length > 0 && (
+            <div className="mappa-senza">
+              <span>Senza posizione</span>
+              {senzaPosizione.map((c) => (
+                <Link key={c.idStazione} to={`/stazione/${c.idStazione}/modifica`}>
+                  {c.nome} <IconaFreccia dimensione={13} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </aside>
 
-        {/* PRIMA i campi e POI i pallini: Leaflet disegna nell'ordine in cui li trova,
-            e quello disegnato dopo sta sopra. Così i pallini non finiscono sotto le forme. */}
-        {conPerimetro.map((c) => (
-          <Polygon
-            key={c.idCampo}
-            positions={c.perimetro}
-            pathOptions={{ color: COLORE_CAMPO, weight: 2, fillColor: COLORE_CAMPO, fillOpacity: 0.2 }}
-          >
-            <Popup>
-              <strong>{c.nomeCampo}</strong>
-            </Popup>
-          </Polygon>
-        ))}
+        {/* La mappa */}
+        <div className="mappa-cornice">
+          <MapContainer {...inquadratura} className="mappa" ref={mappa} scrollWheelZoom>
+            <TileLayer url={SFONDO} attribution={CREDITI} />
+            {/* PRIMA i campi e POI i pallini: Leaflet disegna nell'ordine in cui li trova,
+                e quello disegnato dopo sta sopra. Così i pallini non finiscono sotto le forme. */}
+            {conPerimetro.map((c) => (
+              <Polygon
+                key={c.idCampo}
+                positions={c.perimetro}
+                pathOptions={{ color: COLORE_CAMPO, weight: 2, dashArray: '6 4', fillColor: COLORE_CAMPO, fillOpacity: 0.14 }}
+              >
+                <Popup>
+                  <div className="fumetto">
+                    <span className="badge badge-sconosciuto">Campo</span>
+                    <strong>{c.nomeCampo}</strong>
+                    <span className="fumetto-sotto">{c.numeroStazioni === 1 ? '1 stazione' : `${c.numeroStazioni} stazioni`}</span>
+                    <Link to="/campi">Gestisci campi →</Link>
+                  </div>
+                </Popup>
+              </Polygon>
+            ))}
+            {conPosizione.map((c) => {
+              const s = statoDi(c)
+              const m = c.ultimaMisura
+              return (
+                <CircleMarker
+                  key={c.idStazione}
+                  center={[c.latitudine, c.longitudine]}
+                  radius={scelta === c.idStazione ? 13 : 10}
+                  ref={(cerchio) => { segnaposti.current[c.idStazione] = cerchio }}
+                  eventHandlers={{ click: () => setScelta(c.idStazione) }}
+                  pathOptions={{ color: '#ffffff', weight: 3, fillColor: colori[s], fillOpacity: 1, className: `segnaposto segnaposto-${s}` }}
+                >
+                  <Popup>
+                    <div className="fumetto">
+                      <span className={`badge badge-${s}`}>{etichette[s]}</span>
+                      <strong>{c.nome}</strong>
+                      <span className="fumetto-sotto">{[c.nomeCampo, c.colture.join(', ')].filter(Boolean).join(' · ')}</span>
+                      {m && (
+                        <div className="fumetto-valori">
+                          <span>Umidità <b>{valore(m.umiditaSuolo, '%')}</b></span>
+                          <span>Aria <b>{valore(m.temperaturaAria, '°')}</b></span>
+                          <span>pH <b>{valore(m.phSuolo, '')}</b></span>
+                        </div>
+                      )}
+                      <Link to={`/stazione/${c.idStazione}`}>Apri dettaglio →</Link>
+                    </div>
+                  </Popup>
+                </CircleMarker>
+              )
+            })}
+          </MapContainer>
 
-        {conPosizione.map((c) => {
-          // Stessa regola delle carte: se è offline vince il grigio.
-          const stato = c.offline ? 'offline' : c.stato.toLowerCase()
-          return (
-            // CircleMarker = un cerchio disegnato (non un'immagine): si colora facilmente.
-            // radius in pixel: resta della stessa grandezza a ogni zoom.
-            <CircleMarker
-              key={c.idStazione}
-              center={[c.latitudine, c.longitudine]}
-              radius={10}
-              pathOptions={{ color: '#ffffff', weight: 2, fillColor: colori[stato], fillOpacity: 1 }}
-            >
-              {/* Popup = il fumetto che si apre cliccando il pallino */}
-              <Popup>
-                <strong>{c.nome}</strong>
-                <br />
-                {etichette[stato]}
-                <br />
-                <Link to={`/stazione/${c.idStazione}`}>Apri</Link>
-              </Popup>
-            </CircleMarker>
-          )
-        })}
-      </MapContainer>
-
-      {senzaPosizione > 0 && <p className="mappa-avviso">{avviso}</p>}
-    </section>
+          {/* Legenda sopra la mappa */}
+          <div className="mappa-legenda">
+            {['verde', 'giallo', 'rosso', 'offline'].map((s) => (
+              <span key={s}><i style={{ background: colori[s] }} />{etichette[s]}</span>
+            ))}
+            {conPerimetro.length > 0 && (
+              <span><i className="legenda-campo" />Campo</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   )
 }
 

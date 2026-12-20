@@ -1,49 +1,210 @@
-/* Stile dei consigli dell'AI (ConsigliAi.jsx): stesso riquadro dei grafici */
+/* =====================================================================
+   Assistente agronomico (consigli dell'AI)
+   Pannello con un leggero alone verde-azzurro in alto: si distingue dagli
+   altri senza gridare.
+   ===================================================================== */
 
 .consigli-ai {
-  background: white;
-  border: 1px solid #d5ddd2;
-  border-radius: 12px;
-  padding: 16px;
-  margin: 16px 0;
+  overflow: hidden;
+  background:
+    radial-gradient(420px 180px at 100% 0%, rgba(14, 165, 233, 0.10), transparent 70%),
+    radial-gradient(420px 180px at 0% 0%, rgba(16, 185, 129, 0.10), transparent 70%),
+    var(--superficie);
 }
 
-.consigli-ai h3 {
-  margin-top: 0;
+.consigli-testa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-/* Un consiglio: bordo sinistro spesso, colorato secondo l'urgenza (come le carte) */
-.consiglio {
-  border: 1px solid #d5ddd2;
-  border-left: 6px solid #9e9e9e;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 12px;
+.consigli-testa h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-.urgenza-info       { border-left-color: #1565c0; }  /* blu: solo informazione */
-.urgenza-attenzione { border-left-color: #f9a825; }  /* giallo */
-.urgenza-pericolo   { border-left-color: #c62828; }  /* rosso */
-
-.consiglio h4 {
-  margin: 4px 0;
+.consigli-testa p {
+  margin: 1px 0 0;
+  font-size: 0.8rem;
+  color: var(--testo-3);
 }
 
-/* Testi secondari: riga in alto (urgenza, tipo, data) e dati usati */
-.consiglio-info,
-.consiglio-dati {
-  font-size: 0.9rem;
-  color: #5f6b5f;
+.consigli-icona {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #ffffff;
+  background: var(--gradiente-marchio);
+  box-shadow: 0 8px 20px -8px rgba(14, 165, 233, 0.7);
+}
+
+.consigli-vuoto {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--testo-2);
+  background: var(--superficie-2);
+  border: 1px dashed var(--linea-forte);
+  border-radius: 14px;
+}
+
+.consigli-vuoto svg {
+  color: var(--smeraldo-600);
+}
+
+.consigli-vuoto p {
   margin: 0;
 }
 
-.consiglio-dati {
-  margin-top: 8px;
+/* Il consiglio */
+.consiglio {
+  --u: var(--azzurro-600);
+  --u-chiaro: var(--azzurro-50);
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  box-shadow: var(--ombra-1);
+  animation: consiglio-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-/* Scritta sotto il bottone: "Ti restano 2 richieste su 3 oggi", "Stazione offline: ..." */
+@keyframes consiglio-entra {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.urgenza-info       { --u: #0284c7; --u-chiaro: #e0f2fe; }
+.urgenza-attenzione { --u: #b45309; --u-chiaro: #fef3c7; }
+.urgenza-pericolo   { --u: #b91c1c; --u-chiaro: #fee2e2; }
+
+.consiglio-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--testo-3);
+}
+
+.consiglio-urgenza {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--u);
+  background: var(--u-chiaro);
+}
+
+.consiglio h4 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.consiglio-testo {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--testo-2);
+}
+
+.consiglio-dati {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eef3f0;
+}
+
+.consiglio-dati-titolo {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--testo-3);
+}
+
+.consiglio-dati div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.consiglio-dati div span {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  color: var(--testo-2);
+  background: var(--superficie-2);
+  border: 1px solid var(--linea);
+}
+
+.consiglio-dati strong {
+  color: var(--testo);
+}
+
+/* Bottone + contatore */
+.consigli-azione {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.consigli-azione button {
+  flex: 1;
+  min-width: 200px;
+}
+
+.contatore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--testo-3);
+  white-space: nowrap;
+}
+
+.contatore-barra {
+  width: 48px;
+  height: 6px;
+  border-radius: 6px;
+  background: #e5ece8;
+  overflow: hidden;
+}
+
+.contatore-barra span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--smeraldo-500), var(--azzurro-500));
+}
+
 .consigli-avviso {
-  font-size: 0.9rem;
-  color: #5f6b5f;
-  margin: 6px 0 12px;
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--testo-3);
+}
+
+/* Rotella di caricamento nel bottone */
+.rotella {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #ffffff;
+  animation: gira 0.8s linear infinite;
+}
+
+@keyframes gira {
+  to { transform: rotate(360deg); }
 }

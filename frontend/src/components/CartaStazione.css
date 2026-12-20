@@ -1,73 +1,237 @@
-/* Contenitore delle carte (usato nella Home).
-   grid = griglia; auto-fill + minmax = "metti tante colonne quante ne entrano,
-   ognuna larga almeno 240px": su PC 3-4 carte per riga, su smartphone 1. */
+/* =====================================================================
+   Carta stazione: scheda bianca con una sottile fascia colorata in alto
+   (colore dello stato) e quattro valori con barretta di riferimento.
+   ===================================================================== */
+
 .griglia-carte {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px; /* spazio tra una carta e l'altra */
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
 }
 
-/* Il link che avvolge la carta: tolgo sottolineatura e colore blu dei link */
 .carta-link {
-  text-decoration: none;
-  color: inherit; /* "eredita" il colore del testo normale */
+  display: block;
+  color: inherit;
+  font-weight: inherit;
+  animation: carta-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-/* Al passaggio del mouse la carta si solleva un po': si capisce che è cliccabile */
-.carta-link:hover .carta-stazione {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+.carta-link:hover {
+  color: inherit;
 }
 
-/* La singola carta */
-.carta-stazione {
-  background: white;
-  border: 1px solid #d5ddd2;
-  border-radius: 12px; /* angoli arrotondati */
-  padding: 16px;
-  border-left-width: 8px; /* striscia colorata a sinistra (il colore lo decide lo stato) */
+.carta-link:nth-child(2) { animation-delay: 0.05s; }
+.carta-link:nth-child(3) { animation-delay: 0.10s; }
+.carta-link:nth-child(4) { animation-delay: 0.15s; }
+.carta-link:nth-child(5) { animation-delay: 0.20s; }
+.carta-link:nth-child(n + 6) { animation-delay: 0.25s; }
+
+@keyframes carta-entra {
+  from { opacity: 0; transform: translateY(12px); }
 }
 
-/* Un colore per ogni stato: la classe la sceglie CartaStazione.jsx */
-.carta-verde { border-left-color: #2e7d32; }
-.carta-giallo { border-left-color: #f9a825; }
-.carta-rosso { border-left-color: #c62828; }
-.carta-sconosciuto { border-left-color: #9e9e9e; }
+.carta {
+  --c: var(--spento);
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  overflow: hidden;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+  box-shadow: var(--ombra-1);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, border-color 0.25s;
+}
 
-/* Offline: tutta la carta grigia (non solo la striscia), perché i valori sono vecchi.
-   Il testo resta leggibile ma più chiaro, per far capire che non è aggiornato. */
+/* Fascia colorata in alto */
+.carta::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: var(--c);
+}
+
+.carta-link:hover .carta {
+  transform: translateY(-3px);
+  border-color: var(--linea-forte);
+  box-shadow: var(--ombra-3);
+}
+
+.carta-verde       { --c: linear-gradient(90deg, #10b981, #14b8a6); }
+.carta-giallo      { --c: #f59e0b; }
+.carta-rosso       { --c: #ef4444; }
+.carta-sconosciuto { --c: #cbd5e1; }
+.carta-offline     { --c: repeating-linear-gradient(90deg, #94a3b8 0 8px, transparent 8px 12px); }
+
 .carta-offline {
-  border-left-color: #616161;
-  background: #f2f2f2;
-  color: #757575;
+  background: #fafbfc;
 }
 
-/* Riga di spiegazione sotto il titolo (causa dello stato, offline, nessuna misura) */
+.carta-offline .carta-valori,
+.carta-offline .carta-icona {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+/* Intestazione */
+.carta-testa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.carta-icona {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: var(--smeraldo-700);
+  background: linear-gradient(135deg, var(--menta-50), var(--azzurro-50));
+  border: 1px solid var(--menta-100);
+}
+
+.carta-titolo {
+  min-width: 0;
+}
+
+.carta-titolo h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.carta-titolo p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--testo-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.carta .badge {
+  align-self: flex-start;
+}
+
 .carta-nota {
-  margin: 0 0 12px;
-  font-size: 0.9rem;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--testo-2);
+  background: var(--superficie-2);
+  border-radius: 10px;
+  border: 1px dashed var(--linea-forte);
 }
 
-/* Etichetta testuale dello stato, in alto */
-.carta-stato {
+.carta-rosso .carta-nota  { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
+.carta-giallo .carta-nota { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+
+.carta-vuota {
+  margin: 0;
+  padding: 20px 0;
+  text-align: center;
   font-size: 0.85rem;
-  font-weight: bold;
-  text-transform: uppercase;
-  color: #5f6b5f;
+  color: var(--testo-3);
 }
 
-.carta-stazione h3 {
-  margin: 0 0 4px; /* sopra 0, ai lati 0, sotto 4px */
-}
-
-.carta-sottotitolo {
-  margin: 0 0 12px;
-  color: #5f6b5f; /* grigio: informazione secondaria */
-}
-
-/* Elenco dei valori senza pallini e senza rientro */
+/* I 4 valori */
 .carta-valori {
   list-style: none;
-  padding: 0;
   margin: 0;
-  line-height: 1.8;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.carta-valori li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--superficie-2);
+  border: 1px solid #edf2ef;
+}
+
+.carta-valore-nome {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--testo-3);
+}
+
+.carta-valore-nome svg {
+  color: var(--azzurro-600);
+}
+
+.carta-valori strong {
+  font-size: 1.05rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.carta-barra {
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: #e3eae6;
+  overflow: hidden;
+}
+
+.carta-barra span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--azzurro-500), var(--smeraldo-500));
+}
+
+/* Piede della carta */
+.carta-piede {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #eef3f0;
+  font-size: 0.76rem;
+  color: var(--testo-3);
+}
+
+.carta-piede > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.carta-piove {
+  font-style: normal;
+  color: var(--azzurro-600);
+  font-weight: 600;
+}
+
+.carta-apri {
+  font-weight: 700;
+  color: var(--smeraldo-700);
+  transition: gap 0.2s;
+}
+
+.carta-link:hover .carta-apri {
+  gap: 10px;
 }

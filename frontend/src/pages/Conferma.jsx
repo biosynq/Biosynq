@@ -1,6 +1,9 @@
 // Pagina aperta dal link dell'email di conferma: /conferma?codice=kQ8x...
 // Appena compare, manda il codice al backend (POST /api/v1/auth/conferma) e mostra com'è andata.
 import { useEffect, useState } from 'react'
+import CornicePubblica from '../components/CornicePubblica.jsx'
+import Logo from '../components/Logo.jsx'
+import { IconaAllarme, IconaOk } from '../components/Icone.jsx'
 import { Link, useSearchParams } from 'react-router'
 import { confermaEmail } from '../api.js'
 import RimandaEmail from '../components/RimandaEmail.jsx'
@@ -37,40 +40,47 @@ function Conferma() {
 
   if (esito === 'attesa') {
     return (
-      <section className="pagina-accesso">
-        <p>Conferma in corso…</p>
-      </section>
+      <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+        <p className="sottotitolo">Conferma in corso…</p>
+      </CornicePubblica>
     )
   }
 
   if (esito === 'ok') {
     return (
-      <section className="pagina-accesso">
+      <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+        <div className="esito-icona"><IconaOk dimensione={28} /></div>
         <h2>Account confermato!</h2>
-        <p>Ora puoi entrare con la tua email e la tua password.</p>
-        <Link to="/login">Accedi</Link>
-      </section>
+        <p className="sottotitolo">Ora puoi entrare con la tua email e la tua password.</p>
+        <Link to="/login" className="bottone-link">Accedi</Link>
+      </CornicePubblica>
     )
   }
 
   if (esito === 'scaduto') {
     return (
-      <section className="pagina-accesso">
+      <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+        <div className="esito-icona errore"><IconaAllarme dimensione={28} /></div>
         <h2>Link scaduto o non valido</h2>
         {/* Qui non sappiamo l'email dell'utente: RimandaEmail senza "email" mostra la casella per scriverla. */}
-        <p>Scrivi la tua email e ti mandiamo un link nuovo.</p>
+        <p className="sottotitolo">Scrivi la tua email e ti mandiamo un link nuovo.</p>
         <RimandaEmail />
-      </section>
+      </CornicePubblica>
     )
   }
 
   return (
-    <section className="pagina-accesso">
+    <CornicePubblica>
+        <div className="pubblica-logo-mobile"><Logo /></div>
+      <div className="esito-icona errore"><IconaAllarme dimensione={28} /></div>
       <h2>Qualcosa è andato storto</h2>
       <p className="messaggio-errore">
         Non è stato possibile confermare l'account. Controlla di aver aperto il link completo, o riprova più tardi.
       </p>
-    </section>
+    </CornicePubblica>
   )
 }
 

@@ -1,73 +1,123 @@
-/* Stile dei grafici dello storico (GraficoStorico.jsx) */
+/* Grafico dello storico (il pannello bianco viene da .pannello in index.css) */
 
-.grafico-storico {
-  background: white;
-  border: 1px solid #d5ddd2;
+.grafico-testa {
+  flex-wrap: wrap;
+}
+
+/* Controllo segmentato dei periodi */
+.segmentato {
+  display: inline-flex;
+  padding: 3px;
   border-radius: 12px;
-  padding: 16px;
-  margin: 16px 0;
+  background: var(--superficie-2);
+  border: 1px solid var(--linea);
 }
 
-.grafico-storico h3 {
-  margin-top: 0;
+.segmentato button[type='button'] {
+  padding: 6px 13px;
+  font-size: 0.8rem;
+  color: var(--testo-2);
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  box-shadow: none;
 }
 
-/* Riga dei periodi: periodi a sinistra, "Scarica CSV" a destra.
-   space-between = spinge i due gruppi ai lati opposti; flex-wrap = sul telefono il bottone va sotto. */
-.grafico-riga-periodi {
+.segmentato button[type='button']:hover:not(:disabled) {
+  color: var(--testo);
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
+.segmentato button[type='button'].scelto {
+  color: var(--bosco-800);
+  background: var(--superficie);
+  box-shadow: var(--ombra-1);
+}
+
+/* Schede dei parametri: linguette sottolineate */
+.grafico-schede {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 4px;
+  margin: -4px 0 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--linea);
+  scrollbar-width: none;
 }
 
-/* Dentro la riga i periodi non hanno bisogno dello spazio sotto: ce l'ha già la riga */
-.grafico-riga-periodi .grafico-bottoni {
-  margin-bottom: 0;
+.grafico-schede button[type='button'] {
+  position: relative;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--testo-3);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-/* Una fila di bottoni; flex-wrap = se non c'è spazio (smartphone) vanno a capo */
-.grafico-bottoni {
+.grafico-schede button[type='button']:hover:not(:disabled) {
+  color: var(--testo);
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
+.grafico-schede button[type='button'].scelto {
+  color: var(--bosco-800);
+}
+
+.grafico-schede button[type='button'].scelto::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, var(--smeraldo-500), var(--azzurro-500));
+}
+
+.grafico-vuoto {
+  display: grid;
+  place-items: center;
+  height: 220px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  color: var(--testo-3);
+  background: repeating-linear-gradient(135deg, var(--superficie-2) 0 12px, #f1f5f3 12px 24px);
+}
+
+.grafico-storico .recharts-legend-item-text {
+  color: var(--testo-2) !important;
+}
+
+/* Periodi + "Scarica CSV" sulla stessa riga (sul telefono vanno a capo) */
+.grafico-comandi {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 10px;
 }
 
-.grafico-bottoni button {
-  background: white;
-  border: 1px solid #d5ddd2;
-  border-radius: 16px;      /* bottoni "a pillola" */
-  padding: 6px 12px;
-  cursor: pointer;          /* manina al passaggio del mouse */
-  font: inherit;            /* stesso carattere del resto della pagina */
-  color: var(--testo);      /* testo scuro: senza, prenderebbe il bianco dei bottoni (index.css) */
-}
-
-/* Mouse sopra un bottone NON scelto: verde chiarissimo (come i bottoni secondari).
-   Serve scriverlo qui perché la regola di index.css lo farebbe diventare verde scuro. */
-.grafico-bottoni button:hover:not(.scelto):not(.bloccato) {
-  background: #e8f5e9;
-}
-
-/* Periodo non incluso nel piano (es. 30 giorni per il Free): sbiadito e con il divieto
-   al posto della manina. Passandoci sopra il browser mostra il "title" (Passa al piano Pro...). */
-.grafico-bottoni button.bloccato {
-  opacity: 0.5;
+/* Periodo non incluso nel piano: sbiadito, divieto al posto della manina */
+.segmentato button[type='button'].bloccato {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
-/* Il bottone scelto: pieno, verde, testo bianco */
-.grafico-bottoni button.scelto {
-  background: var(--verde);
-  border-color: var(--verde);
-  color: white;
-}
-
-.grafico-nota {
-  font-size: 0.9rem;
-  color: #5f6b5f;
-  margin: 4px 0 8px;
+/* Piccola etichetta "PRO" accanto al periodo bloccato */
+.etichetta-pro {
+  padding: 1px 6px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--gradiente-marchio);
+  border-radius: 999px;
 }

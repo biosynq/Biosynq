@@ -1,16 +1,17 @@
-// Pagina 404: si vede quando l'indirizzo non corrisponde a nessuna pagina del sito (es. /pippo).
-// È uguale per tutti, entrati o no: non chiede niente al backend. Il menu sopra cambia da solo (lo gestisce App).
-import { Link } from 'react-router'
+// Pagina 404: indirizzo inesistente.
+import { useNavigate } from 'react-router'
+import { IconaFoglia } from '../components/Icone.jsx'
 
 function NonTrovata() {
+  const vaiA = useNavigate()
   return (
-    <section>
-      <h2>Pagina non trovata</h2>
-      <p>L'indirizzo che hai scritto non esiste.</p>
-      {/* Porta a "/": chi è entrato vede le sue stazioni, chi non è entrato
-          viene mandato al login dalla Home (che riceve 401 dal backend). */}
-      <Link to="/">← Torna alla pagina iniziale</Link>
-    </section>
+    <div className="pannello vuoto" style={{ marginTop: 24, padding: '72px 24px' }}>
+      <span className="icona-grande"><IconaFoglia dimensione={34} /></span>
+      <h3 style={{ fontSize: '2.2rem', margin: '10px 0 0' }}>404</h3>
+      <h3>Pagina non trovata</h3>
+      <p>L'indirizzo che hai scritto non esiste, oppure la pagina è stata spostata.</p>
+      <button onClick={() => vaiA('/')}>Torna alla panoramica</button>
+    </div>
   )
 }
 

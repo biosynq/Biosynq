@@ -1,116 +1,236 @@
-/* ===== COMPUTER (e tutto ciò che vale ovunque) ===== */
+/* =====================================================================
+   Barra laterale: verde bosco profondo, voci con icona, voce attiva
+   evidenziata da una "pillola" chiara con una barretta smeraldo a sinistra.
+   ===================================================================== */
 
-/* Menu nella barra in alto: link e bottone su una riga, con un po' di spazio tra loro */
-.menu {
-  flex: 1;              /* occupa tutto lo spazio della barra dopo il nome BIOSYNQ: serve al margin-left: auto qui sotto */
+.barra-laterale {
+  position: sticky;
+  top: 0;
+  z-index: 1200;
+  height: 100vh;
   display: flex;
-  align-items: center;  /* allinea bottone esci e scritte alla stessa altezza */
-  flex-wrap: wrap;      /* se non ci stanno, vanno a capo invece di uscire dallo schermo */
-  gap: 8px 16px;        /* 8px tra le righe, 16px tra un elemento e l'altro */
-  min-height: 32px;     /* il menu ha la stessa altezza anche quando è vuoto */
+  flex-direction: column;
+  overflow: hidden;
+  color: #cfe7dc;
+  background:
+    radial-gradient(400px 300px at 0% 0%, rgba(16, 185, 129, 0.22), transparent 70%),
+    radial-gradient(400px 300px at 100% 100%, rgba(14, 165, 233, 0.16), transparent 70%),
+    linear-gradient(180deg, var(--bosco-900) 0%, var(--bosco-950) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-/* Il contenitore dei 4 link: sul computer anche lui li mette in fila, con lo stesso spazio */
-.menu-laterale {
+.barra-logo {
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  padding: 24px 22px 20px;
 }
 
-.menu a {
-  color: var(--verde);
+.barra-logo-link:hover {
+  color: inherit;
 }
 
-.menu-saluto {
-  margin-left: auto;    /* spinge il saluto (e il bottone Esci dopo di lui) tutto a destra */
+.menu-chiudi {
+  display: none !important;
 }
 
-/* Sul computer non servono: bottone ≡, sfondo scuro, saluto della barra laterale */
-.menu-apri,
-.menu-sfondo,
-.menu-saluto-laterale {
-  display: none;        /* display: none = l'elemento non si vede e non occupa spazio */
+/* --- Navigazione --- */
+.barra-nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 14px;
+  overflow-y: auto;
 }
 
-/* ===== TELEFONO (schermi larghi al massimo 600px) ===== */
-@media (max-width: 600px) {
+.barra-gruppo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
 
-  /* La scatola del menu "sparisce": i suoi figli (≡, link, Esci) diventano figli diretti
-     della barra bianca (.testata in index.css). Serve per mettere ≡ PRIMA di "BIOSYNQ". */
-  .menu {
-    display: contents;
-  }
+.barra-gruppo-titolo {
+  padding: 0 12px 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(207, 231, 220, 0.45);
+}
 
-  /* Bottone ≡: tre lineette una sotto l'altra.
-     "button." davanti serve a vincere sulla regola dei bottoni bianchi di index.css. */
-  button.menu-apri {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-    width: 40px;
-    height: 40px;
-    padding: 8px;
-    order: -1;          /* order = posto nella fila; -1 = prima di tutti, quindi prima di "BIOSYNQ" */
-  }
+.barra-voce {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #b9d6c9;
+  transition: background 0.2s, color 0.2s;
+}
 
-  .menu-apri span {
-    display: block;
-    height: 3px;
-    background: var(--verde);
-    border-radius: 2px;
-  }
+.barra-voce svg {
+  flex: none;
+  opacity: 0.85;
+}
 
-  /* Nella barra in alto niente saluto; Esci spinto tutto a destra */
-  .menu-saluto {
-    display: none;
-  }
+.barra-voce:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
 
-  .menu-esci {
-    margin-left: auto;
-  }
+/* Voce della pagina aperta */
+.barra-voce.active {
+  color: #ffffff;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.24), rgba(14, 165, 233, 0.10));
+  box-shadow: inset 0 0 0 1px rgba(110, 231, 183, 0.18);
+}
 
-  /* La barra laterale: ferma sul lato sinistro dello schermo, alta quanto lo schermo.
-     Di base è spostata FUORI dallo schermo, a sinistra (translateX(-100%) = indietro di tutta la sua larghezza). */
-  .menu-laterale {
-    position: fixed;    /* fissa allo schermo: non scorre con la pagina */
+.barra-voce.active::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 9px;
+  bottom: 9px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(var(--menta-300), var(--azzurro-300));
+}
+
+.barra-voce.active svg {
+  color: var(--menta-300);
+  opacity: 1;
+}
+
+/* --- Decorazione: venature di foglia disegnate con gradienti --- */
+.barra-decoro {
+  position: absolute;
+  right: -60px;
+  bottom: 70px;
+  width: 220px;
+  height: 220px;
+  border-radius: 0 100% 0 100%;
+  border: 1px solid rgba(110, 231, 183, 0.10);
+  background:
+    linear-gradient(135deg, transparent 49.4%, rgba(110, 231, 183, 0.12) 49.5%, rgba(110, 231, 183, 0.12) 50.5%, transparent 50.6%),
+    radial-gradient(circle at 30% 70%, rgba(16, 185, 129, 0.10), transparent 60%);
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+/* --- Scheda utente in fondo --- */
+.barra-utente {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 12px 14px 18px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: var(--gradiente-marchio);
+  box-shadow: 0 4px 12px -4px rgba(14, 165, 233, 0.6);
+}
+
+.barra-utente-testo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.barra-utente-testo strong {
+  font-size: 0.86rem;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barra-utente-testo span {
+  font-size: 0.74rem;
+  color: rgba(207, 231, 220, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.barra-esci {
+  margin-left: auto;
+  padding: 8px;
+  color: #b9d6c9;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+button.barra-esci:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  box-shadow: none;
+  transform: none;
+}
+
+.menu-sfondo {
+  display: none;
+}
+
+/* ===== TELEFONO E TABLET ===== */
+@media (max-width: 960px) {
+  .barra-laterale {
+    position: fixed;
+    left: 0;
     top: 0;
     bottom: 0;
-    left: 0;
-    width: 50%;     /*percentuale di schermo che viene occupata dal menù */
-    max-width: 240px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
-    padding: 24px 20px;
-    background: white;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.2);   /* ombra sul bordo destro */
-    transform: translateX(-100%);
-    transition: transform 0.25s;                 /* lo spostamento dura 0,25 secondi: si vede scivolare */
-    z-index: 2001;      /* z-index = chi sta sopra: la barra sopra tutto (anche sopra le mappe) */
+    width: min(290px, 84vw);
+    transform: translateX(-102%);
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+    box-shadow: 20px 0 60px rgba(4, 37, 26, 0.35);
   }
 
-  /* Aperta: torna al suo posto, dentro lo schermo */
-  .menu-laterale.aperto {
-    transform: translateX(0);
+  .barra-laterale.aperta {
+    transform: none;
   }
 
-  .menu-laterale a {
-    font-size: 1.2rem;  /* link più grandi: si toccano meglio col dito */
+  .menu-chiudi {
+    display: inline-flex !important;
+    padding: 8px !important;
+    color: #cfe7dc !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: none !important;
   }
 
-  .menu-saluto-laterale {
-    display: block;
-    font-weight: bold;
-    font-size: 1.5rem;
-  }
-
-  /* Sfondo scuro: copre tutto lo schermo, appena SOTTO la barra laterale */
   .menu-sfondo {
     display: block;
     position: fixed;
-    inset: 0;           /* inset: 0 = top, right, bottom e left a 0: copre tutto lo schermo */
-    background: rgba(0, 0, 0, 0.4);   /* nero trasparente al 40% */
-    z-index: 2000;
+    inset: 0;
+    z-index: 1100;
+    background: rgba(4, 37, 26, 0.45);
+    backdrop-filter: blur(3px);
+    animation: compari 0.25s ease both;
+  }
+
+  @keyframes compari {
+    from { opacity: 0; }
   }
 }
