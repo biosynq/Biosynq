@@ -24,6 +24,10 @@ public class CodiceEmailService {
     private static final String TIPO_CONFERMA = "CONFERMA";
     private static final int ORE_VALIDITA_CONFERMA = 24;
     private static final String TIPO_PASSWORD = "PASSWORD";
+    // LIMITE SULLE EMAIL: "Rimanda l'email" e "Password dimenticata" si possono chiamare senza login.
+    // Brevo gratuito manda 300 email al giorno: uno script potrebbe finirle e bloccare le email di tutti.
+    private static final int MINUTI_TRA_DUE_EMAIL = 1;
+    private static final int MAX_EMAIL_AL_GIORNO = 5;   // per utente e per tipo (conferma, password)
     private static final int MINUTI_VALIDITA_PASSWORD = 30;   // più breve: chi ha il link può cambiare la password
 
     private final CodiceEmailRepository codiceEmailRepository;
@@ -103,6 +107,7 @@ public class CodiceEmailService {
     public void rimandaConferma(String email) {
         utenteRepository.findByEmail(email.trim().toLowerCase())
                 .filter(utente -> !utente.getConfermato())    // filter: tiene l'utente solo se la condizione è vera
+                .filter(utente -> !troppeEmail(utente, TIPO_CONFERMA))
                 .ifPresent(this::inviaConferma);              // ifPresent: chiama inviaConferma solo se è rimasto qualcuno
     }
 
@@ -110,7 +115,9 @@ public class CodiceEmailService {
 
     // "Mandami il link": come rimandaConferma, non fa niente (e non lo dice) se l'email non esiste.
     public void inviaRecuperoPassword(String email) {
-        utenteRepository.findByEmail(email.trim().toLowerCase()).ifPresent(utente -> {
+        utenteRepository.findByEmail(email.trim().toLowerCase())
+                .filter(utente -> !troppeEmail(utente, TIPO_PASSWORD))
+                .ifPresent(utente -> {
             String codice = creaCodice(utente, TIPO_PASSWORD,
                     OffsetDateTime.now().plusMinutes(MINUTI_VALIDITA_PASSWORD));
             String link = indirizzoSito + "/nuova-password?codice=" + codice;
@@ -146,6 +153,15 @@ public class CodiceEmailService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "link non valido"));
 
         utente.setPasswordHash(passwordEncoder.encode(nuovaPassword));   // mai in chiaro, come alla registrazione
+
+        // Account MAI confermato: potrebbe averlo creato qualcun altro con l'email di questa persona,
+        // e chi lo ha creato ha visto la chiave delle stazioni. La cambiamo, così quella vecchia non vale più.
+        // Se invece l'account era già confermato la chiave NON si tocca: le stazioni vere l'hanno salvata
+        // dentro e, se dovessero registrarsi di nuovo, verrebbero rifiutate.
+        if (!utente.getConfermato()) {
+            utente.setChiaveUtenteStazioni(TokenUtil.generaToken());
+        }
+
         // Ha aperto un link arrivato a quella casella: l'email è sua, quindi vale anche come conferma.
         utente.setConfermato(true);
         riga.setUsato(true);
@@ -153,7 +169,20 @@ public class CodiceEmailService {
         codiceEmailRepository.save(riga);
     }
 
-    // ---------- PEZZO IN COMUNE ----------
+    // ---------- PEZZI IN COMUNE ----------
+
+    // true se a questo utente abbiamo già mandato troppe email di questo tipo:
+    // una nell'ultimo minuto, oppure 5 nelle ultime 24 ore.
+    // In quel caso non mandiamo niente, e il controller risponde comunque "ok": chi chiede non scopre
+    // né che l'email è registrata né che c'è un limite.
+    private boolean troppeEmail(Utente utente, String tipo) {
+        OffsetDateTime adesso = OffsetDateTime.now();
+        long nellUltimoMinuto = codiceEmailRepository.countByIdUtenteAndTipoAndDataCreazioneAfter(
+                utente.getIdUtente(), tipo, adesso.minusMinutes(MINUTI_TRA_DUE_EMAIL));
+        long nelleUltime24Ore = codiceEmailRepository.countByIdUtenteAndTipoAndDataCreazioneAfter(
+                utente.getIdUtente(), tipo, adesso.minusHours(24));
+        return nellUltimoMinuto > 0 || nelleUltime24Ore >= MAX_EMAIL_AL_GIORNO;
+    }
 
     // Crea un codice casuale, salva nel database la sua IMPRONTA (con tipo e scadenza)
     // e restituisce il codice IN CHIARO, da mettere nel link. Il codice in chiaro non viene salvato da nessuna parte.
