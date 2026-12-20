@@ -13,6 +13,8 @@ import java.util.Map;
 // Manda le email del sito (conferma della registrazione, password dimenticata) tramite Brevo.
 // Non usiamo lo SMTP (il "modo classico" di mandare email): Render gratuito lo blocca.
 // Usiamo invece l'API web di Brevo: una normale richiesta HTTP POST, come fa GeminiLlmClient con Google.
+// L'aspetto delle email (colori, logo, testi, oggetto e mittente) sta nei MODELLI creati sul sito di Brevo:
+// qui diciamo solo quale modello usare e con quali valori riempirlo.
 @Service
 public class EmailService {
 
@@ -20,17 +22,11 @@ public class EmailService {
     private static final String BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 
     private final String apiKey;
-    private final String mittenteEmail;
-    private final String mittenteNome;
     private final RestClient restClient;
 
     // @Value legge da application.properties, che a sua volta prende la chiave dal .env.
-    public EmailService(@Value("${brevo.api.key:}") String apiKey,
-                        @Value("${brevo.mittente.email}") String mittenteEmail,
-                        @Value("${brevo.mittente.nome}") String mittenteNome) {
+    public EmailService(@Value("${brevo.api.key:}") String apiKey) {
         this.apiKey = apiKey.trim();
-        this.mittenteEmail = mittenteEmail;
-        this.mittenteNome = mittenteNome;
 
         // Tempi massimi di attesa, come in GeminiLlmClient: se Brevo non risponde,
         // dopo 10 secondi ci arrendiamo invece di lasciare l'utente ad aspettare per sempre.
@@ -40,24 +36,24 @@ public class EmailService {
         this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
-    // Manda un'email di solo testo a UN destinatario.
-    // Se qualcosa va storto (chiave mancante o sbagliata, Brevo irraggiungibile) lancia un'eccezione:
-    // decide chi chiama cosa dire all'utente.
-    public void invia(String destinatario, String oggetto, String testo) {
+    // Manda un'email a UN destinatario usando un modello di Brevo.
+    // idModello = il numero del modello (il # nell'elenco di Brevo);
+    // valori    = cosa mettere al posto di {{ params.nome }}, {{ params.link }}... dentro il modello.
+    // Se qualcosa va storto (chiave mancante o sbagliata, modello non attivo, Brevo irraggiungibile)
+    // lancia un'eccezione: decide chi chiama cosa dire all'utente.
+    public void invia(String destinatario, long idModello, Map<String, Object> valori) {
         if (apiKey.isBlank()) {
             throw new IllegalStateException("BREVO_API_KEY non configurata nel file .env");
         }
 
         // Il JSON che Brevo si aspetta:
-        // { "sender": {"name": "BIOSYNQ", "email": "..."},
-        //   "to": [ {"email": "destinatario@..."} ],      ← è una lista: si potrebbe scrivere a più persone
-        //   "subject": "...",
-        //   "textContent": "..." }
+        // { "to": [ {"email": "destinatario@..."} ],      ← è una lista: si potrebbe scrivere a più persone
+        //   "templateId": 1,
+        //   "params": { "nome": "Mario", "link": "https://...", "ore": 24 } }
         Map<String, Object> corpo = Map.of(
-                "sender", Map.of("name", mittenteNome, "email", mittenteEmail),
                 "to", List.of(Map.of("email", destinatario)),
-                "subject", oggetto,
-                "textContent", testo);
+                "templateId", idModello,
+                "params", valori);
 
         // La chiave va nell'header "api-key" (non nell'indirizzo: così non finisce mai nei log, stessa scelta fatta per Gemini).
         // retrieve() + toBodilessEntity() = "manda, e se la risposta è un errore (4xx o 5xx) lancia un'eccezione";

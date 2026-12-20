@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
+import java.util.Map;
 
 // I link mandati per email: CONFERMA della registrazione e PASSWORD dimenticata.
 // Il giro: crea un codice casuale → salva la sua IMPRONTA nel database → manda il link col codice in chiaro.
@@ -35,17 +36,23 @@ public class CodiceEmailService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;   // BCrypt, per salvare la password nuova (come la registrazione)
     private final String indirizzoSito;   // es. http://localhost:5173 (da application.properties)
+    private final long modelloConferma;   // i numeri dei due modelli su Brevo (da application.properties)
+    private final long modelloPassword;
 
     public CodiceEmailService(CodiceEmailRepository codiceEmailRepository,
                               UtenteRepository utenteRepository,
                               EmailService emailService,
                               PasswordEncoder passwordEncoder,
-                              @Value("${sito.indirizzo}") String indirizzoSito) {
+                              @Value("${sito.indirizzo}") String indirizzoSito,
+                              @Value("${brevo.modello.conferma}") long modelloConferma,
+                              @Value("${brevo.modello.password}") long modelloPassword) {
         this.codiceEmailRepository = codiceEmailRepository;
         this.utenteRepository = utenteRepository;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
         this.indirizzoSito = indirizzoSito;
+        this.modelloConferma = modelloConferma;
+        this.modelloPassword = modelloPassword;
     }
 
     // ---------- CONFERMA DELLA REGISTRAZIONE ----------
@@ -58,20 +65,11 @@ public class CodiceEmailService {
         // Il link porta a una pagina del SITO (React), non al backend: sarà la pagina a chiamare conferma().
         String link = indirizzoSito + "/conferma?codice=" + codice;
 
-        // """ ... """ = "blocco di testo" di Java: si scrive su più righe così come apparirà.
-        // formatted(...) mette i valori al posto dei %s, nell'ordine.
-        String testo = """
-                Ciao %s,
-
-                per attivare il tuo account BIOSYNQ apri questo link:
-                %s
-
-                Il link vale %d ore. Se non ti sei registrato tu, ignora questa email.
-
-                Il team BIOSYNQ
-                """.formatted(utente.getNomeUtente(), link, ORE_VALIDITA_CONFERMA);
-
-        emailService.invia(utente.getEmail(), "Conferma il tuo account BIOSYNQ", testo);
+        // I nomi (nome, link, ore) sono gli stessi scritti nel modello di Brevo: {{ params.nome }}, ...
+        emailService.invia(utente.getEmail(), modelloConferma, Map.of(
+                "nome", nomePerEmail(utente),
+                "link", link,
+                "ore", ORE_VALIDITA_CONFERMA));
     }
 
     // L'utente ha aperto il link: se il codice è valido, l'account diventa confermato.
@@ -122,19 +120,10 @@ public class CodiceEmailService {
                     OffsetDateTime.now().plusMinutes(MINUTI_VALIDITA_PASSWORD));
             String link = indirizzoSito + "/nuova-password?codice=" + codice;
 
-            String testo = """
-                    Ciao %s,
-
-                    per scegliere una nuova password BIOSYNQ apri questo link:
-                    %s
-
-                    Il link vale %d minuti. Se non l'hai chiesto tu, ignora questa email:
-                    la tua password resta quella di prima.
-
-                    Il team BIOSYNQ
-                    """.formatted(utente.getNomeUtente(), link, MINUTI_VALIDITA_PASSWORD);
-
-            emailService.invia(utente.getEmail(), "Nuova password BIOSYNQ", testo);
+            emailService.invia(utente.getEmail(), modelloPassword, Map.of(
+                    "nome", nomePerEmail(utente),
+                    "link", link,
+                    "minuti", MINUTI_VALIDITA_PASSWORD));
         });
     }
 
@@ -170,6 +159,12 @@ public class CodiceEmailService {
     }
 
     // ---------- PEZZI IN COMUNE ----------
+
+    // Il nome da scrivere nell'email, senza < e >. L'email è una pagina HTML e il nome lo sceglie chi si registra:
+    // senza questo controllo qualcuno potrebbe mettere un link falso al posto del nome e mandarlo a un'altra persona.
+    private String nomePerEmail(Utente utente) {
+        return utente.getNomeUtente().replaceAll("[<>]", "");
+    }
 
     // true se a questo utente abbiamo già mandato troppe email di questo tipo:
     // una nell'ultimo minuto, oppure 5 nelle ultime 24 ore.
