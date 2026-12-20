@@ -300,14 +300,15 @@ function Stazione({ utente }) {
               <div><dt>ID stazione</dt><dd>#{carta.idStazione}</dd></div>
               <div><dt>Ultimo contatto</dt><dd>{carta.ultimoContatto ? orarioItaliano(carta.ultimoContatto) : '—'}</dd></div>
               <div>
+                {/* Tre casi: nessuna misura ancora (trattino, non lo sappiamo), guasto, operativo */}
                 <dt>Sensore aria</dt>
-                <dd>{misura?.dhtOk === false
+                <dd>{misura === null ? '—' : misura.dhtOk === false
                   ? <span className="ko"><IconaAllarme dimensione={14} /> Guasto</span>
                   : <span className="ok"><IconaOk dimensione={14} /> Operativo</span>}</dd>
               </div>
               <div>
                 <dt>Sonda suolo</dt>
-                <dd>{misura?.npkOk === false
+                <dd>{misura === null ? '—' : misura.npkOk === false
                   ? <span className="ko"><IconaAllarme dimensione={14} /> Guasta</span>
                   : <span className="ok"><IconaOk dimensione={14} /> Operativa</span>}</dd>
               </div>

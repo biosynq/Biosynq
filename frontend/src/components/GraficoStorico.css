@@ -48,6 +48,8 @@
 
 .grafico-schede button[type='button'] {
   position: relative;
+  flex: none;              /* le linguette non si stringono: se non ci stanno, la fila scorre di lato */
+  white-space: nowrap;
   padding: 10px 12px;
   font-size: 0.85rem;
   font-weight: 600;

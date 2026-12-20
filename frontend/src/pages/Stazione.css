@@ -109,6 +109,9 @@
 .stazione-colonna,
 .stazione-lato {
   display: grid;
+  /* Una colonna larga al massimo quanto lo spazio disponibile. Senza questa riga la colonna si allarga
+     quanto il contenuto più largo (le linguette del grafico) e sul telefono la pagina esce dallo schermo. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   min-width: 0;
 }
@@ -202,7 +205,7 @@
 /* ----- Nutrienti e colture affiancati ----- */
 .stazione-coppia {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 18px;
   align-items: start;
 }

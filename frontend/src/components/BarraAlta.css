@@ -39,41 +39,6 @@
   margin-left: auto;
 }
 
-/* "Sistema operativo" con il pallino verde che pulsa */
-.pillola-stato {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 650;
-  color: var(--smeraldo-700);
-  background: var(--menta-50);
-  border: 1px solid var(--menta-100);
-}
-
-.punto-vivo {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--smeraldo-500);
-}
-
-.punto-vivo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--smeraldo-500);
-  animation: onda-viva 1.8s ease-out infinite;
-}
-
-@keyframes onda-viva {
-  to { transform: scale(2.8); opacity: 0; }
-}
-
 .barra-alta-data {
   display: inline-flex;
   align-items: center;
@@ -127,7 +92,6 @@
 }
 
 @media (max-width: 560px) {
-  .pillola-stato,
   .barra-alta-data {
     display: none;
   }

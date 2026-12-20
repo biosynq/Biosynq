@@ -68,9 +68,7 @@ function PasswordDimenticata() {
         </button>
       </form>
 
-      <p className="pubblica-cambio">
-        <p className="pubblica-cambio"><Link to="/login">← Torna ad Accedi</Link></p>
-      </p>
+      <p className="pubblica-cambio"><Link to="/login">← Torna ad Accedi</Link></p>
     </CornicePubblica>
   )
 }

@@ -195,12 +195,23 @@ function Home({ utente }) {
   const { conteggi, daGuardare, medie, campi, colture } = riepilogo
   const problemi = conteggi.rosso + conteggi.giallo
 
-  // Frase di sintesi nel benvenuto: tre casi, dal più semplice al più completo
+  // Frase di sintesi nel benvenuto. "Tutte in salute" solo se lo sono DAVVERO tutte (verdi):
+  // una stazione offline o ancora senza dati non è un problema, ma nemmeno una conferma che va tutto bene.
   let sintesi
-  if (totale === 0) sintesi = 'Collega la prima stazione per iniziare a monitorare i tuoi campi.'
-  else if (problemi === 0 && conteggi.offline === 0) sintesi = 'Tutte le stazioni sono operative e le colture sono in salute.'
-  else sintesi = `${problemi} stazion${problemi === 1 ? 'e richiede' : 'i richiedono'} attenzione` +
-    (conteggi.offline ? ` · ${conteggi.offline} offline` : '') + '.'
+  if (totale === 0) {
+    sintesi = 'Collega la prima stazione per iniziare a monitorare i tuoi campi.'
+  } else if (conteggi.verde === totale) {
+    sintesi = 'Tutte le stazioni sono operative e le colture sono in salute.'
+  } else {
+    // Mettiamo in un elenco solo i pezzi che servono e li uniamo, es. "1 stazione richiede attenzione · 2 offline."
+    const pezzi = []
+    if (problemi === 0) pezzi.push('Nessuna stazione in allerta')
+    else if (problemi === 1) pezzi.push('1 stazione richiede attenzione')
+    else pezzi.push(`${problemi} stazioni richiedono attenzione`)
+    if (conteggi.offline > 0) pezzi.push(`${conteggi.offline} offline`)
+    if (conteggi.sconosciuto > 0) pezzi.push(`${conteggi.sconosciuto} senza dati`)
+    sintesi = pezzi.join(' · ') + '.'
+  }
 
   // Le carte da mostrare. Il filtro avviene tutto nel browser: le carte le abbiamo già.
   // Una carta passa se supera TUTTI i controlli; un filtro vuoto ('') fa passare tutto.
@@ -324,7 +335,10 @@ function Home({ utente }) {
                 <div className="tutto-ok">
                   <IconaOk dimensione={30} />
                   <strong>Nessun problema rilevato</strong>
-                  <span>Tutti i parametri rientrano nelle soglie delle colture.</span>
+                  {/* Se qualche stazione non ha ancora dati non possiamo dire che "tutti" i parametri vanno bene */}
+                  <span>{conteggi.sconosciuto > 0
+                    ? 'Alcune stazioni non hanno ancora dati da controllare.'
+                    : 'Tutti i parametri rientrano nelle soglie delle colture.'}</span>
                 </div>
               ) : (
                 <ul className="lista-avvisi">

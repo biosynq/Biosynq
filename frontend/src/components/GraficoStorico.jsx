@@ -44,7 +44,7 @@ const grafici = [
   },
   {
     // valori indicativi: la sonda li stima dalla conducibilità, non li misura davvero
-    titolo: 'Nutrienti', unita: 'mg/kg',
+    titolo: 'Nutrienti (indicativi)', unita: 'mg/kg',
     serie: [
       { campo: 'azoto', nome: 'Azoto (N)', colore: '#059669' },
       { campo: 'fosforo', nome: 'Fosforo (P)', colore: '#0ea5e9' },
@@ -260,14 +260,18 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
             )}
 
             {/* Una barra o un'area per ogni serie del grafico scelto. name = il nome nel riquadro e nella legenda.
-                fill=url(#...) usa la sfumatura preparata sopra. connectNulls = unisce i punti anche dove un valore manca */}
+                fill=url(#...) usa la sfumatura preparata sopra.
+                Se un sensore era guasto il valore è null e la linea si INTERROMPE: il buco si deve vedere.
+                dot = un pallino per ogni misura, solo se i punti sono pochi (altrimenti il grafico si riempie):
+                senza, una misura isolata tra due buchi non si vedrebbe */}
             {grafico.serie.map((s) =>
               s.barre ? (
                 <Bar key={s.campo} dataKey={s.campo} name={s.nome} fill={s.colore} radius={[6, 6, 0, 0]} maxBarSize={28} />
               ) : (
                 <Area key={s.campo} type="monotone" dataKey={s.campo} name={s.nome}
                       stroke={s.colore} strokeWidth={2.5} fill={`url(#sfumatura-${s.campo})`}
-                      dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#ffffff' }} connectNulls />
+                      dot={punti.length <= 40 ? { r: 2.5, fill: s.colore, strokeWidth: 0 } : false}
+                      activeDot={{ r: 5, strokeWidth: 2, stroke: '#ffffff' }} />
               ),
             )}
           </ComposedChart>

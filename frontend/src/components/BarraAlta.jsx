@@ -1,5 +1,5 @@
-// Barra in alto (sopra ogni pagina della piattaforma): dove sono, che giorno è,
-// stato della connessione e chi è entrato. Sul telefono ha anche il bottone del menu.
+// Barra in alto (sopra ogni pagina della piattaforma): dove sono, che giorno è
+// e chi è entrato. Sul telefono ha anche il bottone del menu.
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { iniziali } from '../logica/testi.js'
@@ -59,12 +59,6 @@ function BarraAlta({ utente, apriMenu }) {
       </div>
 
       <div className="barra-alta-destra">
-        {/* Scritta fissa: indica che la piattaforma è aperta, NON controlla la connessione in tempo reale */}
-        <span className="pillola-stato" title="Connessione al server attiva">
-          <span className="punto-vivo" />
-          Sistema operativo
-        </span>
-
         <span className="barra-alta-data">
           <IconaCalendario dimensione={16} />
           <span className="data-lunga">{data}</span>

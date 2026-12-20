@@ -204,11 +204,13 @@ button.barra-esci:hover:not(:disabled) {
     width: min(290px, 84vw);
     transform: translateX(-102%);
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-    box-shadow: 20px 0 60px rgba(4, 37, 26, 0.35);
   }
 
+  /* L'ombra solo a menu APERTO: da chiuso la barra è fuori dallo schermo, ma la sua ombra è così larga
+     che si vedrebbe lo stesso sul bordo sinistro della pagina. */
   .barra-laterale.aperta {
     transform: none;
+    box-shadow: 20px 0 60px rgba(4, 37, 26, 0.35);
   }
 
   .menu-chiudi {

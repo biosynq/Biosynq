@@ -43,7 +43,7 @@ function CornicePubblica({ children }) {
             <span className="anteprima-icona"><IconaGoccia dimensione={16} /></span>
             <div>
               <small>Umidità suolo</small>
-              <strong>42%</strong>
+              <strong>25%</strong>
             </div>
             <span className="anteprima-ok"><IconaOk dimensione={14} /> Ideale</span>
           </div>
