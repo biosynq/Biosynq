@@ -219,5 +219,6 @@ ALTER TABLE misure           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE suggerimenti     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colture          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stazioni_colture ENABLE ROW LEVEL SECURITY;
+ALTER TABLE codici_email     ENABLE ROW LEVEL SECURITY;    -- aggiunta il 20/12/2026: senza, con la chiave anon si potevano leggere/scrivere i codici di reset
 
 COMMIT;
