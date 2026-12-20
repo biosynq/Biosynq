@@ -38,6 +38,7 @@ function Conferma() {
     conferma()
   }, [codice])
 
+  // Una faccia della pagina per ogni esito: attesa, ok, scaduto, errore
   if (esito === 'attesa') {
     return (
       <CornicePubblica>

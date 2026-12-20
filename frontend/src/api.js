@@ -172,6 +172,13 @@ export function attivaStazione(id, dati) {
   })
 }
 
+// POST /api/v1/stazioni/{id}/misura-ora → chiede alla stazione una lettura immediata.
+// 204 = richiesta in coda (la misura arriva dopo, entro un minuto circa);
+// 409 = stazione offline, 429 = finite le letture di oggi.
+export function misuraOra(id) {
+  return richiesta(`/api/v1/stazioni/${id}/misura-ora`, { method: 'POST' })
+}
+
 // GET /api/v1/colture → tutte le colture con le soglie (uguali per tutti gli utenti).
 // Servono per le caselle della pagina di modifica.
 export function caricaColture() {

@@ -1,4 +1,6 @@
-// PROFILO: scheda account e chiave per collegare le stazioni. Logica invariata.
+// PROFILO: dati dell'utente, chiave per collegare le stazioni (Copia e Genera nuova) e piano.
+// NON chiede il profilo al backend: lo ha già App (GET /api/v1/auth/me all'apertura del sito)
+// e ce lo passa come prop. L'unica richiesta parte da "Genera una nuova chiave".
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { rigeneraChiave } from '../api.js'
@@ -6,7 +8,9 @@ import { iniziali } from '../logica/testi.js'
 import { IconaChiave, IconaCopia, IconaOk, IconaProfilo, IconaScudo, IconaCalendario, IconaAllarme, IconaFoglia, IconaStazione, IconaCampi, IconaAi } from '../components/Icone.jsx'
 import './Profilo.css'
 
+// setUtente = per aggiornare App con il profilo che contiene la chiave nuova
 function Profilo({ utente, setUtente }) {
+  // copiata = true per 2 secondi dopo "Copia"; inInvio = true mentre il backend genera la chiave
   const [copiata, setCopiata] = useState(false)
   const [inInvio, setInInvio] = useState(false)
   const [errore, setErrore] = useState('')
@@ -14,8 +18,10 @@ function Profilo({ utente, setUtente }) {
 
   async function copia() {
     try {
+      // navigator.clipboard = gli "appunti" del computer (come Cmd+C). Funziona solo su localhost o su https.
       await navigator.clipboard.writeText(utente.chiaveUtenteStazioni)
       setCopiata(true)
+      // Tra 2000 millisecondi la scritta torna "Copia"
       setTimeout(() => setCopiata(false), 2000)
     } catch {
       setErrore('Copia non riuscita: seleziona la chiave e copiala a mano')
@@ -23,10 +29,12 @@ function Profilo({ utente, setUtente }) {
   }
 
   async function generaNuova() {
+    // window.confirm = finestra con OK / Annulla: con Annulla ci fermiamo qui
     if (!window.confirm('Vuoi davvero generare una nuova chiave? Quella vecchia non servirà più per collegare stazioni nuove.')) return
     setErrore('')
     setInInvio(true)
     try {
+      // Il backend risponde col profilo aggiornato: App lo riceve e questa pagina si ridisegna con la chiave nuova
       setUtente(await rigeneraChiave())
     } catch (e) {
       if (e.stato === 401) vaiA('/login')
@@ -36,6 +44,7 @@ function Profilo({ utente, setUtente }) {
     }
   }
 
+  // dateStyle 'long' = "2 dicembre 2026"
   const iscritto = new Date(utente.dataCreazione).toLocaleDateString('it-IT', { dateStyle: 'long' })
 
   return (
@@ -57,6 +66,7 @@ function Profilo({ utente, setUtente }) {
           <p>{utente.email}</p>
           <span className="badge badge-verde">Account attivo</span>
 
+          {/* <dl> = elenco di coppie "nome → valore": <dt> è il nome, <dd> il valore */}
           <dl className="profilo-dati">
             <div><dt><IconaProfilo dimensione={15} /> Nome</dt><dd>{utente.nomeUtente}</dd></div>
             <div><dt><IconaCalendario dimensione={15} /> Iscritto dal</dt><dd>{iscritto}</dd></div>
@@ -74,6 +84,7 @@ function Profilo({ utente, setUtente }) {
           </div>
 
           <div className="chiave">
+            {/* <code> = caratteri tutti larghi uguali: la chiave si legge meglio */}
             <code>{utente.chiaveUtenteStazioni}</code>
             <button type="button" onClick={copia}>
               {copiata ? <><IconaOk dimensione={16} /> Copiata</> : <><IconaCopia dimensione={16} /> Copia</>}

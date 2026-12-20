@@ -53,6 +53,7 @@ export function tempoFa(orarioUtc) {
   if (!orarioUtc) {
     return 'mai'
   }
+  // Differenza tra adesso e quell'orario, in millisecondi; diviso 60000 = minuti interi (floor taglia i decimali)
   const minuti = Math.floor((Date.now() - new Date(orarioUtc)) / 60000)
   if (minuti < 1) return 'adesso'
   if (minuti < 60) return `${minuti} min fa`
@@ -64,12 +65,14 @@ export function tempoFa(orarioUtc) {
 // Le iniziali di un nome per l'avatar, es. "Mario Rossi" → "MR", "gabriele" → "GA".
 export function iniziali(nome) {
   if (!nome) return '?'
+  // split(/\s+/) = taglia dove ci sono uno o più spazi: "Mario  Rossi" → ["Mario", "Rossi"]
   const parole = nome.trim().split(/\s+/)
   const testo = parole.length > 1 ? parole[0][0] + parole[1][0] : nome.slice(0, 2)
   return testo.toUpperCase()
 }
 
 // Lo stato di una carta come lo vede l'utente: se è offline vince il grigio.
+// Dal backend arriva in maiuscolo ("GIALLO"); classi CSS ed etichette sono in minuscolo.
 export function statoDi(carta) {
   return carta.offline ? 'offline' : carta.stato.toLowerCase()
 }

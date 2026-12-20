@@ -8,7 +8,9 @@ import CornicePubblica from '../components/CornicePubblica.jsx'
 import Logo from '../components/Logo.jsx'
 import { IconaAllarme, IconaOk } from '../components/Icone.jsx'
 
-// Forza della password, solo come aiuto visivo (il vincolo vero resta "almeno 8 caratteri")
+// Forza della password, solo come aiuto visivo (il vincolo vero resta "almeno 8 caratteri").
+// Un punto per ogni regola rispettata: 8 caratteri, 12 caratteri, maiuscole e minuscole, numeri e simboli.
+// /[A-Z]/.test(password) = "c'è almeno una lettera maiuscola?"; \d = una cifra; [^A-Za-z0-9] = né lettera né cifra.
 function forza(password) {
   let punti = 0
   if (password.length >= 8) punti++
@@ -17,9 +19,11 @@ function forza(password) {
   if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) punti++
   return punti   // 0..4
 }
+// La scritta per ogni punteggio: testiForza[0] = 'Troppo corta', testiForza[4] = 'Ottima'
 const testiForza = ['Troppo corta', 'Sufficiente', 'Buona', 'Forte', 'Ottima']
 
 function Registrazione() {
+  // Cosa ha scritto l'utente nelle tre caselle
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -29,6 +33,7 @@ function Registrazione() {
   const [registrato, setRegistrato] = useState(false)
 
   async function invia(evento) {
+    // Il modulo non deve ricaricare la pagina (come nel Login)
     evento.preventDefault()
     setErrore('')
     setInInvio(true)
@@ -36,6 +41,7 @@ function Registrazione() {
       await registrazione(nome, email, password)
       setRegistrato(true)   // il backend ha già mandato l'email con il link
     } catch (e) {
+      // 409 = email già usata; 400 = dati non validi (di rado: il browser controlla già i campi)
       if (e.stato === 409) setErrore('Esiste già un account con questa email')
       else if (e.stato === 400) setErrore('Dati non validi: controlla email e password (almeno 8 caratteri)')
       else setErrore(e.message)
@@ -44,6 +50,7 @@ function Registrazione() {
     }
   }
 
+  // Ricalcolata a ogni lettera scritta, perché a ogni lettera la pagina si ridisegna
   const punti = forza(password)
   // Seconda faccia della pagina, dopo la registrazione
   if (registrato) {
@@ -84,10 +91,13 @@ function Registrazione() {
                  value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
 
+        {/* Stessi limiti del backend (da 8 a 72 caratteri): il browser blocca l'invio e avvisa da solo.
+            autoComplete="new-password" = il browser capisce che è una password NUOVA e può proporne una robusta. */}
         <div className="campo-modulo">
           <label htmlFor="password">Password</label>
           <input id="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72}
                  placeholder="Almeno 8 caratteri" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {/* L'indicatore compare solo dopo la prima lettera; si colora una barretta per ogni punto */}
           {password && (
             <div className={`forza forza-${punti}`}>
               <span className="forza-barre">{[1, 2, 3, 4].map((n) => <span key={n} className={n <= punti ? 'piena' : ''} />)}</span>

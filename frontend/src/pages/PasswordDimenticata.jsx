@@ -16,6 +16,7 @@ function PasswordDimenticata() {
     evento.preventDefault()
     setStato('invio')
     try {
+      // Il backend manda l'email con il link; se non ci riesce finiamo nel catch
       await passwordDimenticata(email)
       setStato('inviata')
     } catch {

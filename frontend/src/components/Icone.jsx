@@ -1,8 +1,18 @@
 // Icone della piattaforma: piccoli SVG a linea, tutti con lo stesso stile
 // (tratto 1.8, angoli arrotondati, colore = currentColor, cioè quello del testo intorno).
 // Così si colorano col CSS come se fossero testo, senza librerie esterne.
+//
+// Come si usano: <IconaGoccia dimensione={18} />
+//
+// Come si legge un disegno SVG (viewBox 24×24 = il foglio è largo e alto 24):
+//   <rect>   = rettangolo, <circle> = cerchio
+//   <path d="..."> = una linea descritta con comandi: M = vai a, L o l = linea fino a,
+//   H/h e V/v = linea orizzontale e verticale, A/a = arco, C/c = curva, Z = chiudi la forma.
+//   Maiuscolo = coordinate del foglio, minuscolo = spostamento rispetto al punto attuale.
 
 // Il "guscio" comune: ogni icona passa solo il disegno (children).
+// ...resto = tutte le altre proprietà ricevute (es. className), girate così come sono al tag <svg>.
+// aria-hidden: i lettori di schermo la saltano, perché accanto c'è sempre una scritta.
 function Icona({ children, dimensione = 20, ...resto }) {
   return (
     <svg
@@ -22,6 +32,8 @@ function Icona({ children, dimensione = 20, ...resto }) {
   )
 }
 
+// Da qui in poi, un'icona per funzione. (p) = le proprietà ricevute, es. { dimensione: 18 }:
+// {...p} le passa tutte al guscio, che le usa per la grandezza.
 export const IconaPanoramica = (p) => (
   <Icona {...p}>
     <rect x="3" y="3" width="7" height="9" rx="2" />

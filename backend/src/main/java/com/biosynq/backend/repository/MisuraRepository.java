@@ -23,6 +23,11 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
     // su cui si verifica che l'allerta (GIALLO o ROSSO) duri da almeno 3 letture uguali o peggiorative.
     List<Misura> findTop2ByIdStazioneAndDataRicezioneBeforeOrderByDataRicezioneDesc(Long idStazione, OffsetDateTime dataRicezione);
 
+    // Quante letture "Misura ora" ha mandato la stazione DOPO un certo istante (es. da mezzanotte).
+    // SELECT COUNT(*) FROM misure WHERE id_stazione = ? AND forzata = true AND data_ricezione > ?
+    // Serve al limite giornaliero del piano (max_letture_forzate).
+    long countByIdStazioneAndForzataTrueAndDataRicezioneAfter(Long idStazione, OffsetDateTime da);
+
     // Somma degli scatti del pluviometro ricevuti DOPO un certo istante (es. "24 ore fa").
     // I mm si calcolano poi nel service: scatti × mm_per_scatto della stazione.
     // Con il nome del metodo non si può fare una SOMMA, quindi la query la scriviamo noi con @Query.

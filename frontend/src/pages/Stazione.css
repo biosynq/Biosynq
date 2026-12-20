@@ -374,3 +374,25 @@
 .scheda-tecnica .ok { color: var(--smeraldo-700); }
 .scheda-tecnica .ko { color: #b91c1c; }
 .scheda-tecnica .tenue { color: var(--testo-3); font-weight: 500; }
+
+/* ----- Bottone "Misura ora", accanto a "Modifica" ----- */
+.stazione-testa .pagina-azioni {
+  align-items: flex-start;      /* se sotto "Misura ora" compare la nota, "Modifica" resta in alto */
+}
+
+.misura-ora {
+  display: grid;
+  gap: 6px;
+  max-width: 200px;
+}
+
+.misura-ora-nota {
+  font-size: 0.76rem;
+  color: var(--testo-3);
+}
+
+/* La rotella è bianca (nata per il bottone verde dell'AI): su questo bottone chiaro va scurita */
+.misura-ora .rotella {
+  border-color: var(--linea-forte);
+  border-top-color: var(--smeraldo-600);
+}

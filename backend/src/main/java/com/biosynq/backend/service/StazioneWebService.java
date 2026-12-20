@@ -233,6 +233,37 @@ public class StazioneWebService {
         };
     }
 
+    // "MISURA ORA": l'utente chiede una lettura immediata dei sensori.
+    // Il server non può chiamare la stazione: accende solo un "promemoria" nel database
+    // (lettura_forzata_richiesta). Al prossimo heartbeat, entro circa 60 secondi, aggiornaContattoERispondi
+    // (StazioneService, di Gabri) consegna il comando forza_lettura e spegne il promemoria.
+    public void misuraOra(String email, Long idStazione) {
+        Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
+
+        // 409 = la richiesta è giusta, ma la stazione adesso non può eseguirla.
+        if (!"ATTIVA".equals(stazione.getStatoRegistrazione()) || eOffline(stazione)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "la stazione non è collegata");
+        }
+
+        // Richiesta già in coda (es. due clic, o due schede aperte): basta quella, non serve ripeterla.
+        if (Boolean.TRUE.equals(stazione.getLetturaForzataRichiesta())) {
+            return;
+        }
+
+        // LIMITE DEL PIANO: quante letture forzate sono già ARRIVATE oggi (da mezzanotte, ora italiana).
+        // Contiamo quelle arrivate e non i clic: se la stazione non risponde, la richiesta non è consumata.
+        OffsetDateTime inizioGiornata = LocalDate.now(ROMA).atStartOfDay(ROMA).toOffsetDateTime();
+        long fatteOggi = misuraRepository
+                .countByIdStazioneAndForzataTrueAndDataRicezioneAfter(idStazione, inizioGiornata);
+        if (fatteOggi >= pianoService.pianoAttivo(stazione.getIdUtente()).getMaxLettureForzate()) {
+            // 429 Too Many Requests, come per i consigli dell'AI
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "limite giornaliero di letture raggiunto");
+        }
+
+        stazione.setLetturaForzataRichiesta(true);
+        stazioneRepository.save(stazione);
+    }
+
     // LIMITE DEL PIANO (C11): l'utente può attivare un'altra stazione? Se no → 403.
     // Free = 1 stazione, Pro = 10. Contano solo quelle già attivate (non le IN_ATTESA, vedi StazioneRepository).
     // Pubblico perché lo chiama l'attivazione ("Aggiungi stazione"), che sta in AttivazioneStazioneService di Gabri:

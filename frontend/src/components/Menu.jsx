@@ -12,6 +12,8 @@ import './Menu.css'
 
 // Le voci del menu, divise in gruppi. end = "/" è attivo SOLO sulla panoramica, non su ogni pagina.
 const gruppi = [
+  // a = indirizzo, testo = scritta, Icona = il componente da disegnare accanto.
+  // Aggiungere una voce al menu = aggiungere una riga qui.
   {
     titolo: 'Monitoraggio',
     voci: [
@@ -32,19 +34,27 @@ const gruppi = [
   },
 ]
 
+// utente    = il profilo di chi è entrato
+// setUtente = la funzione di App per cambiarlo (serve all'uscita)
+// aperto / setAperto = la barra è aperta sul telefono? (lo stato lo tiene App)
 function Menu({ utente, setUtente, aperto, setAperto }) {
+  // Per cambiare pagina da codice. Funziona perché Menu sta DENTRO <BrowserRouter> (vedi App.jsx).
   const vaiA = useNavigate()
 
+  // Chiude la barra: la usano lo sfondo scuro, la X e ogni voce del menu.
   function chiudi() {
     setAperto(false)
   }
 
   async function esci() {
     try {
+      // Il backend butta la sessione: il cookie non vale più.
       await logout()
     } catch {
-      // Server spento: l'utente vuole uscire lo stesso
+      // Server spento o internet assente: la sessione sul server non la possiamo cancellare,
+      // ma l'utente vuole uscire lo stesso, quindi l'errore lo ignoriamo.
     } finally {
+      // finally = eseguito in ogni caso: il sito dimentica l'utente e va al login.
       setUtente(null)
       vaiA('/login')
     }
@@ -55,6 +65,7 @@ function Menu({ utente, setUtente, aperto, setAperto }) {
       {/* Sfondo scuro dietro la barra (solo telefono, solo se aperta) */}
       {aperto && <div className="menu-sfondo" onClick={chiudi} />}
 
+      {/* La classe "aperta" fa entrare la barra nello schermo del telefono (l'animazione è in Menu.css) */}
       <aside className={aperto ? 'barra-laterale aperta' : 'barra-laterale'}>
         <div className="barra-logo">
           <NavLink to="/" onClick={chiudi} className="barra-logo-link">
@@ -66,6 +77,7 @@ function Menu({ utente, setUtente, aperto, setAperto }) {
         </div>
 
         <nav className="barra-nav">
+          {/* Due .map() uno dentro l'altro: per ogni gruppo il titolo, e per ogni gruppo le sue voci */}
           {gruppi.map((g) => (
             <div key={g.titolo} className="barra-gruppo">
               <span className="barra-gruppo-titolo">{g.titolo}</span>
@@ -83,6 +95,7 @@ function Menu({ utente, setUtente, aperto, setAperto }) {
         {/* Decorazione: foglie stilizzate in trasparenza sul fondo della barra */}
         <div className="barra-decoro" aria-hidden="true" />
 
+        {/* In fondo: iniziali, nome, email e bottone per uscire */}
         <div className="barra-utente">
           <span className="avatar">{iniziali(utente.nomeUtente)}</span>
           <div className="barra-utente-testo">

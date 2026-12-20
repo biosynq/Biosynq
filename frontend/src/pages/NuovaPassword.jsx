@@ -8,9 +8,11 @@ import { Link, useSearchParams } from 'react-router'
 import { nuovaPassword } from '../api.js'
 
 function NuovaPassword() {
+  // Il codice segreto sta nell'indirizzo, dopo ?codice= (useSearchParams legge quella parte)
   const [parametri] = useSearchParams()
   const codice = parametri.get('codice')
 
+  // Le due caselle, il messaggio di errore e inInvio (bottone spento mentre aspettiamo il backend)
   const [password, setPassword] = useState('')
   const [ripeti, setRipeti] = useState('')
   const [errore, setErrore] = useState('')

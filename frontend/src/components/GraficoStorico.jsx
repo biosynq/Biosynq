@@ -14,8 +14,7 @@ import './GraficoStorico.css'
 
 // ELENCO DEI GRAFICI: uno per scheda. Aggiungere un grafico = aggiungere un oggetto qui.
 //   serie  = le linee (o barre) da disegnare: "campo" è il nome del campo nel JSON del backend
-//   soglie = (facoltativo) come leggere min e max dalla coltura → linee tratteggiate
-// Palette della piattaforma: verdi, azzurri e acqua (l'ambra solo per la temperatura dell'aria)
+//   soglie = (facoltativo) come leggere min e max dalla coltura → fascia verde della zona ideale
 const grafici = [
   {
     titolo: 'Umidità suolo', unita: '%',
@@ -44,6 +43,7 @@ const grafici = [
     soglie: (c) => [c.phMin, c.phMax],
   },
   {
+    // valori indicativi: la sonda li stima dalla conducibilità, non li misura davvero
     titolo: 'Nutrienti', unita: 'mg/kg',
     serie: [
       { campo: 'azoto', nome: 'Azoto (N)', colore: '#059669' },
@@ -77,18 +77,17 @@ function giorno(orarioUtc) {
   })
 }
 
-// sogliaComune (le linee tratteggiate con più colture) ora sta in logica/soglie.js,
-// perché la usano anche i tachimetri.
-
 // giorniStorico = quanti giorni permette il piano (undefined = non lo sappiamo: non spegniamo niente)
 // nomeStazione = serve solo al nome del file CSV
-function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
+// ultimaRicezione = orario dell'ultima misura: se cambia ("Misura ora") il grafico richiede i punti
+function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ultimaRicezione }) {
+  // I punti del grafico: null = non ancora arrivati, [] = nessuna misura nel periodo
   const [punti, setPunti] = useState(null)
   const [errore, setErrore] = useState('')
   const [periodo, setPeriodo] = useState('24h')   // quale bottone del periodo è scelto
   const [scheda, setScheda] = useState(0)         // quale grafico: posizione nell'array "grafici"
 
-  // Come prima, ma ora tra le dipendenze c'è anche "periodo":
+  // Chiede i punti al backend. Tra le dipendenze c'è "periodo":
   // quando l'utente clicca "7 giorni", setPeriodo cambia periodo → React riesegue questa funzione.
   useEffect(() => {
     // Se l'utente clicca due bottoni in fretta partono due richieste: la risposta della PRIMA
@@ -113,7 +112,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
     return () => {
       annullata = true
     }
-  }, [idStazione, periodo]) //chiede i dati al backend quando cambia il periodo o la stazione
+  }, [idStazione, periodo, ultimaRicezione]) //chiede i dati al backend quando cambia il periodo, la stazione o arriva una misura nuova
 
   // Clic su un bottone del periodo.
   function cambiaPeriodo(valore) {
@@ -162,7 +161,8 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
           </p>
         </div>
         <div className="grafico-comandi">
-          {/* Periodi: controllo segmentato. Un periodo fuori dal piano è "bloccato" (sbiadito, con il
+          {/* Periodi: tre bottoni uniti. Object.entries trasforma l'oggetto in coppie: [['24h', '24 ore'], ...].
+              Un periodo fuori dal piano è "bloccato" (sbiadito, con il
               title "Passa al piano Pro"); niente disabled, così il browser mostra comunque il title. */}
           <div className="segmentato" role="group" aria-label="Periodo">
             {Object.entries(periodi).map(([valore, testo]) => (
@@ -192,7 +192,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
         </div>
       </div>
 
-      {/* Schede: un grafico per parametro */}
+      {/* Schede: un bottone per grafico. i = posizione nell'array (0, 1, 2...), "scelto" evidenzia quello attivo */}
       <div className="grafico-schede" role="tablist">
         {grafici.map((g, i) => (
           <button type="button" role="tab" aria-selected={i === scheda} key={g.titolo}
@@ -202,6 +202,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
         ))}
       </div>
 
+      {/* Tre casi prima del grafico: errore, caricamento (rettangolo grigio), nessun dato */}
       {errore && <p className="messaggio-errore">{errore}</p>}
       {!errore && punti === null && <div className="scheletro" style={{ height: 300 }} />}
       {!errore && punti !== null && punti.length === 0 && (
@@ -221,6 +222,8 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
               ))}
             </defs>
 
+            {/* La griglia di sfondo, l'asse delle date, l'asse dei valori e il riquadro che compare col mouse.
+                allowDecimals: per le barre solo tacche intere (0, 1, 2 mm) */}
             <CartesianGrid strokeDasharray="4 6" vertical={false} stroke="#e6ede9" />
             <XAxis dataKey="orario" tickFormatter={formatoAsse} tickMargin={10}
                    axisLine={false} tickLine={false} tick={{ fill: '#83948c', fontSize: 12 }} minTickGap={24} />
@@ -236,9 +239,11 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
               }}
               cursor={{ stroke: '#a7f3d0', strokeWidth: 2 }}
             />
+            {/* La legenda (i nomi colorati) serve solo se ci sono più linee */}
             {grafico.serie.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 8 }} />}
 
-            {/* Zona ideale della coltura: fascia verde chiara tra minimo e massimo */}
+            {/* Zona ideale della coltura: fascia verde chiara con due linee tratteggiate su minimo e massimo.
+                ifOverflow="extendDomain" = allarga l'asse se serve, così si vede sempre */}
             {soglia && (
               <ReferenceArea y1={soglia.min} y2={soglia.max} fill="#10b981" fillOpacity={0.07}
                              ifOverflow="extendDomain" />
@@ -254,6 +259,8 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico }) {
                              ifOverflow="extendDomain" />
             )}
 
+            {/* Una barra o un'area per ogni serie del grafico scelto. name = il nome nel riquadro e nella legenda.
+                fill=url(#...) usa la sfumatura preparata sopra. connectNulls = unisce i punti anche dove un valore manca */}
             {grafico.serie.map((s) =>
               s.barre ? (
                 <Bar key={s.campo} dataKey={s.campo} name={s.nome} fill={s.colore} radius={[6, 6, 0, 0]} maxBarSize={28} />

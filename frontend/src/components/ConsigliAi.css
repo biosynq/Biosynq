@@ -195,6 +195,97 @@
   color: var(--testo-3);
 }
 
+/* ----- Consigli precedenti (ultimi 7 giorni) ----- */
+.consigli-precedenti {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linea);
+}
+
+.consigli-precedenti h3 {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+/* Il numero di consigli accanto al titolo */
+.consigli-precedenti h3 span {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--testo-3);
+}
+
+/* Se sono tanti l'elenco scorre al suo interno, invece di allungare la pagina */
+.consigli-precedenti ul {
+  display: grid;
+  gap: 8px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.precedente {
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+/* La riga sempre visibile */
+.precedente summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;            /* toglie il triangolino del browser: usiamo la nostra freccia */
+}
+
+.precedente summary::-webkit-details-marker {
+  display: none;               /* lo stesso, per Safari */
+}
+
+.precedente summary > svg {
+  flex: none;
+  color: var(--testo-3);
+  transition: transform 0.2s;
+}
+
+/* [open] = il <details> è aperto: la freccia punta in basso */
+.precedente[open] summary > svg {
+  transform: rotate(90deg);
+}
+
+.precedente-testo {
+  flex: 1;
+  min-width: 0;                /* permette al titolo di andare a capo invece di uscire dal riquadro */
+}
+
+.precedente-testo strong {
+  display: block;
+  font-size: 0.84rem;
+}
+
+.precedente-testo span {
+  font-size: 0.74rem;
+  color: var(--testo-3);
+}
+
+.precedente .consiglio-urgenza {
+  flex: none;
+  font-size: 0.7rem;
+}
+
+/* Il contenuto che compare al clic */
+.precedente .consiglio-testo {
+  padding: 0 12px 12px;
+}
+
+.precedente .consiglio-dati {
+  margin: 0 12px 12px;
+}
+
 /* Rotella di caricamento nel bottone */
 .rotella {
   width: 16px;

@@ -1,4 +1,5 @@
-// DETTAGLIO STAZIONE: la "scheda clinica" di un punto di misura.
+// DETTAGLIO di UNA stazione (es. /stazione/2): la "scheda clinica" di un punto di misura.
+// I dati arrivano dal backend: GET /api/v1/stazioni/{id} (vedi DettaglioStazioneDto).
 // In alto chi è e come sta; a sinistra parametri, storico, nutrienti e colture;
 // a destra consigli dell'AI e scheda tecnica (sensori, segnale, posizione).
 import { useEffect, useState } from 'react'
@@ -9,6 +10,7 @@ import { sogliaComune } from '../logica/soglie.js'
 import Tachimetro from '../components/Tachimetro.jsx'
 import GraficoStorico from '../components/GraficoStorico.jsx'
 import ConsigliAi from '../components/ConsigliAi.jsx'
+import MisuraOra from '../components/MisuraOra.jsx'
 import {
   IconaIndietro, IconaStazione, IconaMatita, IconaGoccia, IconaTermometro, IconaPh, IconaPioggia,
   IconaVento, IconaFulmine, IconaAllarme, IconaOffline, IconaFoglia, IconaPosizione, IconaOrologio,
@@ -16,7 +18,8 @@ import {
 } from '../components/Icone.jsx'
 import './Stazione.css'
 
-// Qualità del segnale Wi-Fi a partire dai dBm (più vicino a 0 = meglio)
+// Qualità del segnale Wi-Fi a partire dai dBm: sono numeri negativi, più vicini a 0 = segnale migliore
+// (-50 ottimo, -85 debole). I return sono in ordine: vale il primo che corrisponde.
 function qualitaSegnale(rssi) {
   if (rssi === null || rssi === undefined) return null
   if (rssi >= -60) return 'Ottimo'
@@ -27,12 +30,16 @@ function qualitaSegnale(rssi) {
 
 // utente = il profilo che arriva da App (serve solo a passare il piano ai grafici)
 function Stazione({ utente }) {
+  // useParams legge le parti variabili dell'indirizzo: per /stazione/2 → { id: '2' }
   const { id } = useParams()
+  // Il JSON ricevuto: { carta, colture }. null = non è ancora arrivato.
   const [dettaglio, setDettaglio] = useState(null)
+  // true se il backend ha risposto 404 (stazione inesistente o di un altro utente)
   const [nonTrovata, setNonTrovata] = useState(false)
   const [errore, setErrore] = useState('')
   const vaiA = useNavigate()
 
+  // Tra le dipendenze c'è anche id: passando da /stazione/2 a /stazione/3 la richiesta riparte.
   useEffect(() => {
     async function carica() {
       try {
@@ -46,6 +53,7 @@ function Stazione({ utente }) {
     carica()
   }, [id, vaiA])
 
+  // Return anticipati, uno per situazione: non trovata, errore, caricamento
   if (nonTrovata) {
     return (
       <div className="pannello vuoto">
@@ -78,12 +86,15 @@ function Stazione({ utente }) {
     )
   }
 
+  // Da qui in poi i dati ci sono. Variabili di comodo per scrivere meno nel JSX.
   const carta = dettaglio.carta
+  // null se la stazione non ha ancora mandato misure
   const misura = carta.ultimaMisura
   const stato = statoDi(carta)
   const colture = dettaglio.colture
 
-  // I 3 parametri con tachimetro (hanno soglie nelle colture)
+  // I 3 parametri con tachimetro: sono gli unici con un minimo e un massimo nelle colture.
+  // sogliaComune = la zona che va bene per TUTTE le colture della stazione (la stessa dei grafici).
   const tachimetri = misura === null ? [] : [
     { nome: 'Umidità suolo', valore: misura.umiditaSuolo, unita: '%', Icona: IconaGoccia,
       soglia: sogliaComune(colture, (c) => [c.umidSuoloMin, c.umidSuoloMax]) },
@@ -102,15 +113,18 @@ function Stazione({ utente }) {
       nota: carta.staPiovendo ? 'Sta piovendo' : null },
   ]
 
-  // Nutrienti: barre orizzontali, scala sul valore più alto
+  // Nutrienti: sono valori INDICATIVI, la sonda li stima dalla conducibilità e non li misura davvero.
+  // Barre orizzontali: la più lunga è quella del valore più alto, le altre in proporzione.
   const nutrienti = misura === null ? [] : [
     { nome: 'Azoto', sigla: 'N', v: misura.azoto, classe: 'n' },
     { nome: 'Fosforo', sigla: 'P', v: misura.fosforo, classe: 'p' },
     { nome: 'Potassio', sigla: 'K', v: misura.potassio, classe: 'k' },
   ]
+  // × 1.15 lascia un po' di spazio vuoto in fondo alla barra più lunga; il 1 iniziale evita di dividere per zero
   const scalaNutrienti = Math.max(1, ...nutrienti.map((n) => n.v ?? 0)) * 1.15
 
-  // Avvisi sotto l'intestazione
+  // Avvisi sotto l'intestazione: offline, motivo del colore, sensori guasti (FE-10).
+  // === false e non !misura.dhtOk: se l'informazione manca (null) non vogliamo dire "guasto".
   const avvisi = []
   if (carta.offline) avvisi.push({ tono: 'grigio', Icona: IconaOffline, testo: testoOffline(carta.ultimoContatto) })
   else if (carta.causaStato) avvisi.push({ tono: stato === 'rosso' ? 'rosso' : 'giallo', Icona: IconaAllarme, testo: carta.causaStato })
@@ -146,9 +160,14 @@ function Stazione({ utente }) {
             </div>
           </div>
         </div>
-        <button type="button" onClick={() => vaiA(`/stazione/${id}/modifica`)}>
-          <IconaMatita dimensione={17} /> Modifica
-        </button>
+        <div className="pagina-azioni">
+          {/* alArrivo={setDettaglio}: quando arriva la misura nuova, la pagina mostra i valori aggiornati */}
+          <MisuraOra idStazione={id} offline={carta.offline}
+                     ultimaRicezione={misura?.dataRicezione} alArrivo={setDettaglio} />
+          <button type="button" onClick={() => vaiA(`/stazione/${id}/modifica`)}>
+            <IconaMatita dimensione={17} /> Modifica
+          </button>
+        </div>
       </section>
 
       {avvisi.length > 0 && (
@@ -177,6 +196,7 @@ function Stazione({ utente }) {
                 </div>
               </div>
               <div className="stazione-tachimetri">
+                {/* {...t} passa in una volta nome, valore, unita, soglia e Icona. spento = stazione offline → tutto grigio */}
                 {tachimetri.map((t) => (
                   <Tachimetro key={t.nome} {...t} spento={carta.offline} />
                 ))}
@@ -197,11 +217,15 @@ function Stazione({ utente }) {
             </section>
           )}
 
+          {/* Il grafico chiede da solo le misure al backend. Le colture gli servono per la zona ideale,
+              giorniStorico per bloccare i periodi non inclusi nel piano, ultimaRicezione per aggiornarsi dopo "Misura ora".
+              ?. = se utente o piano non ci sono, vale undefined invece di dare errore. */}
           <GraficoStorico
             idStazione={id}
             nomeStazione={carta.nome}
             colture={colture}
             giorniStorico={utente?.piano?.giorniStorico}
+            ultimaRicezione={misura?.dataRicezione}
           />
 
           <div className="stazione-coppia">
@@ -241,6 +265,7 @@ function Stazione({ utente }) {
               </div>
               <ul className="colture">
                 {colture.map((c) => {
+                  // Ogni coltura ha il suo stato, calcolato dal backend sull'ultima misura
                   const s = c.stato.toLowerCase()
                   return (
                     <li key={c.coltura.idColtura} className={`coltura coltura-${s}`}>
@@ -264,6 +289,7 @@ function Stazione({ utente }) {
 
         {/* ===== COLONNA LATERALE ===== */}
         <aside className="stazione-lato">
+          {/* Anche i consigli li chiede da solo. Con la stazione offline il bottone per chiederne uno è spento */}
           <ConsigliAi idStazione={id} offline={carta.offline} />
 
           <section className="pannello scheda-tecnica">

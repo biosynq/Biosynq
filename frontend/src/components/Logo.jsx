@@ -1,6 +1,6 @@
-// Logo di prova di BIOSYNQ: una foglia con le nervature che finiscono in "nodi",
+// Logo di BIOSYNQ: una foglia con le nervature che finiscono in "nodi",
 // come i collegamenti di un circuito (bio + synq = natura + dati sincronizzati).
-// È un SVG scritto a mano: nessuna immagine da scaricare, si colora e ridimensiona col CSS.
+// È un disegno SVG: nessuna immagine da scaricare, e resta nitido a ogni grandezza.
 import './Logo.css'
 
 // Solo il simbolo (il quadratino con la foglia). dimensione = lato in pixel.
@@ -13,6 +13,7 @@ export function SimboloLogo({ dimensione = 40 }) {
       viewBox="0 0 48 48"
       aria-hidden="true"
     >
+      {/* <defs> = cose preparate ma non ancora disegnate. Qui due sfumature, usate sotto con url(#nome) */}
       <defs>
         {/* Gradiente di sfondo: verde bosco → smeraldo → azzurro */}
         <linearGradient id="logo-sfondo" x1="0" y1="0" x2="1" y2="1">
@@ -27,6 +28,7 @@ export function SimboloLogo({ dimensione = 40 }) {
         </linearGradient>
       </defs>
 
+      {/* Il quadrato di sfondo; rx = quanto sono arrotondati gli angoli */}
       <rect width="48" height="48" rx="13" fill="url(#logo-sfondo)" />
       {/* Riflesso morbido in alto a sinistra: dà profondità */}
       <path d="M0 13 A13 13 0 0 1 13 0 H35 A13 13 0 0 1 48 13 V20 C30 14 18 22 0 28 Z" fill="#ffffff" opacity="0.08" />
@@ -50,6 +52,7 @@ export function SimboloLogo({ dimensione = 40 }) {
 }
 
 // Simbolo + scritta. chiaro = scritta bianca (per gli sfondi scuri, es. barra laterale).
+// "= false", "= 40", "= true" sono i valori usati se la pagina non passa quella proprietà.
 function Logo({ chiaro = false, dimensione = 40, sottotitolo = true }) {
   return (
     <div className={chiaro ? 'logo logo-chiaro' : 'logo'}>

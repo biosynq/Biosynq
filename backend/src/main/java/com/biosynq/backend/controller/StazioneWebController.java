@@ -7,11 +7,14 @@ import com.biosynq.backend.dto.PuntoGraficoDto;
 import com.biosynq.backend.dto.RichiesteAiDto;
 import com.biosynq.backend.service.StazioneWebService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
@@ -63,6 +66,15 @@ public class StazioneWebController {
                                         @RequestParam(defaultValue = "24h") String periodo,
                                         Principal principal) {
         return stazioneWebService.misure(principal.getName(), id, periodo);
+    }
+
+    // POST /api/v1/stazioni/2/misura-ora → bottone "Misura ora".
+    // 204 = richiesta messa in coda: la misura NON c'è ancora, arriva quando la stazione si fa sentire (~60 s).
+    // 404 = non è tua, 409 = stazione offline o non attiva, 429 = finite le letture di oggi.
+    @PostMapping("/api/v1/stazioni/{id}/misura-ora")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void misuraOra(@PathVariable Long id, Principal principal) {
+        stazioneWebService.misuraOra(principal.getName(), id);
     }
 
     // GET /api/v1/stazioni/2/richieste-ai → { "rimaste": 2, "limite": 3 }

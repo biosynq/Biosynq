@@ -1,15 +1,19 @@
-// MAPPA: tutte le stazioni sulla cartina, con un elenco laterale, e sotto i pallini i campi
+// MAPPA (FE-4): tutte le stazioni sulla cartina, con un elenco laterale, e sotto i pallini i campi
 // che hanno un perimetro, come forme azzurre trasparenti (GET /api/v1/campi).
 // Cliccando una stazione nell'elenco la mappa ci vola sopra e apre il suo fumetto.
+// Come scritto nello stato dell'arte, la mappa compare solo a chi ha almeno 2 stazioni.
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+// react-leaflet: i pezzi della mappa sotto forma di componenti React
 import { MapContainer, TileLayer, CircleMarker, Polygon, Popup } from 'react-leaflet'
+// Lo stile di Leaflet: senza, la mappa esce "a pezzi"
 import 'leaflet/dist/leaflet.css'
 import { caricaStazioni, caricaCampi } from '../api.js'
 import { etichette, statoDi, valore } from '../logica/testi.js'
 import { IconaMappa, IconaPosizione, IconaAllarme, IconaFreccia, IconaCampi } from '../components/Icone.jsx'
 import './Mappa.css'
 
+// Il colore del pallino per ogni stato della stazione
 const colori = {
   verde: '#10b981',
   giallo: '#f59e0b',
@@ -23,16 +27,19 @@ const colori = {
 const COLORE_CAMPO = '#0284c7'
 
 // Sfondo cartografico OpenStreetMap (gratuito, senza chiave; i crediti sono obbligatori).
-// Prima c'era CARTO Voyager, ma ora chiede una API key e mostra "API KEY REQUIRED" sulle tile.
+// La cartina è fatta di tanti quadratini ("tile"): {z}/{x}/{y} li riempie Leaflet con zoom, colonna e riga.
 const SFONDO = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const CREDITI = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 
 function Mappa() {
+  // null = dati non ancora arrivati, [] = nessuna stazione
   const [carte, setCarte] = useState(null)
   const [errore, setErrore] = useState('')
   const [scelta, setScelta] = useState(null)   // id della stazione evidenziata
   // I campi dell'utente (servono solo quelli con un perimetro). Arrivano insieme alle stazioni.
   const [campi, setCampi] = useState([])
+  // useRef = una "scatola" che conserva un valore tra un ridisegno e l'altro; il contenuto sta in .current.
+  // A differenza di useState, cambiarla NON ridisegna la pagina: va bene per tenere un oggetto da comandare.
   const mappa = useRef(null)                    // l'oggetto Leaflet, per spostare la vista da codice
   const segnaposti = useRef({})                 // id stazione → cerchio Leaflet (per aprirne il fumetto)
   const vaiA = useNavigate()
@@ -54,6 +61,8 @@ function Mappa() {
     carica()
   }, [vaiA])
 
+  // Clic su una stazione dell'elenco: la evidenzia, sposta la mappa su di lei (zoom 15, 0,8 secondi)
+  // e apre il suo fumetto. ?. = se il pallino non c'è, non fare niente invece di dare errore.
   function volaSu(c) {
     setScelta(c.idStazione)
     if (mappa.current) {
@@ -62,6 +71,7 @@ function Mappa() {
     }
   }
 
+  // Il titolo della pagina, messo in una variabile perché serve uguale in tutti i casi qui sotto
   const intestazione = (
     <div className="pagina-testa">
       <div>
@@ -80,6 +90,7 @@ function Mappa() {
     return <>{intestazione}<div className="scheletro" style={{ height: 560 }} /></>
   }
 
+  // Regola dello stato dell'arte: mappa solo per chi ha più di una stazione
   if (carte.length < 2) {
     return (
       <>
@@ -94,6 +105,8 @@ function Mappa() {
     )
   }
 
+  // Solo le stazioni con una posizione diventano un pallino; le altre vanno in un elenco a parte.
+  // != null scarta sia null sia undefined.
   const conPosizione = carte.filter((c) => c.latitudine != null && c.longitudine != null)
   const senzaPosizione = carte.filter((c) => c.latitudine == null || c.longitudine == null)
 
@@ -114,11 +127,14 @@ function Mappa() {
     )
   }
 
-  // Nell'inquadratura le stazioni E tutti gli angoli dei campi, così nessuna forma resta tagliata
+  // Nell'inquadratura le stazioni E tutti gli angoli dei campi, così nessuna forma resta tagliata.
+  // flatMap = map che "appiattisce": da un elenco di elenchi di angoli a UN elenco solo.
   const punti = [
     ...conPosizione.map((c) => [c.latitudine, c.longitudine]),
     ...conPerimetro.flatMap((c) => c.perimetro.map((p) => [p.lat, p.lng])),
   ]
+  // Più punti → bounds = il rettangolo più piccolo che li contiene tutti (Leaflet sceglie lo zoom).
+  // Un punto solo → un rettangolo non esiste: centriamo su di lui con uno zoom da "paese".
   const inquadratura = punti.length > 1
     ? { bounds: punti, boundsOptions: { padding: [50, 50] } }
     : { center: punti[0], zoom: 13 }
@@ -153,7 +169,7 @@ function Mappa() {
               )
             })}
           </ul>
-          {/* Campi disegnati: cliccando la mappa li inquadra tutti */}
+          {/* Campi disegnati: cliccandone uno la mappa inquadra tutto il suo perimetro */}
           {conPerimetro.length > 0 && (
             <div className="mappa-campi">
               <span>Campi disegnati</span>
@@ -183,6 +199,8 @@ function Mappa() {
 
         {/* La mappa */}
         <div className="mappa-cornice">
+          {/* {...inquadratura} "spacchetta" l'oggetto: è come scrivere bounds={...} oppure center={...} zoom={...}.
+              ref={mappa} mette l'oggetto Leaflet nella scatola mappa, per poterlo comandare da volaSu. */}
           <MapContainer {...inquadratura} className="mappa" ref={mappa} scrollWheelZoom>
             <TileLayer url={SFONDO} attribution={CREDITI} />
             {/* PRIMA i campi e POI i pallini: Leaflet disegna nell'ordine in cui li trova,
@@ -207,6 +225,8 @@ function Mappa() {
               const s = statoDi(c)
               const m = c.ultimaMisura
               return (
+                // CircleMarker = un cerchio disegnato: radius in pixel, quindi resta uguale a ogni zoom.
+                // Quello scelto è più grande. ref salva ogni cerchio in segnaposti, con l'id della stazione come chiave.
                 <CircleMarker
                   key={c.idStazione}
                   center={[c.latitudine, c.longitudine]}

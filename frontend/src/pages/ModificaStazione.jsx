@@ -92,7 +92,7 @@ function ModificaStazione({ attivazione }) {
     idColture.every((x) => idColtureIniziali.includes(x))
   )
 
-  // Regola di D7: se la stazione cambia campo, il punto sulla mappa è probabilmente sbagliato.
+  // Se la stazione cambia campo, il punto sulla mappa è probabilmente sbagliato.
   // Avvisiamo solo se un punto c'era già (senza punto non c'è niente da controllare).
   // In attivazione mai: la stazione parte senza campo, quindi sceglierne uno non è "cambiarlo".
   const campoCambiato = !attivazione && idCampo !== idCampoIniziale && latitudine != null
@@ -145,7 +145,7 @@ function ModificaStazione({ attivazione }) {
     }
   }
 
-  // ----- Disegno -----
+  // ----- DISEGNO: prima i casi particolari (non trovata, errore, caricamento), poi il modulo -----
   const titolo = attivazione ? 'Attiva stazione' : 'Modifica stazione'
   const testoIndietro = attivazione ? 'Aggiungi stazione' : 'Torna alla stazione'
 
@@ -216,7 +216,9 @@ function ModificaStazione({ attivazione }) {
           </div>
         </section>
 
-        {/* 2. Colture: chip da accendere/spegnere */}
+        {/* 2. Colture: sono caselle di spunta (checkbox) con l'aspetto di etichette da accendere e spegnere.
+            <fieldset> raggruppa le caselle che rispondono alla stessa domanda, <legend> è il titolo del gruppo:
+            è nascosto alla vista ma lo leggono i lettori di schermo */}
         <section className="pannello modifica-sezione">
           <div className="modifica-sezione-testa">
             <span className="icona-tondo"><IconaFoglia dimensione={18} /></span>
@@ -243,7 +245,7 @@ function ModificaStazione({ attivazione }) {
           )}
         </section>
 
-        {/* 3. Posizione */}
+        {/* 3. Posizione. Il punto lo teniamo noi (latitudine, longitudine): la mappa ci avvisa a ogni clic */}
         <section className="pannello modifica-sezione">
           <div className="modifica-sezione-testa">
             <span className="icona-tondo azzurro"><IconaPosizione dimensione={18} /></span>
@@ -254,7 +256,9 @@ function ModificaStazione({ attivazione }) {
           </div>
           <fieldset className="modifica-posizione">
             <legend className="nascosto">Posizione</legend>
-            <SceltaPosizione latitudine={latitudine} longitudine={longitudine} alCambio={cambiaPosizione} />
+            {/* campi e idCampo servono a mostrare i perimetri e a evidenziare il campo scelto nella tendina */}
+            <SceltaPosizione latitudine={latitudine} longitudine={longitudine} alCambio={cambiaPosizione}
+                             campi={campi} idCampo={idCampo} />
           </fieldset>
           {campoCambiato && (
             <p className="avviso avviso-giallo modifica-nota">

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { caricaSuggerimenti, chiediConsiglio, caricaRichiesteAi } from '../api.js'
 import { valore, orarioItaliano } from '../logica/testi.js'
-import { IconaAi } from './Icone.jsx'
+import { IconaAi, IconaFreccia } from './Icone.jsx'
 import './ConsigliAi.css'
 
 // Testo da mostrare per l'urgenza decisa dall'AI (nel JSON arriva in maiuscolo)
@@ -33,6 +33,35 @@ function leggiDatiUsati(parametriPassati) {
   } catch {
     return null
   }
+}
+
+// I consigli PRECEDENTI degli ultimi 7 giorni.
+// slice(1) = tutti tranne il primo: l'ultimo consiglio è già mostrato per intero sopra l'elenco.
+// getTime() e Date.now() sono millisecondi: 7 giorni × 24 ore × 60 minuti × 60 secondi × 1000.
+function precedentiDellaSettimana(consigli) {
+  const setteGiorniFa = Date.now() - 7 * 24 * 60 * 60 * 1000
+  return consigli.slice(1).filter((c) => new Date(c.dataCreazione).getTime() >= setteGiorniFa)
+}
+
+// Testo del consiglio + dati che l'AI aveva davanti (promessa dello stato dell'arte).
+// Usato due volte: per l'ultimo consiglio e per quelli dell'elenco.
+function CorpoConsiglio({ consiglio }) {
+  const datiUsati = leggiDatiUsati(consiglio.parametriPassati)
+  return (
+    <>
+      <p className="consiglio-testo">{consiglio.testo}</p>
+      {datiUsati && (
+        <div className="consiglio-dati">
+          <span className="consiglio-dati-titolo">Dati analizzati</span>
+          <div>
+            {datiDaMostrare.map((d) => (
+              <span key={d.campo}>{d.nome} <strong>{valore(datiUsati[d.campo], d.unita)}</strong></span>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  )
 }
 
 // offline = true se la stazione non si fa sentire (lo sa la pagina, da carta.offline):
@@ -132,10 +161,11 @@ function ConsigliAi({ idStazione, offline }) {
     avviso = `Ti restano ${richieste.rimaste} richieste su ${richieste.limite} oggi.`
   }
 
-  // Si mostra SOLO l'ultimo consiglio (deciso da Francesco il 2/12: i vecchi non servono all'agricoltore).
-  // L'elenco arriva già dal più recente (ordine deciso dal backend).
+  // L'ultimo consiglio si vede per intero, anche se è più vecchio di 7 giorni.
+  // L'elenco arriva già dal più recente (ordine deciso dal backend), quindi l'ultimo è il primo:
   // slice(0, 1) = un array NUOVO con solo il primo elemento (dalla posizione 0 fino alla 1 esclusa).
   const daMostrare = consigli === null ? [] : consigli.slice(0, 1)
+  const precedenti = consigli === null ? [] : precedentiDellaSettimana(consigli)
 
   return (
     <section className="pannello consigli-ai">
@@ -157,38 +187,23 @@ function ConsigliAi({ idStazione, offline }) {
         </div>
       )}
 
-      {!errore && daMostrare.map((c) => {
-        const datiUsati = leggiDatiUsati(c.parametriPassati)
-        return (
-          <article key={c.idSuggerimento} className={`consiglio urgenza-${c.urgenza.toLowerCase()}`}>
-            <div className="consiglio-info">
-              <span className="consiglio-urgenza">{testiUrgenza[c.urgenza] ?? c.urgenza}</span>
-              <span>{c.tipoAnalisi === 'MANUALE' ? 'Richiesto da te' : 'Automatico'} · {orarioItaliano(c.dataCreazione)}</span>
-            </div>
-
-            <h4>{c.titolo}</h4>
-            <p className="consiglio-testo">{c.testo}</p>
-
-            {/* I dati che l'AI aveva davanti, come piccole etichette */}
-            {datiUsati && (
-              <div className="consiglio-dati">
-                <span className="consiglio-dati-titolo">Dati analizzati</span>
-                <div>
-                  {datiDaMostrare.map((d) => (
-                    <span key={d.campo}>{d.nome} <strong>{valore(datiUsati[d.campo], d.unita)}</strong></span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </article>
-        )
-      })}
+      {!errore && daMostrare.map((c) => (
+        <article key={c.idSuggerimento} className={`consiglio urgenza-${c.urgenza.toLowerCase()}`}>
+          <div className="consiglio-info">
+            <span className="consiglio-urgenza">{testiUrgenza[c.urgenza] ?? c.urgenza}</span>
+            <span>{c.tipoAnalisi === 'MANUALE' ? 'Richiesto da te' : 'Automatico'} · {orarioItaliano(c.dataCreazione)}</span>
+          </div>
+          <h4>{c.titolo}</h4>
+          <CorpoConsiglio consiglio={c} />
+        </article>
+      ))}
 
       {/* Bottone e contatore delle richieste di oggi */}
       <div className="consigli-azione">
         <button onClick={chiedi} disabled={spento}>
           {inAttesa ? <><span className="rotella" /> Analisi in corso…</> : <><IconaAi dimensione={18} /> Chiedi un nuovo consiglio</>}
         </button>
+        {/* Contatore delle richieste rimaste: la barretta si svuota man mano che si usano */}
         {richieste !== null && !offline && (
           <div className="contatore" title={avviso}>
             <span className="contatore-barra">
@@ -200,6 +215,31 @@ function ConsigliAi({ idStazione, offline }) {
       </div>
       {avviso && (offline || finite) && <p className="consigli-avviso">{avviso}</p>}
       {erroreRichiesta && <p className="messaggio-errore">{erroreRichiesta}</p>}
+
+      {/* Consigli precedenti. <details> è un elemento HTML che si apre e si chiude DA SOLO:
+          <summary> è la riga sempre visibile, il resto compare al clic. Non serve nessuno useState. */}
+      {!errore && precedenti.length > 0 && (
+        <div className="consigli-precedenti">
+          <h3>Ultimi 7 giorni <span>{precedenti.length}</span></h3>
+          <ul>
+            {precedenti.map((c) => (
+              <li key={c.idSuggerimento}>
+                <details className={`precedente urgenza-${c.urgenza.toLowerCase()}`}>
+                  <summary>
+                    <IconaFreccia dimensione={14} />
+                    <span className="precedente-testo">
+                      <strong>{c.titolo}</strong>
+                      <span>{c.tipoAnalisi === 'MANUALE' ? 'Richiesto da te' : 'Automatico'} · {orarioItaliano(c.dataCreazione)}</span>
+                    </span>
+                    <span className="consiglio-urgenza">{testiUrgenza[c.urgenza] ?? c.urgenza}</span>
+                  </summary>
+                  <CorpoConsiglio consiglio={c} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

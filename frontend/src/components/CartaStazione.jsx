@@ -1,5 +1,7 @@
 // UNA carta della panoramica: nome, stato, i 4 valori principali con una barra
 // di riferimento e quando è arrivata l'ultima misura. Tutta la carta è un link al dettaglio.
+// Non chiede dati al backend: li riceve dalla Home tramite le props.
+// I nomi dei campi sono quelli del JSON del backend (CartaStazioneDto).
 import { Link } from 'react-router'
 import { etichette, valore, testoOffline, tempoFa, statoDi } from '../logica/testi.js'
 import {
@@ -7,14 +9,20 @@ import {
 } from './Icone.jsx'
 import './CartaStazione.css'
 
-// Percentuale per le barrette (sempre tra 0 e 100)
+// Quanto riempire una barretta, in percentuale tra min e max.
+// Es. 20 °C tra -5 e 45 → 50%. Math.max e Math.min la tengono sempre tra 0 e 100.
+// Sensore guasto (null) → barra vuota.
 function percento(numero, min, max) {
   if (numero === null || numero === undefined) return 0
   return Math.min(Math.max(((numero - min) / (max - min)) * 100, 0), 100)
 }
 
+// { stazione } = dalle props prendiamo solo il campo "stazione"
 function CartaStazione({ stazione }) {
+  // Può essere null, se la stazione non ha ancora mandato misure.
   const misura = stazione.ultimaMisura
+  // Lo stato lo calcola il BACKEND (StatoService); statoDi lo mette in minuscolo per le classi CSS.
+  // Se la stazione è offline vince il grigio: i valori sono vecchi, il colore non sarebbe affidabile.
   const stato = statoDi(stazione)
 
   // Riga di spiegazione: perché è di quel colore
@@ -35,12 +43,15 @@ function CartaStazione({ stazione }) {
   ]
 
   return (
+    // Tutta la carta è un link alla pagina della stazione (es. /stazione/2)
     <Link to={`/stazione/${stazione.idStazione}`} className="carta-link">
+      {/* Due classi: quella fissa della carta + quella del colore (es. "carta-giallo") */}
       <article className={`carta carta-${stato}`}>
         <div className="carta-testa">
           <span className="carta-icona"><IconaStazione dimensione={20} /></span>
           <div className="carta-titolo">
             <h3>{stazione.nome}</h3>
+            {/* filter(Boolean) toglie i pezzi vuoti, join li unisce con " · ", || = se non resta niente scrivi "Nessun campo" */}
             <p>{[stazione.nomeCampo, stazione.colture.join(', ')].filter(Boolean).join(' · ') || 'Nessun campo'}</p>
           </div>
         </div>
@@ -53,6 +64,7 @@ function CartaStazione({ stazione }) {
           <p className="carta-vuota">In attesa della prima misura…</p>
         ) : (
           <ul className="carta-valori">
+            {/* Una riga per ognuno dei 4 valori preparati sopra; la larghezza della barretta è la percentuale */}
             {valori.map(({ Icona, nome, testo, barra }) => (
               <li key={nome}>
                 <span className="carta-valore-nome"><Icona dimensione={15} />{nome}</span>

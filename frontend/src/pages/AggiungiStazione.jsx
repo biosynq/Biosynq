@@ -1,6 +1,6 @@
-// AGGIUNGI STAZIONE: procedura guidata in 4 passi + ricerca automatica della stazione
-// (ogni 5 secondi chiede al backend se è arrivata una stazione in attesa).
-// Logica invariata; presentazione a "passi" con un radar che cerca la stazione.
+// AGGIUNGI STAZIONE: guida l'utente in 4 passi a collegare una stazione nuova, e intanto la cerca da sola:
+// ogni 5 secondi chiede al backend se è arrivata una stazione in attesa.
+// Quando la trova, "Configura" apre il modulo per attivarla (ModificaStazione con la prop attivazione).
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { caricaStazioni, caricaStazioniInAttesa } from '../api.js'
@@ -10,14 +10,21 @@ import {
 } from '../components/Icone.jsx'
 import './AggiungiStazione.css'
 
-// "AA:BB:CC:DD:EE:01" → "Stazione_Meteo_EE01" (stesso nome che crea il firmware)
+// Il nome del Wi-Fi della stazione, come lo crea il firmware:
+// "AA:BB:CC:DD:EE:01" → senza ":" → "AABBCCDDEE01" → ultime 4 lettere → "Stazione_Meteo_EE01"
 function nomeWifi(mac) {
   return 'Stazione_Meteo_' + mac.replaceAll(':', '').slice(-4)
 }
 
+// utente = il profilo: serve per la chiave da copiare e per il limite del piano
 function AggiungiStazione({ utente }) {
+  // copiato = cosa è stato appena copiato: 'indirizzo', 'chiave' o ''
   const [copiato, setCopiato] = useState('')
   const [errore, setErrore] = useState('')
+  // Cosa sappiamo dalla ricerca:
+  //   stazioni  = quelle in attesa trovate ([] = ancora nessuna)
+  //   offline   = true se non c'è internet (telefono collegato al Wi-Fi della stazione)
+  //   tentativi = quante volte la risposta è stata "niente": 120 × 5 secondi = 10 minuti
   const [stazioni, setStazioni] = useState([])
   const [offline, setOffline] = useState(false)
   const [tentativi, setTentativi] = useState(0)
@@ -51,36 +58,46 @@ function AggiungiStazione({ utente }) {
     if (pieno !== false) {
       return
     }
+    // diventa true quando si esce dalla pagina: da quel momento le risposte in arrivo vanno ignorate
     let fermata = false
 
     async function cerca() {
       try {
         const elenco = await caricaStazioniInAttesa()
         if (fermata) return
+        // una risposta è arrivata, quindi internet c'è
         setOffline(false)
         if (elenco.length > 0) {
           setStazioni(elenco)
+          // trovata: smettiamo di chiedere
           clearInterval(timer)
         } else {
           setTentativi((t) => t + 1)
         }
       } catch (e) {
         if (fermata) return
+        // 401 = sessione scaduta; 0 = la richiesta non è proprio partita, cioè niente internet.
+        // Altri errori: niente, si riprova al giro dopo.
         if (e.stato === 401) vaiA('/login')
         else if (e.stato === 0) setOffline(true)
       }
     }
 
+    // Da adesso cerca() ogni 5 secondi, e la prima volta subito, senza aspettare
     const timer = setInterval(cerca, 5000)
     cerca()
+    // Pulizia: React la chiama quando si esce dalla pagina
     return () => {
       fermata = true
       clearInterval(timer)
     }
   }, [vaiA, pieno])
 
+  // L'indirizzo a cui la stazione manderà i dati. window.location.origin = l'inizio dell'indirizzo del sito.
+  // Il firmware lo usa così com'è, quindi deve essere completo (fino a /api/v1/station).
   const indirizzoServer = window.location.origin + '/api/v1/station'
 
+  // Copia un testo negli appunti; "cosa" dice quale bottone deve scrivere "Copiato" per 2 secondi
   async function copia(testo, cosa) {
     try {
       await navigator.clipboard.writeText(testo)
@@ -91,6 +108,7 @@ function AggiungiStazione({ utente }) {
     }
   }
 
+  // Il titolo della pagina, in una variabile perché serve uguale in tutti i casi qui sotto
   const intestazione = (
     <div className="pagina-testa">
       <div>
@@ -142,7 +160,8 @@ function AggiungiStazione({ utente }) {
     )
   }
 
-  // Trovata!
+  // Trovata! È un elenco perché in attesa potrebbero essercene più di una.
+  // "Configura" c'è sempre, anche con una sola: andarci in automatico impedirebbe di tornare indietro.
   if (stazioni.length > 0) {
     return (
       <>
@@ -170,6 +189,7 @@ function AggiungiStazione({ utente }) {
     )
   }
 
+  // Caso normale: a sinistra i 4 passi, a destra la ricerca in corso
   return (
     <>
       {intestazione}
@@ -242,6 +262,7 @@ function AggiungiStazione({ utente }) {
           <p>La pagina controlla da sola ogni 5 secondi. Appena la stazione si collega, comparirà qui.</p>
           <span className="ricerca-tentativi">{tentativi} controll{tentativi === 1 ? 'o' : 'i'} eseguit{tentativi === 1 ? 'o' : 'i'}</span>
 
+          {/* Dopo 10 minuti senza risposta suggeriamo cosa controllare */}
           {tentativi >= 120 && (
             <p className="messaggio-errore">
               <IconaAllarme dimensione={18} /> La stazione non arriva? Controlla la password del Wi-Fi della tua azienda e riprova dal punto 1.

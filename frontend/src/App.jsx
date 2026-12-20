@@ -3,6 +3,8 @@
 //   - nessuno entrato           → solo Accedi / Registrati (a tutto schermo, senza menu)
 //   - utente entrato            → guscio della piattaforma: barra laterale + barra in alto + pagina
 import { useEffect, useState } from 'react'
+// BrowserRouter tiene d'occhio l'indirizzo nella barra del browser; Routes e Route dicono quale pagina mostrare
+// per ogni indirizzo; Navigate = "appena ti disegno, manda a un'altra pagina"; useNavigate = lo stesso, ma da codice.
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router'
 
 import { chiSonoIo } from './api.js'
@@ -10,6 +12,7 @@ import Menu from './components/Menu.jsx'
 import BarraAlta from './components/BarraAlta.jsx'
 import { SimboloLogo } from './components/Logo.jsx'
 
+// Le pagine del sito
 import Home from './pages/Home.jsx'
 import Stazione from './pages/Stazione.jsx'
 import Login from './pages/Login.jsx'
@@ -34,29 +37,44 @@ function Dimentica({ setUtente }) {
   const vaiA = useNavigate()
   useEffect(() => {
     let annullata = false   // se nel frattempo si è già cambiata pagina, la risposta va ignorata
+    // .then(seVaBene, seVaMale): la prima funzione parte se la richiesta riesce, la seconda se fallisce.
+    // È un altro modo di scrivere try / await / catch.
+    // replace: true = la pagina /login non resta nella cronologia (con "indietro" non ci si torna).
     chiSonoIo().then(
       () => { if (!annullata) vaiA('/', { replace: true }) },   // sessione valida: alla Home
       () => { if (!annullata) setUtente(null) },               // sessione scaduta: al vero login
     )
+    // Pulizia: React la chiama quando questo componente sparisce dallo schermo.
     return () => {
       annullata = true
     }
   }, [setUtente, vaiA])
+  // Quello che si vede per un attimo mentre aspettiamo la risposta del backend.
   return <div className="caricamento-pagina">Verifica della sessione…</div>
 }
 
 function App() {
-  // undefined = non lo sappiamo ancora, null = nessuno, oggetto = profilo dell'utente
+  // Chi è entrato. Tre valori possibili:
+  //   undefined = non lo sappiamo ancora (aspettiamo la risposta del backend)
+  //   null      = nessuno è entrato
+  //   oggetto   = il profilo dell'utente ({ idUtente, nomeUtente, email, piano, ... })
+  // Sta qui in App perché serve a più parti: al menu, alla barra in alto e a molte pagine.
   const [utente, setUtente] = useState(undefined)
 
-  // Barra laterale aperta sul telefono
+  // La barra laterale è aperta? Conta solo sul telefono: sul computer si vede sempre.
+  // Sta in App perché la apre un componente (BarraAlta) e la disegna un altro (Menu).
   const [menuAperto, setMenuAperto] = useState(false)
 
+  // All'apertura del sito chiediamo al backend "chi sono io?" (GET /api/v1/auth/me).
+  // Il JavaScript non può leggere il cookie del login (è HttpOnly): solo il backend sa se è valido.
+  // [] in fondo = una volta sola, quando App compare.
   useEffect(() => {
     async function controlla() {
       try {
+        // 200 → il cookie è valido: c'è qualcuno
         setUtente(await chiSonoIo())
       } catch {
+        // 401 (o server spento) → nessuno
         setUtente(null)
       }
     }
@@ -74,7 +92,8 @@ function App() {
   }
 
   // Le pagine aperte dai link delle email valgono per tutti, entrati o no:
-  // stanno in un primo livello di rotte, PRIMA di scegliere il guscio.
+  // stanno in un primo livello di rotte (nel return qui sotto), PRIMA di scegliere il guscio.
+  // "resto" = cosa mostrare per tutti gli altri indirizzi: dipende da chi è entrato (ternario ? :).
   const resto = utente === null ? (
     // 2) Nessuno è entrato: solo le pagine di accesso, tutto il resto porta al login
     <Routes>
@@ -82,11 +101,13 @@ function App() {
       {/* La registrazione non fa più entrare: prima va confermata l'email */}
       <Route path="/registrazione" element={<Registrazione />} />
       <Route path="/password-dimenticata" element={<PasswordDimenticata />} />
+      {/* * = "qualsiasi altro indirizzo": chi non è entrato e scrive /campi finisce al login */}
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   ) : guscio()
 
   return (
+    // Primo livello: i due link delle email, poi tutto il resto.
     <BrowserRouter>
       <Routes>
         {/* Link dell'email di conferma: /conferma?codice=... */}
@@ -102,26 +123,34 @@ function App() {
   function guscio() {
     return (
         <div className="shell">
+          {/* Barra laterale: riceve chi è entrato (per nome ed "Esci") e se è aperta sul telefono */}
           <Menu utente={utente} setUtente={setUtente} aperto={menuAperto} setAperto={setMenuAperto} />
 
           <div className="shell-contenuto">
+            {/* Il bottone del menu sta nella barra in alto: premendolo menuAperto diventa true */}
             <BarraAlta utente={utente} apriMenu={() => setMenuAperto(true)} />
 
+            {/* La parte che cambia: Routes mostra solo la pagina che corrisponde all'indirizzo */}
             <main className="area-pagina">
               <Routes>
                 <Route path="/" element={<Home utente={utente} />} />
+                {/* :id = parte variabile dell'indirizzo (/stazione/1, /stazione/2, ...): la pagina la legge con useParams */}
                 {/* Stazione riceve utente per sapere il piano: il grafico a 30 giorni è solo per il Pro */}
                 <Route path="/stazione/:id" element={<Stazione utente={utente} />} />
                 <Route path="/stazione/:id/modifica" element={<ModificaStazione />} />
+                {/* Stessa pagina della modifica, ma per ATTIVARE una stazione in attesa (ultimo passo di "Aggiungi stazione") */}
                 <Route path="/stazione/:id/attiva" element={<ModificaStazione attivazione />} />
                 <Route path="/aggiungi-stazione" element={<AggiungiStazione utente={utente} />} />
+                {/* Profilo riceve anche setUtente: dopo "Genera nuova chiave" aggiorna il profilo in App */}
                 <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
                 <Route path="/campi" element={<Campi />} />
                 <Route path="/mappa" element={<Mappa />} />
                 {/* Una pagina che riceve 401 (sessione scaduta) manda a /login: qui dimentichiamo
                     l'utente, così App mostra il vero modulo di accesso invece di un giro infinito */}
                 <Route path="/login" element={<Dimentica setUtente={setUtente} />} />
+                {/* Chi è già entrato non ha bisogno di registrarsi: torna alla Home */}
                 <Route path="/registrazione" element={<Navigate to="/" replace />} />
+                {/* Nessuna Route sopra corrisponde: pagina 404 */}
                 <Route path="*" element={<NonTrovata />} />
               </Routes>
             </main>

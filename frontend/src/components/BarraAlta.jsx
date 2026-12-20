@@ -7,7 +7,9 @@ import { SimboloLogo } from './Logo.jsx'
 import { IconaMenu, IconaCalendario } from './Icone.jsx'
 import './BarraAlta.css'
 
-// Nome della sezione a partire dall'indirizzo
+// Nome della sezione a partire dall'indirizzo, es. "/campi" → "Campi".
+// startsWith = "comincia con", endsWith = "finisce con". L'ordine conta: "/stazione/2/modifica" comincia
+// anche con "/stazione", quindi i casi più precisi vanno controllati prima di quello generico.
 function sezioneDi(percorso) {
   if (percorso === '/') return 'Panoramica'
   if (percorso.startsWith('/mappa')) return 'Mappa'
@@ -20,16 +22,21 @@ function sezioneDi(percorso) {
   return 'BIOSYNQ'
 }
 
+// utente = chi è entrato (per le iniziali); apriMenu = funzione di App che apre la barra laterale
 function BarraAlta({ utente, apriMenu }) {
+  // useLocation = l'indirizzo attuale; quando si cambia pagina questo componente si ridisegna da solo.
   const { pathname } = useLocation()
 
-  // Orologio: si aggiorna ogni 30 secondi (basta per ore e minuti)
+  // Orologio: ogni 30 secondi mettiamo nello stato l'ora attuale, e React ridisegna la barra.
+  // useState(() => new Date()) = la data iniziale si calcola una volta sola, non a ogni ridisegno.
+  // clearInterval nella pulizia: se la barra sparisce, il timer si ferma.
   const [adesso, setAdesso] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setAdesso(new Date()), 30000)
     return () => clearInterval(timer)
   }, [])
 
+  // "domenica 20 dicembre" e "13:50", sempre in ora italiana anche se il computer ha un altro fuso
   const data = adesso.toLocaleDateString('it-IT', {
     timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long',
   })
@@ -39,6 +46,7 @@ function BarraAlta({ utente, apriMenu }) {
 
   return (
     <header className="barra-alta">
+      {/* Le tre lineette: si vedono solo sul telefono (BarraAlta.css). aria-label = nome del bottone per i lettori di schermo */}
       <button type="button" className="barra-alta-menu" aria-label="Apri il menu" onClick={apriMenu}>
         <IconaMenu />
       </button>
@@ -51,6 +59,7 @@ function BarraAlta({ utente, apriMenu }) {
       </div>
 
       <div className="barra-alta-destra">
+        {/* Scritta fissa: indica che la piattaforma è aperta, NON controlla la connessione in tempo reale */}
         <span className="pillola-stato" title="Connessione al server attiva">
           <span className="punto-vivo" />
           Sistema operativo
