@@ -3,7 +3,7 @@
 // (heartbeat ogni 60 secondi). Intanto qui controlliamo ogni 10 secondi se è arrivata una misura nuova.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { caricaDettaglio, misuraOra } from '../api.js'
+import { caricaDettaglio, caricaLettureForzate, misuraOra } from '../api.js'
 import { IconaSegnale } from './Icone.jsx'
 
 const OGNI_MS = 10000          // un controllo ogni 10 secondi
@@ -15,7 +15,28 @@ const TENTATIVI_MASSIMI = 18   // 18 × 10 s = 3 minuti, poi ci arrendiamo
 function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
   const [inAttesa, setInAttesa] = useState(false)
   const [messaggio, setMessaggio] = useState('')
+  const [letture, setLetture] = useState(null)   // contatore { rimaste, limite }; null = non ancora arrivato
   const vaiA = useNavigate()
+
+  // Chiede quante letture restano oggi: all'apertura e ogni volta che arriva una misura nuova
+  // (ultimaRicezione cambia), perché una lettura è stata consumata.
+  useEffect(() => {
+    let annullata = false
+    async function conta() {
+      try {
+        const dati = await caricaLettureForzate(idStazione)
+        if (!annullata) setLetture(dati)
+      } catch {
+        // niente: senza contatore il bottone funziona comunque (il limite lo controlla il backend)
+      }
+    }
+    conta()
+    return () => {
+      annullata = true
+    }
+  }, [idStazione, ultimaRicezione])
+
+  const finite = letture !== null && letture.rimaste === 0
 
   async function chiedi() {
     setMessaggio('')
@@ -79,12 +100,15 @@ function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
 
   return (
     <div className="misura-ora">
-      <button type="button" onClick={chiedi} disabled={inAttesa || offline}
-              title={offline ? 'Stazione offline' : 'Leggi subito i sensori'}>
+      <button type="button" onClick={chiedi} disabled={inAttesa || offline || finite}
+              title={offline ? 'Stazione offline' : finite ? 'Letture di oggi finite' : 'Leggi subito i sensori'}>
         {inAttesa
           ? <><span className="rotella" /> In attesa…</>
           : <><IconaSegnale dimensione={17} /> Misura ora</>}
       </button>
+      {letture !== null && (
+        <span className="misura-ora-nota">{letture.rimaste} su {letture.limite} rimaste oggi</span>
+      )}
       {inAttesa && <span className="misura-ora-nota">La stazione risponde di solito entro un minuto o due.</span>}
       {messaggio && <span className="misura-ora-nota">{messaggio}</span>}
     </div>

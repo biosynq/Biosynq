@@ -1,7 +1,9 @@
 package com.biosynq.backend.service;
 
 import com.biosynq.backend.dto.CartaStazioneDto;
+import com.biosynq.backend.dto.ConnessioneDto;
 import com.biosynq.backend.dto.DettaglioStazioneDto;
+import com.biosynq.backend.dto.LettureForzateDto;
 import com.biosynq.backend.dto.ModificaStazioneDto;
 import com.biosynq.backend.dto.PuntoGraficoDto;
 import com.biosynq.backend.dto.RichiesteAiDto;
@@ -46,6 +48,11 @@ public class StazioneWebService {
     // Una stazione è offline se non si fa sentire da più di 3 intervalli di misura (decisione D4).
     // Con l'intervallo di default (1 ora) → offline dopo 3 ore di silenzio.
     private static final int INTERVALLI_PER_OFFLINE = 3;
+
+    // Targhetta "Online": quanti heartbeat di fila possono mancare prima di dire che è scollegata.
+    // Più un piccolo margine, perché un heartbeat può arrivare con qualche secondo di ritardo.
+    private static final int HEARTBEAT_PERSI = 2;
+    private static final Duration MARGINE_HEARTBEAT = Duration.ofSeconds(15);
 
     // Il fuso orario italiano: serve per dire dove inizia "un giorno" nelle medie giornaliere.
     // ZoneId sa anche dell'ora legale (in estate +2 ore da UTC, in inverno +1).
@@ -252,16 +259,44 @@ public class StazioneWebService {
 
         // LIMITE DEL PIANO: quante letture forzate sono già ARRIVATE oggi (da mezzanotte, ora italiana).
         // Contiamo quelle arrivate e non i clic: se la stazione non risponde, la richiesta non è consumata.
-        OffsetDateTime inizioGiornata = LocalDate.now(ROMA).atStartOfDay(ROMA).toOffsetDateTime();
-        long fatteOggi = misuraRepository
-                .countByIdStazioneAndForzataTrueAndDataRicezioneAfter(idStazione, inizioGiornata);
-        if (fatteOggi >= pianoService.pianoAttivo(stazione.getIdUtente()).getMaxLettureForzate()) {
+        // Il conto è lo stesso del contatore mostrato sul sito, così i due vanno sempre d'accordo.
+        if (contaLettureForzate(stazione).rimaste() == 0) {
             // 429 Too Many Requests, come per i consigli dell'AI
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "limite giornaliero di letture raggiunto");
         }
 
         stazione.setLetturaForzataRichiesta(true);
         stazioneRepository.save(stazione);
+    }
+
+    // Il contatore accanto a "Misura ora".
+    public LettureForzateDto lettureForzate(String email, Long idStazione) {
+        return contaLettureForzate(stazioneDellUtente(email, idStazione));   // 404 se non è sua
+    }
+
+    // Quante letture immediate restano oggi = limite del piano - quelle già arrivate da mezzanotte (ora italiana).
+    private LettureForzateDto contaLettureForzate(Stazione stazione) {
+        OffsetDateTime inizioGiornata = LocalDate.now(ROMA).atStartOfDay(ROMA).toOffsetDateTime();
+        long fatteOggi = misuraRepository
+                .countByIdStazioneAndForzataTrueAndDataRicezioneAfter(stazione.getIdStazione(), inizioGiornata);
+        int limite = pianoService.pianoAttivo(stazione.getIdUtente()).getMaxLettureForzate();
+        // Math.max(0, ...) = mai un numero negativo; (int) perché fatteOggi è un long.
+        return new LettureForzateDto((int) Math.max(0, limite - fatteOggi), limite);
+    }
+
+    // La targhetta Online / Offline: la stazione si sta facendo sentire ADESSO?
+    // Con un heartbeat ogni 60 secondi → offline dopo 2 × 60 + 15 = 135 secondi di silenzio.
+    // È diverso da eOffline (3 intervalli di misura, cioè 3 ore): quello dice se i DATI sono troppo vecchi
+    // per fidarsi del colore, questo dice se la stazione è collegata in questo momento.
+    public ConnessioneDto connessione(String email, Long idStazione) {
+        Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
+        OffsetDateTime ultimo = stazione.getUltimoContatto();
+        if (ultimo == null) {
+            return new ConnessioneDto(false, null);   // non si è mai fatta sentire
+        }
+        Duration limite = Duration.ofMillis((long) stazione.getIntervalloHeartbeatMs() * HEARTBEAT_PERSI)
+                .plus(MARGINE_HEARTBEAT);
+        return new ConnessioneDto(ultimo.plus(limite).isAfter(OffsetDateTime.now()), ultimo);
     }
 
     // LIMITE DEL PIANO (C11): l'utente può attivare un'altra stazione? Se no → 403.

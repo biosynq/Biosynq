@@ -69,7 +69,7 @@ function Menu({ utente, setUtente, aperto, setAperto }) {
       <aside className={aperto ? 'barra-laterale aperta' : 'barra-laterale'}>
         <div className="barra-logo">
           <NavLink to="/" onClick={chiudi} className="barra-logo-link">
-            <Logo chiaro />
+            <Logo chiaro dimensione={48} />
           </NavLink>
           <button type="button" className="menu-chiudi" aria-label="Chiudi il menu" onClick={chiudi}>
             <IconaChiudi />

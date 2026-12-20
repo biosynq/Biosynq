@@ -1,7 +1,9 @@
 package com.biosynq.backend.controller;
 
 import com.biosynq.backend.dto.CartaStazioneDto;
+import com.biosynq.backend.dto.ConnessioneDto;
 import com.biosynq.backend.dto.DettaglioStazioneDto;
+import com.biosynq.backend.dto.LettureForzateDto;
 import com.biosynq.backend.dto.ModificaStazioneDto;
 import com.biosynq.backend.dto.PuntoGraficoDto;
 import com.biosynq.backend.dto.RichiesteAiDto;
@@ -75,6 +77,21 @@ public class StazioneWebController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void misuraOra(@PathVariable Long id, Principal principal) {
         stazioneWebService.misuraOra(principal.getName(), id);
+    }
+
+    // GET /api/v1/stazioni/2/misura-ora → { "rimaste": 4, "limite": 5 }
+    // Stesso indirizzo del POST qui sopra: POST chiede una misura, GET dice quante ne restano oggi.
+    @GetMapping("/api/v1/stazioni/{id}/misura-ora")
+    public LettureForzateDto lettureForzate(@PathVariable Long id, Principal principal) {
+        return stazioneWebService.lettureForzate(principal.getName(), id);
+    }
+
+    // GET /api/v1/stazioni/2/connessione → { "online": true, "ultimoContatto": "..." }
+    // La pagina lo chiede ogni 15 secondi: per questo è un indirizzo a parte, piccolo e veloce,
+    // invece di richiedere ogni volta tutto il dettaglio della stazione.
+    @GetMapping("/api/v1/stazioni/{id}/connessione")
+    public ConnessioneDto connessione(@PathVariable Long id, Principal principal) {
+        return stazioneWebService.connessione(principal.getName(), id);
     }
 
     // GET /api/v1/stazioni/2/richieste-ai → { "rimaste": 2, "limite": 3 }

@@ -11,6 +11,7 @@ import Tachimetro from '../components/Tachimetro.jsx'
 import GraficoStorico from '../components/GraficoStorico.jsx'
 import ConsigliAi from '../components/ConsigliAi.jsx'
 import MisuraOra from '../components/MisuraOra.jsx'
+import StatoConnessione from '../components/StatoConnessione.jsx'
 import {
   IconaIndietro, IconaStazione, IconaMatita, IconaGoccia, IconaTermometro, IconaPh, IconaPioggia,
   IconaVento, IconaFulmine, IconaAllarme, IconaOffline, IconaFoglia, IconaPosizione, IconaOrologio,
@@ -149,6 +150,8 @@ function Stazione({ utente }) {
             <div className="stazione-nome">
               <h1>{carta.nome}</h1>
               <span className={`badge badge-${stato}`}>{etichette[stato]}</span>
+              {/* Collegata adesso? Se i dati sono vecchi di ore, l'etichetta qui sopra dice già "offline" */}
+              {!carta.offline && <StatoConnessione idStazione={id} />}
             </div>
             <div className="stazione-meta">
               {carta.nomeCampo && <span><IconaCampi dimensione={15} /> {carta.nomeCampo}</span>}

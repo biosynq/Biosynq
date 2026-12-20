@@ -33,7 +33,7 @@ COMMIT;
 -- ---------------------------------------------------------------------
 -- PIANI: Free e Pro (decisi il 15/12/2026).
 -- max_analisi_ai = consigli AI manuali al giorno, per stazione.
--- max_letture_forzate = valore di riempimento: "Misura ora" non c'è nel sito.
+-- max_letture_forzate = quante volte al giorno si può usare "Misura ora" su ogni stazione.
 -- max_campi 999 = in pratica illimitati.
 -- costo = solo informativo, nessun pagamento vero.
 -- durata_mesi NULL = il piano non scade.

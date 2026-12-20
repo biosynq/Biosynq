@@ -179,6 +179,16 @@ export function misuraOra(id) {
   return richiesta(`/api/v1/stazioni/${id}/misura-ora`, { method: 'POST' })
 }
 
+// GET allo stesso indirizzo → { rimaste, limite }: quante letture immediate restano oggi.
+export function caricaLettureForzate(id) {
+  return richiesta(`/api/v1/stazioni/${id}/misura-ora`)
+}
+
+// GET /api/v1/stazioni/{id}/connessione → { online, ultimoContatto }: la targhetta Online / Offline.
+export function caricaConnessione(id) {
+  return richiesta(`/api/v1/stazioni/${id}/connessione`)
+}
+
 // GET /api/v1/colture → tutte le colture con le soglie (uguali per tutti gli utenti).
 // Servono per le caselle della pagina di modifica.
 export function caricaColture() {

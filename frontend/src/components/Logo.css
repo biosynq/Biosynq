@@ -29,6 +29,7 @@
 
 .logo-sottotitolo {
   margin-top: 2px;
+  white-space: nowrap;   /* lo slogan resta su una riga sola */
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 0.72rem;
   font-weight: 400;
@@ -38,6 +39,12 @@
 
 .logo-chiaro .logo-nome {
   color: #ffffff;
+}
+
+/* La foglia è verde: sugli sfondi verde scuro si perderebbe, quindi la schiariamo.
+   brightness(1.5) = 50% più luminosa; drop-shadow chiaro = un leggero alone intorno. */
+.logo-chiaro .logo-simbolo {
+  filter: brightness(1.5) drop-shadow(0 0 8px rgba(167, 243, 208, 0.45));
 }
 
 /* Sugli sfondi scuri lo slogan diventa menta chiaro, altrimenti non si leggerebbe */
