@@ -16,7 +16,7 @@ import lombok.Data;                                     // Genera getter e sette
 public class RispostaComandiDto {
 
     // true = la stazione non è riconosciuta (id, mac o token sbagliati):
-    // deve cancellare ID e token e registrarsi di nuovo. In quel caso è l'UNICO campo inviato.
+    // deve registrarsi di nuovo. In quel caso è l'UNICO campo inviato.
     @JsonProperty("registrazione_richiesta")
     private Boolean registrazioneRichiesta;
 
@@ -30,6 +30,27 @@ public class RispostaComandiDto {
     // Ogni quanti millisecondi mandare l'heartbeat (il firmware accetta da 5000 a 3600000).
     @JsonProperty("heartbeat_ms")
     private Integer heartbeatMs;
+
+    // L'ora del server in secondi Unix: è l'unico orologio della stazione, che la usa per datare le misure.
+    private Long ora;
+
+    // ===== Aggiornamento del firmware a distanza (li riempie FirmwareService; tutti null = niente da aggiornare) =====
+
+    // Numero della versione nuova: la stazione la installa solo se è più alto del suo.
+    @JsonProperty("agg_build")
+    private Integer aggBuild;
+
+    // Dimensione del file in byte.
+    @JsonProperty("agg_byte")
+    private Integer aggByte;
+
+    // Impronta SHA-256 del file: serve alla stazione per controllare di averlo ricevuto identico.
+    @JsonProperty("agg_sha256")
+    private String aggSha256;
+
+    // Firma digitale: dimostra che l'ha preparato il team. Il server la consegna soltanto, non può crearla.
+    @JsonProperty("agg_firma")
+    private String aggFirma;
 
     // ===== Comandi "one-shot": vanno inviati UNA volta e poi azzerati nel database =====
 

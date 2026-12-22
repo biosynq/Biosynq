@@ -17,6 +17,10 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
     // Optional perché una stazione appena attivata potrebbe non aver ancora mandato misure.
     Optional<Misura> findFirstByIdStazioneOrderByDataRicezioneDesc(Long idStazione);
 
+    // C'è già una misura di questa stazione con esattamente quest'ora? (true / false)
+    // Serve a riconoscere i doppioni: la stazione rimanda una misura se non ha ricevuto la nostra conferma.
+    boolean existsByIdStazioneAndDataRicezione(Long idStazione, OffsetDateTime dataRicezione);
+
     // Le ultime 2 misure ricevute da una stazione PRIMA di un certo istante, dalla più recente alla più vecchia.
     // SELECT * FROM misure WHERE id_stazione = ? AND data_ricezione < ? ORDER BY data_ricezione DESC LIMIT 2
     // Serve all'AI automatica: insieme alla misura appena arrivata formano le 3 letture consecutive

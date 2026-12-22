@@ -1,13 +1,26 @@
 package com.biosynq.backend.repository;
 
 import com.biosynq.backend.entity.Stazione;
+import jakarta.persistence.LockModeType;                 // I tipi di "lucchetto" che si possono mettere su una riga.
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;  // Una "scatola" che può contenere la stazione oppure essere vuota.
 
 // legge e scrive sulla tabella "stazioni" (posizione della stazione, utente a cui è associata e altre info come mm per scatto ecc)
 public interface StazioneRepository extends JpaRepository<Stazione, Long> {
+
+    // Come findById, ma mette un LUCCHETTO sulla riga fino alla fine della transazione:
+    // SELECT * FROM stazioni WHERE id_stazione = ? FOR UPDATE
+    // Se la stessa stazione manda due pacchetti quasi insieme (es. ritenta perché il primo era lento),
+    // il secondo aspetta che il primo abbia finito: così vede la misura già salvata e non la salva due volte.
+    // Le altre stazioni non aspettano: il lucchetto è su una riga sola.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Stazione s WHERE s.idStazione = :idStazione")
+    Optional<Stazione> trovaEBlocca(@Param("idStazione") Long idStazione);
 
     // Cerca la stazione con quel MAC (diventa: SELECT * FROM stazioni WHERE mac = ?).
     // Serve alla registrazione: se il MAC esiste già si riusa la stessa stazione, altrimenti se ne crea una nuova.

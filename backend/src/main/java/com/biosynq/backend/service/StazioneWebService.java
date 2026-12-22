@@ -244,6 +244,8 @@ public class StazioneWebService {
     // Il server non può chiamare la stazione: accende solo un "promemoria" nel database
     // (lettura_forzata_richiesta). Al prossimo heartbeat, entro circa 60 secondi, aggiornaContattoERispondi
     // (StazioneService, di Gabri) consegna il comando forza_lettura e spegne il promemoria.
+    // @Transactional: lettura e salvataggio insieme, così un heartbeat nello stesso istante non fa perdere la richiesta.
+    @Transactional
     public void misuraOra(String email, Long idStazione) {
         Stazione stazione = stazioneDellUtente(email, idStazione);   // 404 se non è sua
 

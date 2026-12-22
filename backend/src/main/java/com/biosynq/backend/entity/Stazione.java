@@ -2,11 +2,15 @@ package com.biosynq.backend.entity;
 
 import jakarta.persistence.*;       // Importa le annotazioni e le classi JPA per gestire il collegamento tra Java e database.
 import lombok.Data;                 // Importa @Data di Lombok, che genera automaticamente getter, setter, toString(), equals() e hashCode().
+import org.hibernate.annotations.DynamicUpdate;
 import java.math.BigDecimal;        // Importa BigDecimal, utilizzato per rappresentare numeri decimali con precisione.
 import java.time.OffsetDateTime;    // Importa OffsetDateTime, utilizzato per gestire date e orari comprensivi di fuso orario.
 
+// @DynamicUpdate: l'UPDATE contiene solo le colonne cambiate. Senza, ogni heartbeat riscriverebbe TUTTA la riga
+// con i valori letti poco prima, cancellando una modifica fatta nello stesso istante dal sito (es. il nome).
 @Data
 @Entity
+@DynamicUpdate
 @Table(name = "stazioni")
 public class Stazione {
 

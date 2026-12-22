@@ -14,15 +14,22 @@ import com.biosynq.backend.repository.StazioneColturaRepository;
 import com.biosynq.backend.repository.StazioneRepository;
 import com.biosynq.backend.repository.UtenteRepository;
 import com.biosynq.backend.util.TokenUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;  // "Tutto o niente" sulle scritture nel DB.
 import org.springframework.web.server.ResponseStatusException;  // Eccezione che Spring trasforma direttamente in una risposta HTTP con quel codice.
 
+import java.math.BigDecimal;
+import java.time.Duration;        // Una durata (es. 90 giorni).
+import java.time.Instant;         // Un istante preciso, si converte da e verso i secondi Unix.
+import java.time.ZoneOffset;
 import java.time.OffsetDateTime;  // Data + ora + fuso orario: stesso tipo della colonna "ultimo_contatto" (timestamptz).
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;   // Regola per controllare come è scritto un testo.
 
 // Logica dei pacchetti che arrivano dalle stazioni ESP32 (registrazione, heartbeat, dati).
 // Il controller riceverà il JSON e passerà qui il DTO: tutte le decisioni
@@ -51,6 +58,22 @@ public class StazioneService {
     // Calcolo del colore della stazione (VERDE / GIALLO / ROSSO / SCONOSCIUTO), scritto da Francesco.
     private final StatoService statoService;
 
+    // Aggiornamento a distanza del firmware: dice se per una stazione c'è una versione nuova.
+    private final FirmwareService firmwareService;
+
+    // Il "diario" del server: le righe si leggono nella pagina Logs di Render.
+    private static final Logger log = LoggerFactory.getLogger(StazioneService.class);
+
+    // Un MAC scritto bene: sei coppie esadecimali separate da due punti (la stessa regola del CHECK nel DB).
+    private static final Pattern MAC_VALIDO = Pattern.compile("([0-9A-F]{2}:){5}[0-9A-F]{2}");
+
+    // Taratura del pluviometro accettata dal DB (CHECK su mm_per_scatto).
+    private static final BigDecimal MM_SCATTO_MIN = new BigDecimal("0.01"), MM_SCATTO_MAX = new BigDecimal("5");
+
+    // L'ora di una misura è credibile se non è nel futuro (5 minuti di tolleranza) e non ha più di 90 giorni:
+    // senza rete la stazione ne conserva circa 83 giorni.
+    private static final Duration FUTURO_MAX = Duration.ofMinutes(5), PASSATO_MAX = Duration.ofDays(90);
+
     // ===== Limiti BE-2: un valore fuori da questi intervalli è un errore del sensore =====
     // Sono i limiti FISICI di misura dei sensori, non quelli agronomici (quelli stanno nella tabella colture).
     // Un valore fuori limite si salva come NULL: la riga della misura si salva comunque.
@@ -67,7 +90,8 @@ public class StazioneService {
     public StazioneService(StazioneRepository stazioneRepository, UtenteRepository utenteRepository,
                            MisuraRepository misuraRepository, SuggerimentoService suggerimentoService,
                            StazioneColturaRepository stazioneColturaRepository,
-                           ColturaRepository colturaRepository, StatoService statoService) {
+                           ColturaRepository colturaRepository, StatoService statoService,
+                           FirmwareService firmwareService) {
         this.stazioneRepository = stazioneRepository;
         this.utenteRepository = utenteRepository;
         this.misuraRepository = misuraRepository;
@@ -75,10 +99,13 @@ public class StazioneService {
         this.stazioneColturaRepository = stazioneColturaRepository;
         this.colturaRepository = colturaRepository;
         this.statoService = statoService;
+        this.firmwareService = firmwareService;
     }
 
     // Gestisce il pacchetto "registrazione" dell'ESP32.
     // Restituisce id + token da rimandare alla stazione, oppure lancia un errore HTTP.
+    // @Transactional: tutte le letture e scritture sul DB insieme, "tutto o niente".
+    @Transactional
     public RispostaRegistrazioneDto registra(RichiestaStazioneDto richiesta) {
 
         // 1) Controllo dei campi obbligatori: senza MAC o senza api_key non possiamo fare nulla.
@@ -90,6 +117,10 @@ public class StazioneService {
         // Il DB accetta solo MAC in maiuscolo (CHECK con regex): lo normalizziamo qui,
         // così "aa:bb:..." e "AA:BB:..." sono riconosciuti come la stessa scheda.
         String mac = richiesta.getMac().toUpperCase();
+        // Un MAC scritto male verrebbe rifiutato dal DB con un errore 500: meglio un 400 che spiega il motivo.
+        if (!MAC_VALIDO.matcher(mac).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mac non valido");
+        }
 
         //l'Optional genera una scatola vuote che se non riempita permette di lanciare un eccezzione
         // 2) A quale utente appartiene la stazione? Lo dice l'api_key.
@@ -124,10 +155,12 @@ public class StazioneService {
 
         // Valori che la stazione ci comunica a ogni registrazione: li aggiorniamo sempre
         // (es. dopo un aggiornamento del firmware la versione cambia).
-        stazione.setFirmwareVersion(richiesta.getFirmwareVersion());
-        if (richiesta.getMmPerScatto() != null) {
-            // Se la stazione non lo manda teniamo il valore già presente (o il default 0.2794).
-            stazione.setMmPerScatto(richiesta.getMmPerScatto());
+        stazione.setFirmwareVersion(accorcia(richiesta.getFirmwareVersion()));
+        BigDecimal mm = richiesta.getMmPerScatto();
+        if (mm != null && mm.compareTo(MM_SCATTO_MIN) >= 0 && mm.compareTo(MM_SCATTO_MAX) <= 0) {
+            // Se manca o è impossibile teniamo il valore già presente (o il default 0.2794).
+            // compareTo e non "<": BigDecimal è un oggetto, i simboli < e > funzionano solo coi numeri semplici.
+            stazione.setMmPerScatto(mm);
         }
 
         // 4) Token nuovo a ogni registrazione: quello vecchio smette di valere
@@ -147,17 +180,21 @@ public class StazioneService {
     // Aggiorna i dati di contatto della stazione e restituisce gli ordini per lei.
     // Se la stazione non è riconosciuta la risposta contiene SOLO registrazione_richiesta = true:
     // sarà il controller a vedere quel campo e a mettere il codice HTTP 401.
+    // @Transactional: serve al lucchetto di verificaStazione, che vale fino alla fine del metodo.
+    @Transactional
     public RispostaComandiDto heartbeat(RichiestaStazioneDto richiesta) {
 
         // 1) Chi sta parlando? id_stazione + mac + token devono corrispondere al DB.
         Optional<Stazione> stazioneTrovata = verificaStazione(richiesta);
         if (stazioneTrovata.isEmpty()) {
-            // Non riconosciuta: il firmware, leggendo questo campo, cancella id e token e si ri-registra.
+            // Non riconosciuta: il firmware, leggendo questo campo, si ri-registra.
             // Tutti gli altri campi restano null e quindi (NON_NULL) non finiscono nel JSON.
             RispostaComandiDto risposta = new RispostaComandiDto();
             risposta.setRegistrazioneRichiesta(true);
             return risposta;
         }
+
+        annotaRiavvio(stazioneTrovata.get(), richiesta);
 
         // 2) Riconosciuta: aggiorniamo il contatto e prepariamo gli ordini (parte comune con "dati").
         return aggiornaContattoERispondi(stazioneTrovata.get(), richiesta);
@@ -183,12 +220,19 @@ public class StazioneService {
         // 2) Le misure si salvano solo se la stazione è ATTIVA (approvata e collocata in un campo).
         //    Una stazione IN_ATTESA riceve attivo=false e non dovrebbe inviare dati; se lo fa comunque
         //    (es. firmware vecchio) i valori si ignorano, ma il contatto si aggiorna lo stesso (punto 3).
-        if ("ATTIVA".equals(stazione.getStatoRegistrazione())) {
+        OffsetDateTime oraMisura = oraDellaMisura(richiesta.getTsMisura());
+
+        // Misura già salvata: era arrivata, ma la nostra conferma si è persa e la stazione l'ha rimandata.
+        // Non si salva di nuovo (la pioggia si conterebbe due volte), ma si risponde 200: così smette di rimandarla.
+        boolean doppione = richiesta.getTsMisura() != null
+                && misuraRepository.existsByIdStazioneAndDataRicezione(stazione.getIdStazione(), oraMisura);
+
+        if ("ATTIVA".equals(stazione.getStatoRegistrazione()) && !doppione) {
 
             Misura misura = new Misura();
             misura.setIdStazione(stazione.getIdStazione());
-            // data_ricezione non si imposta: l'entity la inizializza già a OffsetDateTime.now(),
-            // cioè l'ora del SERVER (regola del protocollo).
+            // L'ora in cui la misura è stata FATTA: se è arrivata in ritardo finisce al posto giusto nei grafici.
+            misura.setDataRicezione(oraMisura);
 
             // Valori dei sensori, ognuno passato da entroLimiti (BE-2): fuori limite → NULL.
             misura.setTemperaturaAria(entroLimiti(richiesta.getTempAria(), TEMP_ARIA_MIN, TEMP_ARIA_MAX));
@@ -229,14 +273,22 @@ public class StazioneService {
             // Colore della stazione (VERDE / GIALLO / ROSSO / SCONOSCIUTO) calcolato sulla misura appena salvata,
             // confrontandola con le soglie delle colture della stazione (regola di Francesco in StatoService).
             // r.stato() = il colore, r.causa() = la frase che lo spiega (es. "rischio gelo, temperatura del suolo -1.5"), null se è tutto VERDE.
-            StatoService.RisultatoStato r = statoService.statoStazione(misura, coltureDellaStazione(stazione.getIdStazione()));
-            stazione.setStato(r.stato());
-            stazione.setCausaStato(r.causa());
+            // Solo se la misura è recente (al massimo 2 intervalli fa): una di ieri, consegnata adesso,
+            // non deve cambiare il colore di oggi né far partire un'analisi AI.
+            Duration eta = Duration.between(oraMisura, OffsetDateTime.now());
+            boolean recente = eta.toMillis() <= 2L * stazione.getIntervalloMisurazioneMs();
+            if (recente) {
+                StatoService.RisultatoStato r = statoService.statoStazione(misura, coltureDellaStazione(stazione.getIdStazione()));
+                stazione.setStato(r.stato());
+                stazione.setCausaStato(r.causa());
+            }
             // Niente save qui: lo fa aggiornaContattoERispondi al punto 3, insieme a ultimo_contatto (un solo UPDATE).
 
             // Analisi automatica della misura appena salvata: se qualche valore è critico (GIALLO / ROSSO)
             // logica nel servizio SuggerimentoService.
-            suggerimentoService.analisiAutomatica(stazione, misura);
+            if (recente) {
+                suggerimentoService.analisiAutomatica(stazione, misura);
+            }
         }
 
         // 3) Parte comune: ultimo contatto, ordini per la stazione, save della stazione.
@@ -265,8 +317,14 @@ public class StazioneService {
             stazione.setUltimoUptimeS(richiesta.getUptimeS());        // secondi dall'ultima accensione
         }
         if (richiesta.getFirmwareVersion() != null) {
-            stazione.setFirmwareVersion(richiesta.getFirmwareVersion());
+            stazione.setFirmwareVersion(accorcia(richiesta.getFirmwareVersion()));
         }
+
+        // La nostra ora: la stazione ci regola il suo orologio.
+        risposta.setOra(Instant.now().getEpochSecond());
+
+        // C'è un firmware nuovo per lei? Se sì aggiunge i campi agg_... alla risposta.
+        firmwareService.proponi(stazione.getIdStazione(), richiesta.getFirmwareVersion(), risposta);
 
         // 2) La stazione deve lavorare? Solo se l'utente l'ha approvata (ATTIVA).
         //    IN_ATTESA o DISATTIVA → attivo = false: continua gli heartbeat ma non invia misure.
@@ -274,8 +332,8 @@ public class StazioneService {
         boolean attiva = "ATTIVA".equals(stazione.getStatoRegistrazione());
         risposta.setAttivo(attiva);
 
-        // Intervalli presi dal DB e inviati SEMPRE: dopo un riavvio il firmware torna ai suoi default
-        // (60 s / 15 s), quindi a ogni heartbeat gli ricordiamo i nostri (1 h / 60 s o quelli scelti dall'utente).
+        // Intervalli presi dal DB e inviati SEMPRE (1 h / 60 s o quelli scelti dall'utente):
+        // così una modifica fatta dal sito arriva alla stazione al primo contatto.
         risposta.setIntervalloMs(stazione.getIntervalloMisurazioneMs());
         risposta.setHeartbeatMs(stazione.getIntervalloHeartbeatMs());
 
@@ -292,6 +350,36 @@ public class StazioneService {
         stazioneRepository.save(stazione);
 
         return risposta;
+    }
+
+    // L'ora da scrivere nella misura: quella dichiarata dalla stazione se è credibile, altrimenti quella del server.
+    // Esempio: 1790000000 → 2026-09-21T13:33:20Z    null, anno 1970 o anno 2050 → adesso
+    private OffsetDateTime oraDellaMisura(Long tsMisura) {
+        OffsetDateTime adesso = OffsetDateTime.now();
+        // Il confronto si fa sui numeri: un valore assurdo farebbe fallire la conversione in data.
+        long secondi = adesso.toEpochSecond();
+        if (tsMisura == null || tsMisura > secondi + FUTURO_MAX.toSeconds() || tsMisura < secondi - PASSATO_MAX.toSeconds()) {
+            return adesso;
+        }
+        return OffsetDateTime.ofInstant(Instant.ofEpochSecond(tsMisura), ZoneOffset.UTC);
+    }
+
+    // Se l'uptime (secondi dall'accensione) è diminuito, la scheda si è riavviata: si scrive nel log il motivo.
+    // Serve a capire da lontano se una stazione ha un problema (es. "watchdog" ogni giorno).
+    private void annotaRiavvio(Stazione stazione, RichiestaStazioneDto richiesta) {
+        Long prima = stazione.getUltimoUptimeS(), adesso = richiesta.getUptimeS();
+        if (prima == null || adesso == null || adesso >= prima) {
+            return;
+        }
+        // Solo lettere: un testo arrivato da fuori non deve poter scrivere righe finte nel log.
+        String causa = richiesta.getCausaRiavvio() == null ? "sconosciuta" : richiesta.getCausaRiavvio().replaceAll("[^a-z]", "");
+        log.warn("Stazione {} riavviata (causa: {}, era accesa da {} s, memoria minima {} byte, misure in attesa {})",
+                stazione.getIdStazione(), causa, prima, richiesta.getMemoriaMinima(), richiesta.getMisureInAttesa());
+    }
+
+    // La versione del firmware è un testo breve ("1.0.0+1"): oltre i 50 caratteri è un errore e si taglia.
+    private String accorcia(String testo) {
+        return testo == null || testo.length() <= 50 ? testo : testo.substring(0, 50);
     }
 
     // Pulizia di un valore decimale (BE-2): restituisce il valore se è plausibile, altrimenti null.
@@ -338,6 +426,12 @@ public class StazioneService {
         return colturaRepository.findAllById(idColture);
     }
 
+    // Usato dal controller per il download del firmware: la stazione è una delle nostre?
+    @Transactional
+    public boolean riconosciuta(RichiestaStazioneDto richiesta) {
+        return verificaStazione(richiesta).isPresent();
+    }
+
     // Controlla che chi manda heartbeat o dati sia davvero una stazione registrata:
     // id_stazione, mac e token devono corrispondere a quelli salvati nel DB.
     // Restituisce la stazione se tutto torna, una scatola VUOTA se qualcosa non va.
@@ -349,9 +443,9 @@ public class StazioneService {
             return Optional.empty();
         }
 
-        // 2) Esiste una stazione con quell'id? findById è già pronto in JpaRepository
-        //    (diventa: SELECT * FROM stazioni WHERE id_stazione = ?).
-        Optional<Stazione> stazioneTrovata = stazioneRepository.findById(richiesta.getIdStazione());
+        // 2) Esiste una stazione con quell'id? La riga resta "bloccata" fino alla fine del metodo che ci ha chiamato:
+        //    due pacchetti della stessa stazione si elaborano uno alla volta (vedi StazioneRepository).
+        Optional<Stazione> stazioneTrovata = stazioneRepository.trovaEBlocca(richiesta.getIdStazione());
         if (stazioneTrovata.isEmpty()) {
             return Optional.empty();   // id inesistente (es. stazione cancellata dal DB)
         }

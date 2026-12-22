@@ -2,8 +2,10 @@ package com.biosynq.backend.controller;
 
 import com.biosynq.backend.dto.RichiestaStazioneDto;
 import com.biosynq.backend.dto.RispostaComandiDto;
+import com.biosynq.backend.service.FirmwareService;
 import com.biosynq.backend.service.StazioneService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;  // "Busta" della risposta HTTP: codice di stato + corpo (+ intestazioni).
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,9 +19,13 @@ public class StazioneController {
 
     private final StazioneService stazioneService;
 
+    // Il file del firmware da distribuire a distanza.
+    private final FirmwareService firmwareService;
+
     // Spring passa il service all'avvio (iniezione tramite costruttore, come negli altri controller).
-    public StazioneController(StazioneService stazioneService) {
+    public StazioneController(StazioneService stazioneService, FirmwareService firmwareService) {
         this.stazioneService = stazioneService;
+        this.firmwareService = firmwareService;
     }
 
     // @PostMapping: questo metodo risponde alle richieste POST su questo indirizzo.
@@ -49,6 +55,16 @@ public class StazioneController {
             }
             case "dati" -> {
                 return rispostaComandi(stazioneService.dati(richiesta));
+            }
+            case "firmware" -> {
+                // La stazione scarica l'aggiornamento. Prima si controlla che sia una delle nostre (id + mac + token).
+                if (!stazioneService.riconosciuta(richiesta)) {
+                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "stazione non riconosciuta");
+                }
+                // Qui la risposta non è JSON ma il file così com'è: "octet-stream" = byte qualsiasi.
+                return ResponseEntity.ok()
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                        .body(firmwareService.file(richiesta.getIdStazione()));   // 404 se per lei non c'è nulla
             }
             default -> {
                 // Qualunque altro valore (es. "ciao") non fa parte del protocollo.

@@ -36,6 +36,20 @@ public class RichiestaStazioneDto {
     // Potenza del segnale Wi-Fi in dBm (es. -33 ottimo, sotto -80 scarso).
     private Integer rssi;
 
+    // ===== Campi presenti SOLO nell'heartbeat (dal firmware 1.0.0+1): finiscono nel log del server =====
+
+    // Perché la scheda si è riavviata l'ultima volta: "corrente", "programmato", "watchdog", "errore", "tensione", "altro".
+    @JsonProperty("causa_riavvio")
+    private String causaRiavvio;
+
+    // Il minimo di memoria RAM libera toccato dall'accensione (byte): se scende sempre, il programma ha una perdita.
+    @JsonProperty("memoria_minima")
+    private Long memoriaMinima;
+
+    // Quante misure la stazione ha da parte perché non è ancora riuscita a consegnarle.
+    @JsonProperty("misure_in_attesa")
+    private Integer misureInAttesa;
+
     // ===== Campi presenti SOLO nella registrazione =====
 
     // La chiave dell'utente inserita nel portale della stazione (= utenti.chiave_utente_stazioni).
@@ -58,6 +72,12 @@ public class RichiestaStazioneDto {
 
     // ===== Campi presenti SOLO nei DATI =====
     // Ognuno può arrivare null se il sensore è guasto: per questo usiamo tutti i tipi wrapper.
+
+    // Ora in cui la misura è stata FATTA (secondi Unix), sull'orologio che le abbiamo dato noi con "ora".
+    // È diversa dall'ora di arrivo quando la stazione era senza Internet e consegna in ritardo.
+    // null = firmware vecchio, oppure la stazione non conosce ancora l'ora.
+    @JsonProperty("ts_misura")
+    private Long tsMisura;
 
     // DHT11: temperatura (°C) e umidità (%) dell'aria.
     @JsonProperty("temp_aria")
