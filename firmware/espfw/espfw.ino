@@ -17,6 +17,7 @@
 #include <nvs_flash.h>
 #include <driver/gpio.h>
 #include <esp_rom_sys.h>
+#include <esp_task_wdt.h>   // watchdog: riavvia la scheda se il programma si blocca
 #include <time.h>
 
 // ==================== 0. STRUTTURE DATI ====================
@@ -63,6 +64,10 @@ const float         MM_PER_SCATTO_DEFAULT       = 0.2794;
 const unsigned long INTERVALLO_REGISTRAZIONE_MS = 30000;
 const unsigned long PORTALE_INATTIVITA_MS       = 600000;   // il portale si chiude dopo 10 minuti fermi
 const int           RISPOSTA_MAX                = 4096;     // risposte del server piu' lunghe vengono ignorate
+// Watchdog: se il programma non da' segni di vita per 3 minuti, la scheda si riavvia da sola.
+// Perche' 3 minuti: l'operazione piu' lunga e' un invio https (5 s collegamento + fino a 120 s per
+// l'accordo di cifratura + 8 s risposta = circa 133 s). Un limite piu' corto riavvierebbe una stazione sana ma lenta.
+const uint32_t      WATCHDOG_MS                 = 240000;
 
 // --- Configurazione salvata in memoria (si modifica solo dal portale) ---
 String cfgUrl     = "";      // indirizzo del server (https://...)
@@ -314,6 +319,30 @@ void lampeggiaLED(bool r, bool g, bool b, int volte, int durataMs) {
     setLED(false, false, false);
     delay(durataMs);
   }
+}
+
+// ==================== 4b. WATCHDOG (riavvio automatico se il programma si blocca) ====================
+// Il watchdog e' un timer hardware che fa il conto alla rovescia da WATCHDOG_MS. Il programma lo riporta
+// all'inizio con feedLoopWDT() ("sono vivo"). Se il programma si blocca nessuno lo riporta piu' all'inizio:
+// il timer arriva a zero e la scheda si riavvia, senza bisogno di staccare la corrente.
+//
+// Dove si da' il segnale:
+//  - all'inizio di ogni giro di loop(): lo fa da solo il core Arduino, dopo enableLoopWDT()
+//  - prima delle operazioni lunghe ma con una fine certa: invio al server, collegamento Wi-Fi, portale
+// MAI dentro un ciclo che potrebbe non finire: il watchdog crederebbe che vada tutto bene.
+void attivaWatchdog() {
+  esp_task_wdt_config_t cfg = {};       // {} = tutti i campi a zero, poi si riempiono quelli che servono
+  cfg.timeout_ms     = WATCHDOG_MS;     // tempo massimo senza segnale
+  cfg.idle_core_mask = 1 << 0;          // continua a sorvegliare anche il core 0 (Wi-Fi), come gia' fa il core Arduino
+  cfg.trigger_panic  = true;            // allo scadere riavvia (con false scriverebbe solo un avviso sulla seriale)
+
+  // "reconfigure" e non "init": il core Arduino ha gia' acceso il watchdog all'avvio, con un limite di 5 secondi.
+  // Se il cambio non riesce NON si attiva la sorveglianza: con 5 secondi la scheda si riavvierebbe di continuo.
+  if (esp_task_wdt_reconfigure(&cfg) != ESP_OK) {
+    DBG("Watchdog NON attivato: configurazione non riuscita\n");
+    return;
+  }
+  enableLoopWDT();                      // da qui in poi viene sorvegliato anche il nostro programma (setup e loop)
 }
 
 // ==================== 5. MEMORIA: CONFIGURAZIONE, IDENTITA', TASTO BOOT ====================
@@ -641,6 +670,7 @@ void avviaCaptivePortal() {
   // Il portale si chiude da solo dopo 10 minuti senza attivita'
   ultimaAttivitaPortaleMs = millis();
   while (millis() - ultimaAttivitaPortaleMs < PORTALE_INATTIVITA_MS) {
+    feedLoopWDT();   // il portale resta aperto 10 minuti (piu' del watchdog): il segnale va dato a ogni giro
     dnsServer.processNextRequest();
     serverAP.handleClient();
     controllaTastoBootReset();
@@ -651,6 +681,7 @@ void avviaCaptivePortal() {
 
 // ==================== 7. CONNESSIONE WI-FI ANTI-BLOCCO 5V ====================
 bool connettiAlWiFiSalvato(const String& ssid, const String& pass) {
+  feedLoopWDT();     // il tentativo dura al massimo 18 secondi: riparte con tutto il tempo a disposizione
   WiFi.disconnect(true);
   delay(200);
   WiFi.mode(WIFI_STA);
@@ -879,6 +910,7 @@ String campiRete() {
 // Invio al server. Con https:// il certificato viene verificato: se non e' valido non parte nulla.
 // Codici negativi = collegamento non riuscito (compreso certificato non riconosciuto).
 int postJSON(const String& corpo, String& risposta, uint16_t timeoutMs) {
+  feedLoopWDT();     // heartbeat e dati possono partire nello stesso giro di loop: ogni invio ha i suoi 3 minuti
   risposta = "";
   bool https = connessioneSicura();
   if (!https && !(cfgHttpOk && cfgUrl.startsWith("http://"))) return -100;   // mai in chiaro senza consenso esplicito
@@ -997,6 +1029,7 @@ void setup() {
   }
 
   if (DEBUG_SERIAL) Serial.begin(115200);
+  attivaWatchdog();  // il prima possibile, cosi' e' sorvegliato anche il resto dell'avvio
 
   pinMode(PIN_BOOT_RESET, INPUT_PULLUP);
   pinMode(PIN_LED_R, OUTPUT);
