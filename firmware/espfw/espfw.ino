@@ -5,6 +5,7 @@
 //
 // TASTO BOOT:  3 secondi  = apre il portale di configurazione (le impostazioni restano)
 //              10 secondi = ripristino di fabbrica (cancella tutto, anche ID e token)
+//              oltre 30 s = nessun effetto: il tasto e' considerato guasto o bloccato
 // =====================================================================================
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -18,7 +19,12 @@
 #include <driver/gpio.h>
 #include <esp_rom_sys.h>
 #include <esp_task_wdt.h>   // watchdog: riavvia la scheda se il programma si blocca
-#include <time.h>
+#include <esp_timer.h>
+#include <LittleFS.h>       // piccolo disco nella flash: ci stanno le misure non ancora consegnate
+#include <Update.h>         // scrive un nuovo firmware nello spazio libero
+#include <esp_ota_ops.h>
+#include <mbedtls/sha256.h>
+#include <mbedtls/pk.h>     // controllo della firma digitale
 
 // ==================== 0. STRUTTURE DATI ====================
 struct DatiSuolo {
@@ -31,6 +37,38 @@ struct DatiSuolo {
   int potassio;
   bool valido;
   bool phAffidabile;
+};
+
+// Una misura come sta scritta sul disco. "packed" = senza spazi vuoti tra i campi, cosi' il CRC copre solo dati veri.
+// ATTENZIONE: se un giorno si cambiano i campi, cambiare anche il nome CODA_FILE (il vecchio file non sarebbe leggibile).
+struct __attribute__((packed)) MisuraSalvata {
+  uint32_t seq;          // numero progressivo della misura
+  uint32_t ora;          // quando e' stata fatta (secondi Unix)
+  uint32_t scatti;       // pioggia dall'ultima misura
+  float    tempAria, umidAria, tempSuolo, umidSuolo, phSuolo;
+  int32_t  ecSuolo;
+  int16_t  azoto, fosforo, potassio;
+  bool     dhtOk, npkOk, phOk, forzata;
+  uint16_t crc;          // impronta: se non torna, la misura e' rovinata e si scarta
+};
+
+// Le poche cose da ricordare dopo un riavvio. Campi nuovi SEMPRE in fondo: cosi' un firmware nuovo legge quelli vecchi.
+struct StatoSalvato {
+  uint32_t prossimaSeq   = 1;
+  uint32_t ultimaInviata = 0;
+  uint32_t scatti        = 0;        // pioggia non ancora finita in una misura
+  uint32_t ora           = 0;        // ora dell'ultimo salvataggio
+  uint32_t ultimaMisura  = 0;        // ora dell'ultima misura
+  uint32_t intervalloMs  = 60000;    // ogni quanto misurare: lo decide il server
+  uint32_t heartbeatMs   = 15000;
+  bool     attivo        = true;     // false = in pausa (deciso dal server)
+};
+
+// Proposta di aggiornamento ricevuta dal server
+struct Aggiornamento {
+  uint32_t build = 0;                // 0 = nessuna proposta
+  uint32_t byteTotali = 0;
+  String   sha256, firma;
 };
 
 // ==================== 1. PIN HARDWARE ====================
@@ -47,13 +85,25 @@ struct DatiSuolo {
 
 // ==================== 2. IMPOSTAZIONI FISSE ====================
 #define FW_VERSION   "1.0.0"
+// Numero di costruzione: AUMENTARLO DI 1 a ogni versione da distribuire a distanza.
+// La stazione installa solo un numero piu' alto del proprio. FW_VERSION resta quella decisa per il lancio.
+#define FW_BUILD     1
+#define TESTO_(x)    #x
+#define TESTO(x)     TESTO_(x)
+#define FW_COMPLETO  FW_VERSION "+" TESTO(FW_BUILD)   // es. "1.0.0+1"
 
 // Password della rete Wi-Fi di configurazione "Stazione_Meteo_XXXX" (minimo 8 caratteri).
 // E' l'UNICO segreto del firmware: per non pubblicarla su GitHub sta nel file "segreti.h"
 // (accanto a questo sketch, escluso da git). Lo schema senza valori e' in "segreti.h.example":
 // copialo come "segreti.h" e scrivi la password prima di compilare.
 // Si puo' poi cambiare dal portale; il ripristino di fabbrica (BOOT 10 s) torna a questa.
-#include "segreti.h"   // definisce AP_PASS_DEFAULT
+// I file di aggiornamento (creati da firmware/pubblica.mjs) finiscono su GitHub e si compilano SENZA password:
+// la scheda usa quella ricevuta col primo caricamento via USB, che ha messo da parte (passwordDiFabbrica).
+#ifdef RILASCIO_OTA
+  #define AP_PASS_DEFAULT ""
+#else
+  #include "segreti.h"   // definisce AP_PASS_DEFAULT
+#endif
 
 // DEBUG_SERIAL 1 = diagnostica sul Monitor Seriale (USB, 115200). Non stampa mai chiavi o token.
 #define DEBUG_SERIAL 1
@@ -64,30 +114,47 @@ const float         MM_PER_SCATTO_DEFAULT       = 0.2794;
 const unsigned long INTERVALLO_REGISTRAZIONE_MS = 30000;
 const unsigned long PORTALE_INATTIVITA_MS       = 600000;   // il portale si chiude dopo 10 minuti fermi
 const int           RISPOSTA_MAX                = 4096;     // risposte del server piu' lunghe vengono ignorate
-// Watchdog: se il programma non da' segni di vita per 3 minuti, la scheda si riavvia da sola.
-// Perche' 3 minuti: l'operazione piu' lunga e' un invio https (5 s collegamento + fino a 120 s per
+// Watchdog: se il programma non da' segni di vita per 4 minuti, la scheda si riavvia da sola.
+// Perche' 4 minuti: l'operazione piu' lunga e' un invio https (5 s collegamento + fino a 120 s per
 // l'accordo di cifratura + 8 s risposta = circa 133 s). Un limite piu' corto riavvierebbe una stazione sana ma lenta.
 const uint32_t      WATCHDOG_MS                 = 240000;
+// Tasto BOOT premuto piu' a lungo di cosi' = non e' una persona ma un guasto (umidita', corto, tasto incastrato)
+const unsigned long TASTO_BLOCCATO_MS           = 30000;
+const uint32_t      ORA_MINIMA                  = 1700000000UL;  // novembre 2023: un'ora piu' piccola significa "non la so"
+const uint32_t      PROVA_MASSIMA_S             = 600;           // 10 minuti per dimostrare che un firmware nuovo funziona
+const uint32_t      CODA_MASSIMA                = 2000;          // misure conservate senza rete (83 giorni, una all'ora)
+#define CODA_FILE   "/coda1.bin"
+#define CODA_TMP    "/coda1.tmp"
+
+// Chiave PUBBLICA: controlla la firma degli aggiornamenti. La privata sta solo sul PC di Gabriele, fuori dal repository.
+static const char CHIAVE_PUBBLICA_FIRMWARE[] =
+  "-----BEGIN PUBLIC KEY-----\n"
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEs3J7pX6lSsOGN2cs7+m6WZH64j3\n"
+  "MLpWmjzlIlejmNDqdny3LYXR7SPKmFbbEGII3LC28tunO/pSI52hxgsN7A==\n"
+  "-----END PUBLIC KEY-----\n";
 
 // --- Configurazione salvata in memoria (si modifica solo dal portale) ---
 String cfgUrl     = "";      // indirizzo del server (https://...)
 String cfgApiKey  = "";      // chiave di registrazione: viaggia SOLO nel pacchetto di registrazione
 String cfgCaExtra = "";      // certificato CA personalizzato (facoltativo)
-String cfgApPass  = AP_PASS_DEFAULT;
+String cfgApPass  = "";      // password della rete del portale
 float  cfgMmScatto = MM_PER_SCATTO_DEFAULT;
 bool   cfgHttpOk   = false;  // consente http:// non cifrato (solo per prove)
 
 // --- Stato di funzionamento ---
-unsigned long intervalloSensoriMs    = 60000;
-unsigned long intervalloHeartbeatMs  = 15000;
 unsigned long ultimoHeartbeatMs      = 0;
-unsigned long ultimoInvioSensoriMs   = 0;
 unsigned long ultimoCheckWiFiMs      = 0;
 unsigned long ultimoTentativoRegMs   = 0;
+unsigned long attesaRegistrazioneMs  = INTERVALLO_REGISTRAZIONE_MS;
+unsigned long ultimaRispostaMs       = 0;   // ultima volta che un server ha risposto qualcosa
+unsigned long ultimoRipristinoMs     = 0;
 unsigned long offlineDalMs           = 0;
 unsigned long ultimaAttivitaPortaleMs = 0;
-bool sistemaAttivo         = true;
 bool forzaLetturaImmediata = false;
+bool serverOk              = false;   // true = l'ultimo contatto col server e' riuscito
+bool daRegistrare          = false;   // true = il server non ci ha riconosciuti
+String rispostaServer      = "";
+Aggiornamento aggiornamento;
 
 // --- Identita' della stazione: il MAC e' fisso, ID e token li assegna il server ---
 String   macStazione   = "";
@@ -103,6 +170,8 @@ DNSServer dnsServer;
 // ==================== 2b. AUTORITA' DI CERTIFICAZIONE ACCETTATE (HTTPS) ====================
 // Con https:// la stazione parla solo con un server il cui certificato e' firmato da una di queste
 // autorita' (Let's Encrypt, Google, DigiCert, Sectigo, Amazon) oppure dalla CA inserita nel portale.
+// La data di scadenza NON viene controllata (la libreria della scheda e' compilata cosi'): quindi non serve conoscere l'ora
+// per collegarsi. Se un giorno il server passasse a un'altra autorita', basta un aggiornamento a distanza fatto PRIMA.
 static const char CA_RADICE[] = R"PEM(
 -----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
@@ -300,9 +369,200 @@ void IRAM_ATTR isrPluviometro() {
     esp_rom_delay_us(500);
     if (gpio_get_level((gpio_num_t)PIN_PLUVIOMETRO) != 0) return;
   }
-  scattiPioggia++;
+  scattiPioggia = scattiPioggia + 1;
   ultimoScattoMs = ora;
   flagFlashPluvio = true;
+}
+
+// ==================== 3b. MEMORIA CHE RESISTE AI RIAVVII ====================
+// La RAM si cancella a ogni riavvio o blackout. Quello che non si puo' perdere sta nella memoria flash, in due posti:
+//  - NVS (Preferences): poche informazioni piccole -> struttura StatoSalvato
+//  - LittleFS (un piccolo "disco"): la coda delle misure non ancora consegnate -> file CODA_FILE
+StatoSalvato stato;                       // copia in RAM; si scrive in memoria con salvaStato()
+
+uint32_t oraBase       = 0;               // ora (secondi Unix) in cui la scheda si e' accesa
+bool     oraCerta      = false;           // true = l'ora arriva dal server; false = e' una stima
+uint32_t primaSeqAvvio = 1;               // numero della prima misura fatta dopo questa accensione
+unsigned long ultimoSalvataggioMs = 0;
+
+bool     codaPronta   = false;            // false = disco non disponibile
+uint32_t codaTesta    = 0;                // posizione nel file della prima misura da consegnare
+uint32_t codaInAttesa = 0;                // quante misure aspettano di essere consegnate
+
+uint16_t calcolaCRC16(const uint8_t *buffer, uint8_t length);   // definita nella sezione 8
+
+// Come millis(), ma non vale mai 0: nelle variabili che lo usano 0 significa "mai successo".
+unsigned long adessoMs() {
+  unsigned long m = millis();
+  return m == 0 ? 0xFFFFFFFFUL : m;       // un millisecondo prima dello zero, mai nel futuro
+}
+
+// Secondi dall'accensione. millis() torna a zero dopo 49 giorni, questo contatore no.
+uint32_t uptimeS() {
+  return (uint32_t)(esp_timer_get_time() / 1000000LL);
+}
+
+uint32_t oraAttuale() {
+  return oraBase + uptimeS();
+}
+
+void salvaStato() {
+  noInterrupts();                         // la copia non deve essere interrotta da uno scatto del pluviometro
+  stato.scatti = scattiPioggia;
+  interrupts();
+  stato.ora = oraAttuale();
+  Preferences p;
+  p.begin("meteo_dati", false);
+  p.putBytes("stato", &stato, sizeof(stato));   // scrittura "tutto o niente": un blackout non la lascia a meta'
+  p.end();
+  ultimoSalvataggioMs = millis();
+}
+
+// Salva solo quando serve, per non consumare la memoria flash: se e' piovuto al massimo una volta
+// al minuto, altrimenti ogni 10 minuti (per ricordare l'ora).
+void salvaStatoSeServe() {
+  unsigned long passati = millis() - ultimoSalvataggioMs;
+  if ((scattiPioggia != stato.scatti && passati >= 60000UL) || passati >= 600000UL) salvaStato();
+}
+
+// Da usare al posto di ESP.restart(): prima mette al sicuro pioggia e ora.
+void riavvia() {
+  salvaStato();
+  ESP.restart();
+}
+
+uint16_t improntaMisura(const MisuraSalvata& m) {
+  return calcolaCRC16((const uint8_t*)&m, sizeof(m) - sizeof(m.crc));   // tutti i byte tranne il CRC stesso
+}
+
+// Copia la coda in un file nuovo e poi lo scambia col vecchio: se manca la corrente a meta', resta valido il vecchio.
+// Serve a buttare le misure piu' vecchie (daScartare) e a correggere l'ora di quelle fatte con l'ora stimata.
+bool riscriviCoda(uint32_t daScartare, int32_t correzioneOra) {
+  if (!codaPronta || !LittleFS.exists(CODA_FILE)) return true;
+  File da = LittleFS.open(CODA_FILE, "r");
+  File a  = LittleFS.open(CODA_TMP, "w");
+  bool ok = da && a;
+  uint32_t tenute = 0;
+  MisuraSalvata m;
+  while (ok && da.read((uint8_t*)&m, sizeof(m)) == sizeof(m)) {
+    if (improntaMisura(m) != m.crc || m.seq <= stato.ultimaInviata) continue;   // rovinata o gia' consegnata
+    if (daScartare > 0) { daScartare--; continue; }
+    if (correzioneOra != 0 && m.seq >= primaSeqAvvio) {
+      m.ora += correzioneOra;
+      m.crc = improntaMisura(m);
+    }
+    ok = a.write((const uint8_t*)&m, sizeof(m)) == sizeof(m);
+    tenute++;
+  }
+  if (da) da.close();
+  if (a)  a.close();
+  if (!ok || !LittleFS.rename(CODA_TMP, CODA_FILE)) {
+    LittleFS.remove(CODA_TMP);
+    DBG("Coda: riscrittura non riuscita\n");
+    return false;
+  }
+  codaTesta    = 0;
+  codaInAttesa = tenute;
+  return true;
+}
+
+// Il server manda la sua ora in ogni risposta: e' l'unico orologio di riferimento.
+void sincronizzaOra(uint32_t oraServer) {
+  if (oraServer < ORA_MINIMA) return;                  // server che non manda l'ora: si resta con la stima
+  uint32_t nuovaBase = oraServer - uptimeS();
+  if (!oraCerta) {
+    int32_t correzione = (int32_t)(nuovaBase - oraBase);
+    if (codaInAttesa > 0 && stato.prossimaSeq > primaSeqAvvio) riscriviCoda(0, correzione);
+    oraCerta = true;
+    DBG("Ora ricevuta dal server (correzione di %ld s)\n", (long)correzione);
+  }
+  oraBase = nuovaBase;
+}
+
+// All'accensione: rilegge lo stato e controlla la coda.
+void caricaStato() {
+  Preferences p;
+  p.begin("meteo_dati", false);
+  size_t n = p.getBytesLength("stato");
+  // n puo' essere piu' piccolo se l'ha scritto un firmware precedente: i campi nuovi restano ai valori iniziali
+  if (n > 0 && n <= sizeof(stato)) p.getBytes("stato", &stato, n);
+  p.end();
+
+  codaPronta = LittleFS.begin(true);                   // true = la prima volta prepara (formatta) il disco
+  if (!codaPronta) DBG("ATTENZIONE: disco interno non disponibile, le misure non consegnate andranno perse\n");
+
+  uint32_t ultimaSeq = 0, ultimaOra = 0;
+  if (codaPronta && LittleFS.exists(CODA_FILE)) {
+    File f = LittleFS.open(CODA_FILE, "r");
+    MisuraSalvata m;
+    uint32_t pos = 0, dimensione = f ? f.size() : 0;
+    while (f && f.read((uint8_t*)&m, sizeof(m)) == sizeof(m)) {
+      if (improntaMisura(m) == m.crc) {
+        ultimaSeq = m.seq;
+        ultimaOra = m.ora;
+        if (m.seq > stato.ultimaInviata) {
+          if (codaInAttesa == 0) codaTesta = pos;
+          codaInAttesa++;
+        }
+      }
+      pos += sizeof(m);
+    }
+    if (f) f.close();
+    if (codaInAttesa == 0)              LittleFS.remove(CODA_FILE);
+    else if (pos != dimensione)         riscriviCoda(0, 0);   // pezzo incompleto in fondo: si toglie, o sfaserebbe le prossime
+  }
+  // Corrente mancata tra la scrittura della misura e salvaStato(): quella pioggia e' gia' nella misura,
+  // quindi il contatore si azzera per non contarla due volte. Anche l'ora riprende da quella misura.
+  if (ultimaSeq >= stato.prossimaSeq) {
+    stato.prossimaSeq = ultimaSeq + 1;
+    stato.scatti = 0;
+    stato.ultimaMisura = ultimaOra;
+    if (stato.ora < ultimaOra) stato.ora = ultimaOra;
+  }
+  scattiPioggia = stato.scatti;
+  oraBase       = stato.ora;                           // stima: l'ora dell'ultimo salvataggio
+  primaSeqAvvio = stato.prossimaSeq;
+  DBG("Misure da consegnare: %lu, scatti di pioggia salvati: %lu\n", (unsigned long)codaInAttesa, (unsigned long)stato.scatti);
+}
+
+bool aggiungiInCoda(const MisuraSalvata& m) {
+  if (!codaPronta) return false;
+  // Coda piena (circa 83 giorni di misure orarie): si buttano le 100 piu' vecchie
+  if (codaInAttesa >= CODA_MASSIMA && !riscriviCoda(100, 0)) return false;
+  File f = LittleFS.open(CODA_FILE, "a");              // "a" = aggiunge in fondo
+  if (!f) return false;
+  size_t scritti = f.write((const uint8_t*)&m, sizeof(m));
+  f.close();                                           // solo da qui la misura e' davvero al sicuro
+  if (scritti != sizeof(m)) {
+    riscriviCoda(0, 0);                                // toglie l'eventuale pezzo rimasto in fondo
+    return false;
+  }
+  codaInAttesa++;
+  return true;
+}
+
+// Legge la prima misura da consegnare, saltando quelle rovinate.
+bool leggiPrimaInCoda(MisuraSalvata& m) {
+  File f = LittleFS.open(CODA_FILE, "r");
+  bool trovata = false;
+  if (f && f.seek(codaTesta)) {
+    while (!trovata && f.read((uint8_t*)&m, sizeof(m)) == sizeof(m)) {
+      trovata = improntaMisura(m) == m.crc && m.seq > stato.ultimaInviata;
+      if (!trovata) codaTesta += sizeof(m);
+    }
+  }
+  if (f) f.close();
+  if (!trovata) { codaInAttesa = 0; codaTesta = 0; LittleFS.remove(CODA_FILE); }
+  return trovata;
+}
+
+// Il server ha confermato: la misura si puo' dimenticare.
+void togliDallaCoda(const MisuraSalvata& m) {
+  stato.ultimaInviata = m.seq;
+  salvaStato();
+  codaTesta += sizeof(m);
+  if (codaInAttesa > 0) codaInAttesa--;
+  if (codaInAttesa == 0) { codaTesta = 0; LittleFS.remove(CODA_FILE); }
 }
 
 // ==================== 4. GESTIONE LED RGB ====================
@@ -361,16 +621,43 @@ void cancellaSpazio(const char* nome) {
   memoria.end();
 }
 
+// Password del portale ricevuta col caricamento via USB. Sta in uno spazio a parte ("meteo_fab") che il ripristino
+// di fabbrica non cancella: i firmware arrivati a distanza non la contengono.
+String passwordDiFabbrica() {
+  String nelCodice = AP_PASS_DEFAULT;
+  memoria.begin("meteo_fab", false);
+  String p = memoria.getString("ap_pass", "");
+  if (nelCodice.length() >= 8 && p != nelCodice) {
+    p = nelCodice;
+    memoria.putString("ap_pass", p);
+  }
+  if (p.length() < 8) {   // non dovrebbe succedere: mai aprire una rete senza password
+    p = String((unsigned long)esp_random()) + String((unsigned long)esp_random());
+    memoria.putString("ap_pass", p);
+    DBG("Password del portale non trovata, creata questa: %s\n", p.c_str());
+  }
+  memoria.end();
+  return p;
+}
+
+void leggiWiFiSalvato(String& ssid, String& pass) {
+  memoria.begin("meteo_wifi", false);
+  ssid = memoria.getString("ssid", "");
+  pass = memoria.getString("pass", "");
+  memoria.end();
+}
+
 void caricaConfig() {
+  String fabbrica = passwordDiFabbrica();
   memoria.begin("meteo_cfg", false);
   cfgUrl      = memoria.getString("url", "");
   cfgApiKey   = memoria.getString("key", "");
   cfgCaExtra  = memoria.getString("ca", "");
-  cfgApPass   = memoria.getString("ap_pass", AP_PASS_DEFAULT);
+  cfgApPass   = memoria.getString("ap_pass", fabbrica);
   cfgMmScatto = memoria.getFloat("mm", MM_PER_SCATTO_DEFAULT);
   cfgHttpOk   = memoria.getBool("http_ok", false);
   memoria.end();
-  if (cfgApPass.length() < 8) cfgApPass = AP_PASS_DEFAULT;
+  if (cfgApPass.length() < 8) cfgApPass = fabbrica;
   if (!(cfgMmScatto >= 0.01 && cfgMmScatto <= 5.0)) cfgMmScatto = MM_PER_SCATTO_DEFAULT;
 }
 
@@ -417,12 +704,29 @@ bool urlValido(const String& u, bool httpConsentito) {
 }
 
 void controllaTastoBootReset() {
-  if (digitalRead(PIN_BOOT_RESET) != LOW) return;
+  // "static" = la variabile conserva il suo valore tra una chiamata e l'altra della funzione.
+  // true = il tasto risulta premuto da troppo tempo: lo si ignora finche' non viene rilasciato.
+  static bool tastoBloccato = false;
+
+  if (digitalRead(PIN_BOOT_RESET) != LOW) {   // tasto non premuto (LOW = premuto)
+    tastoBloccato = false;                    // rilasciato: da adesso torna a funzionare
+    return;
+  }
+  if (tastoBloccato) return;                  // ancora bloccato: la stazione continua a lavorare senza badarci
+
   unsigned long t0 = millis();
   unsigned long durata = 0;
   // Si decide al rilascio del tasto (riavviare col tasto premuto porterebbe la scheda in modalita' download)
   while (digitalRead(PIN_BOOT_RESET) == LOW) {
     durata = millis() - t0;
+    if (durata >= TASTO_BLOCCATO_MS) {
+      // Troppo a lungo: si esce SENZA fare niente. Prima si restava qui per sempre e, se il contatto
+      // si liberava da solo, partiva il ripristino di fabbrica e la stazione perdeva Wi-Fi e chiave.
+      tastoBloccato = true;
+      setLED(false, false, false);            // il LED rosso si spegne: comando annullato
+      DBG("Tasto BOOT premuto da oltre 30 secondi: ignorato fino al rilascio\n");
+      return;
+    }
     if (durata >= 10000)     setLED(true, false, false);   // Rosso: rilascia = ripristino di fabbrica
     else if (durata >= 3000) setLED(true, false, true);    // Viola: rilascia = portale di configurazione
     delay(50);
@@ -432,6 +736,8 @@ void controllaTastoBootReset() {
     cancellaSpazio("meteo_wifi");
     cancellaSpazio("meteo_cfg");
     cancellaSpazio("meteo_staz");
+    cancellaSpazio("meteo_dati");
+    LittleFS.remove(CODA_FILE);            // le misure in attesa appartengono al vecchio proprietario
     lampeggiaLED(true, false, false, 10, 100);
     ESP.restart();
   } else if (durata >= 3000) {
@@ -439,7 +745,7 @@ void controllaTastoBootReset() {
     memoria.putBool("portale", true);
     memoria.end();
     lampeggiaLED(true, false, true, 6, 120);
-    ESP.restart();
+    riavvia();
   }
 }
 
@@ -499,7 +805,7 @@ void gestisciPaginaCaptivePortal() {
 
   String html = testaPagina();
   html += "<h2>Stazione Meteo IoT</h2>";
-  html += "<p>Codice stazione (MAC): <b>" + macStazione + "</b><br>Firmware " FW_VERSION " &middot; ";
+  html += "<p>Codice stazione (MAC): <b>" + macStazione + "</b><br>Firmware " FW_COMPLETO " &middot; ";
   if (idStazione > 0) html += "registrata con ID " + String(idStazione);
   else                html += "non ancora registrata";
   html += "</p>";
@@ -626,8 +932,10 @@ void gestisciSalvataggio() {
               htmlEsc(ssid) + "</b>.<br>Lampeggio blu = collegamento in corso, 2 lampeggi verdi = collegata.</p></div></body></html>";
   inviaPagina(200, ok);
   delay(1500);
-  ESP.restart();
+  riavvia();
 }
+
+bool lavoriSenzaRete();   // definita nella sezione 11
 
 void avviaCaptivePortal() {
   WiFi.disconnect(true);
@@ -674,9 +982,10 @@ void avviaCaptivePortal() {
     dnsServer.processNextRequest();
     serverAP.handleClient();
     controllaTastoBootReset();
+    if (lavoriSenzaRete()) setLED(false, true, true);   // misure e pioggia continuano anche qui; poi torna il ciano
     delay(5);
   }
-  ESP.restart();
+  riavvia();
 }
 
 // ==================== 7. CONNESSIONE WI-FI ANTI-BLOCCO 5V ====================
@@ -875,6 +1184,7 @@ String jsonEsc(const String& s) {
     char c = s[i];
     if (c == '"' || c == '\\') { o += '\\'; o += c; }
     else if ((unsigned char)c < 0x20) o += ' ';
+    else if ((unsigned char)c >= 0x80) o += '?';   // accenti in un'altra codifica renderebbero illeggibile il pacchetto
     else o += c;
   }
   return o;
@@ -895,10 +1205,9 @@ String intestazioneJSON(const char* tipo, bool registrazione) {
     s += ",\"id_stazione\":" + String(idStazione);
     s += ",\"token\":\"" + jsonEsc(tokenStazione) + "\"";
   }
-  s += ",\"fw\":\"" FW_VERSION "\"";
-  s += ",\"uptime_s\":" + String(millis() / 1000UL);
-  time_t adesso = time(nullptr);
-  if (adesso > 1700000000) s += ",\"ts\":" + String((unsigned long)adesso);   // ora della misura (se l'orologio e' sincronizzato)
+  s += ",\"fw\":\"" FW_COMPLETO "\"";
+  s += ",\"uptime_s\":" + String((unsigned long)uptimeS());
+  if (oraCerta) s += ",\"ts\":" + String((unsigned long)oraAttuale());   // ora di invio, solo per controllo
   s += ",\"rssi\":" + String(WiFi.RSSI());
   return s;
 }
@@ -907,29 +1216,48 @@ String campiRete() {
   return ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"ssid\":\"" + jsonEsc(WiFi.SSID()) + "\"";
 }
 
+// Informazioni per capire da lontano perche' una stazione si comporta male (finiscono nei log del server)
+String campiDiagnosi() {
+  const char* causa;
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:  causa = "corrente";     break;   // accensione o blackout
+    case ESP_RST_SW:       causa = "programmato";  break;   // riavvia()
+    case ESP_RST_PANIC:    causa = "errore";       break;   // errore grave nel programma
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_INT_WDT:
+    case ESP_RST_WDT:      causa = "watchdog";     break;   // il programma si era bloccato
+    case ESP_RST_BROWNOUT: causa = "tensione";     break;   // alimentazione troppo debole
+    default:               causa = "altro";        break;
+  }
+  return String(",\"causa_riavvio\":\"") + causa + "\",\"memoria_minima\":" + String((unsigned long)ESP.getMinFreeHeap()) +
+         ",\"misure_in_attesa\":" + String((unsigned long)codaInAttesa);
+}
+
+// Prepara il collegamento verso cfgUrl. false = indirizzo non valido o http:// non consentito.
+bool apriConnessione(HTTPClient& http, WiFiClientSecure& clienteTLS, WiFiClient& clienteChiaro) {
+  if (connessioneSicura()) {
+    clienteTLS.setCACert(cfgCaExtra.length() > 0 ? cfgCaExtra.c_str() : CA_RADICE);
+    if (!http.begin(clienteTLS, cfgUrl)) return false;
+  } else {
+    if (!cfgHttpOk || !cfgUrl.startsWith("http://")) return false;   // mai in chiaro senza consenso esplicito
+    if (!http.begin(clienteChiaro, cfgUrl)) return false;
+  }
+  http.addHeader("Content-Type", "application/json");
+  return true;
+}
+
 // Invio al server. Con https:// il certificato viene verificato: se non e' valido non parte nulla.
 // Codici negativi = collegamento non riuscito (compreso certificato non riconosciuto).
 int postJSON(const String& corpo, String& risposta, uint16_t timeoutMs) {
-  feedLoopWDT();     // heartbeat e dati possono partire nello stesso giro di loop: ogni invio ha i suoi 3 minuti
+  feedLoopWDT();     // heartbeat e dati possono partire nello stesso giro di loop: ogni invio ha i suoi 4 minuti
   risposta = "";
-  bool https = connessioneSicura();
-  if (!https && !(cfgHttpOk && cfgUrl.startsWith("http://"))) return -100;   // mai in chiaro senza consenso esplicito
-
   WiFiClientSecure clienteTLS;
   WiFiClient       clienteChiaro;
   HTTPClient http;
-  bool pronto;
-  if (https) {
-    clienteTLS.setCACert(cfgCaExtra.length() > 0 ? cfgCaExtra.c_str() : CA_RADICE);
-    pronto = http.begin(clienteTLS, cfgUrl);
-  } else {
-    pronto = http.begin(clienteChiaro, cfgUrl);
-  }
-  if (!pronto) return -101;
-
+  if (!apriConnessione(http, clienteTLS, clienteChiaro)) return -100;
   http.setTimeout(timeoutMs);
-  http.addHeader("Content-Type", "application/json");
   int codice = http.POST(corpo);
+  if (codice > 0) ultimaRispostaMs = millis();   // la rete funziona, qualunque sia la risposta
   if (codice > 0 && http.getSize() <= RISPOSTA_MAX) {
     risposta = http.getString();
     if ((int)risposta.length() > RISPOSTA_MAX) risposta = "";
@@ -958,31 +1286,40 @@ bool registraStazione() {
     DBG("Registrazione rifiutata: il server deve restituire id_stazione e un token di almeno 16 caratteri\n");
     return false;
   }
+  if (idStazione == 0) stato.attivo = false;   // stazione nuova: niente misure finche' il server non dice che e' attiva
   salvaIdentita((uint32_t)id, token);
+  daRegistrare = false;
   DBG("Stazione registrata con ID %lu\n", id);
   return true;
 }
 
 void elaboraOrdiniServer(const String& risposta) {
-  // Il server non conosce (piu') questa stazione: si dimentica l'ID e ci si registra di nuovo
+  // Il server non riconosce la stazione: ci si registra di nuovo. L'ID e il token vecchi NON si cancellano:
+  // se la registrazione viene rifiutata (es. chiave cambiata sul sito) sono l'unico modo di rientrare da soli.
   if (estraiBoolJSON(risposta, "registrazione_richiesta")) {
-    DBG("Il server chiede una nuova registrazione\n");
-    dimenticaIdentita();
-    ultimoTentativoRegMs = 0;
+    if (!daRegistrare) {
+      DBG("Il server chiede una nuova registrazione\n");
+      daRegistrare = true;
+      ultimoTentativoRegMs = 0;
+    }
     return;
   }
+  sincronizzaOra(estraiNumeroJSON(risposta, "ora"));
   if (estraiBoolJSON(risposta, "forza_reboot")) {
     lampeggiaLED(true, false, true, 5, 100);
-    ESP.restart();
+    riavvia();
   }
   // Si aggiorna solo se la chiave c'e' davvero (una risposta incompleta non mette in pausa la stazione)
+  StatoSalvato prima = stato;
   if (haChiaveJSON(risposta, "attivo")) {
-    sistemaAttivo = estraiBoolJSON(risposta, "attivo");
+    stato.attivo = estraiBoolJSON(risposta, "attivo");
   }
   unsigned long nuovoInt = estraiNumeroJSON(risposta, "intervallo_ms");
-  if (nuovoInt >= 5000 && nuovoInt <= 86400000UL) intervalloSensoriMs = nuovoInt;
+  if (nuovoInt >= 5000 && nuovoInt <= 86400000UL) stato.intervalloMs = nuovoInt;
   unsigned long nuovoHb = estraiNumeroJSON(risposta, "heartbeat_ms");
-  if (nuovoHb >= 5000 && nuovoHb <= 3600000UL) intervalloHeartbeatMs = nuovoHb;
+  if (nuovoHb >= 5000 && nuovoHb <= 3600000UL) stato.heartbeatMs = nuovoHb;
+  // Si ricordano anche dopo un riavvio senza rete; si scrive solo se qualcosa e' cambiato
+  if (stato.attivo != prima.attivo || stato.intervalloMs != prima.intervalloMs || stato.heartbeatMs != prima.heartbeatMs) salvaStato();
 
   if (estraiBoolJSON(risposta, "forza_lettura")) {
     forzaLetturaImmediata = true;
@@ -991,6 +1328,13 @@ void elaboraOrdiniServer(const String& risposta) {
     noInterrupts();
     scattiPioggia = 0;
     interrupts();
+    salvaStato();
+  }
+  if (haChiaveJSON(risposta, "agg_build")) {   // c'e' un firmware nuovo: lo installa aggiornaSeRichiesto()
+    aggiornamento.build      = estraiNumeroJSON(risposta, "agg_build");
+    aggiornamento.byteTotali = estraiNumeroJSON(risposta, "agg_byte");
+    aggiornamento.sha256     = estraiStringaJSON(risposta, "agg_sha256");
+    aggiornamento.firma      = estraiStringaJSON(risposta, "agg_firma");
   }
 
   // Cambio Wi-Fi da remoto: accettato SOLO su collegamento https verificato
@@ -1002,12 +1346,21 @@ void elaboraOrdiniServer(const String& risposta) {
     return;
   }
   if (nSSID.length() > 0 && nSSID.length() <= 32 && (nPass.length() == 0 || (nPass.length() >= 8 && nPass.length() <= 63))) {
-    memoria.begin("meteo_wifi", false);
-    String oldS = memoria.getString("ssid", "");
-    String oldP = memoria.getString("pass", "");
-    memoria.end();
+    String vecchioSSID, vecchiaPass;
+    leggiWiFiSalvato(vecchioSSID, vecchiaPass);
 
+    // Collegarsi non basta: la rete nuova si salva solo se da li' si raggiunge DAVVERO il server.
+    // Altrimenti un errore di battitura (o una rete senza Internet) renderebbe la stazione irraggiungibile.
+    bool raggiunto = false;
     if (connettiAlWiFiSalvato(nSSID, nPass)) {
+      for (int i = 0; i < 3 && !raggiunto; i++) {
+        if (i > 0) delay(5000);
+        String r;
+        raggiunto = postJSON(intestazioneJSON("heartbeat", false) + campiRete() + "}", r, 8000) == 200;
+        if (raggiunto && estraiBoolJSON(r, "forza_lettura")) forzaLetturaImmediata = true;   // ordine che arriva una volta sola
+      }
+    }
+    if (raggiunto) {
       memoria.begin("meteo_wifi", false);
       memoria.putString("ssid", nSSID);
       memoria.putString("pass", nPass);
@@ -1015,12 +1368,296 @@ void elaboraOrdiniServer(const String& risposta) {
       lampeggiaLED(false, true, false, 4, 150);
     } else {
       lampeggiaLED(true, false, false, 5, 150);
-      connettiAlWiFiSalvato(oldS, oldP);
+      connettiAlWiFiSalvato(vecchioSSID, vecchiaPass);
     }
+    setLED(false, false, false);
   }
 }
 
+// ==================== 9b. MISURE: LETTURA, SALVATAGGIO, CONSEGNA ====================
+// Ogni misura fa sempre lo stesso percorso: sensori -> coda sul disco -> server -> tolta dalla coda.
+// Se manca la rete si ferma nella coda e parte piu' tardi, con la sua ora originale.
+MisuraSalvata leggiSensori() {
+  MisuraSalvata m = {};
+  setLED(true, true, false); // Giallo fisso: lettura sensori
+  delay(250);
+
+  // DHT11: fino a 3 tentativi; se fallisce si invia null, non 0.
+  // 2,1 secondi tra un tentativo e l'altro: prima dei 2 secondi la libreria ripeterebbe la lettura vecchia.
+  for (int i = 0; i < 3 && !m.dhtOk; i++) {
+    if (i > 0) delay(2100);
+    m.tempAria = dht.readTemperature();
+    m.umidAria = dht.readHumidity();
+    m.dhtOk = !isnan(m.tempAria) && !isnan(m.umidAria);
+  }
+  DBG("DHT11: %s T=%.1f U=%.1f\n", m.dhtOk ? "ok" : "ERRORE", (double)m.tempAria, (double)m.umidAria);
+
+  DatiSuolo suolo = leggiSensoreNPK();
+  if (!suolo.valido) lampeggiaLED(true, false, false, 3, 500); // Rosso lento: il sensore suolo non risponde
+  m.npkOk     = suolo.valido;
+  m.phOk      = suolo.valido && suolo.phAffidabile;
+  m.tempSuolo = suolo.temperatura;
+  m.umidSuolo = suolo.umidita;
+  m.phSuolo   = suolo.ph;
+  m.ecSuolo   = suolo.conducibilita;
+  m.azoto     = suolo.azoto;
+  m.fosforo   = suolo.fosforo;
+  m.potassio  = suolo.potassio;
+  setLED(false, false, false);
+  return m;
+}
+
+// Restituisce il codice HTTP: 200 = il server l'ha salvata.
+int inviaMisura(const MisuraSalvata& m) {
+  setLED(true, false, true); // Viola fisso: invio
+  String payload = intestazioneJSON("dati", false) + ",";
+  // Ora in cui e' stata FATTA la misura. Se e' sconosciuta non si manda e il server usa la propria.
+  if (m.ora >= ORA_MINIMA) payload += "\"ts_misura\":" + String((unsigned long)m.ora) + ",";
+  payload += campo("temp_aria",  m.tempAria,  1, m.dhtOk) + ",";
+  payload += campo("umid_aria",  m.umidAria,  1, m.dhtOk) + ",";
+  payload += campo("temp_suolo", m.tempSuolo, 1, m.npkOk) + ",";
+  payload += campo("umid_suolo", m.umidSuolo, 1, m.npkOk) + ",";
+  payload += campo("ec_suolo",   m.ecSuolo,   0, m.npkOk) + ",";
+  payload += campo("ph_suolo",   m.phSuolo,   2, m.phOk) + ",";
+  payload += campo("azoto",      m.azoto,     0, m.npkOk) + ",";
+  payload += campo("fosforo",    m.fosforo,   0, m.npkOk) + ",";
+  payload += campo("potassio",   m.potassio,  0, m.npkOk) + ",";
+  payload += "\"pioggia_mm\":" + String(m.scatti * cfgMmScatto, 4) + ",";
+  payload += "\"scatti\":" + String((unsigned long)m.scatti) + ",";
+  payload += "\"dht_ok\":" + String(m.dhtOk ? "true" : "false") + ",";
+  payload += "\"npk_ok\":" + String(m.npkOk ? "true" : "false") + ",";
+  payload += "\"forzata\":" + String(m.forzata ? "true" : "false");   // true = lettura da "Misura ora"
+  payload += "}";
+
+  String risposta;
+  int codice = postJSON(payload, risposta, 8000);
+  DBG("Invio misura %lu -> HTTP %d (in attesa: %lu)\n", (unsigned long)m.seq, codice, (unsigned long)codaInAttesa);
+  serverOk = (codice == 200);
+  if (serverOk) lampeggiaLED(false, true, false, 3, 100);   // 3 verdi: salvata
+  else          lampeggiaLED(true, false, false, 8, 120);   // Rosso veloce: non riuscito, si riprovera'
+  rispostaServer = risposta;                                // gli ordini li esegue chi ha chiamato, DOPO aver aggiornato la coda
+  return codice;
+}
+
+bool misuraDovuta() {
+  if (idStazione == 0) return false;                        // non ancora registrata: nessuno a cui mandarla
+  if (forzaLetturaImmediata) return true;                   // chiesta dal sito con "Misura ora"
+  if (!stato.attivo) return false;                          // stazione in pausa
+  uint32_t ora = oraAttuale();
+  // Si conta con l'ora e non dall'accensione: cosi' un riavvio non fa ripartire l'attesa da zero
+  return ora < stato.ultimaMisura || ora - stato.ultimaMisura >= stato.intervalloMs / 1000;
+}
+
+// Se e' il momento legge i sensori e mette al sicuro la misura. Funziona anche senza rete.
+bool misuraSeDovuta() {
+  if (!misuraDovuta()) return false;
+  bool forzata = forzaLetturaImmediata;                     // da ricordare PRIMA di azzerarla
+  forzaLetturaImmediata = false;
+
+  MisuraSalvata m = leggiSensori();
+  m.forzata = forzata;
+  m.seq     = stato.prossimaSeq++;
+  m.ora     = oraAttuale();
+  stato.ultimaMisura = m.ora;
+  noInterrupts();
+  m.scatti = scattiPioggia;
+  interrupts();
+  m.crc = improntaMisura(m);                                // sempre per ultimo: copre tutti gli altri campi
+
+  bool alSicuro = aggiungiInCoda(m);
+  if (!alSicuro && WiFi.status() == WL_CONNECTED) {         // disco guasto: si prova almeno a consegnarla subito
+    alSicuro = inviaMisura(m) == 200;
+    elaboraOrdiniServer(rispostaServer);
+  }
+  if (alSicuro) {                                           // la pioggia ora sta nella misura: si toglie dal contatore
+    noInterrupts();
+    scattiPioggia -= m.scatti;
+    interrupts();
+  }
+  salvaStato();
+  return true;
+}
+
+// Consegna UNA misura per giro di loop, dalla piu' vecchia: heartbeat e tasto continuano a funzionare.
+void consegnaMisura() {
+  static uint8_t rifiuti = 0;
+  MisuraSalvata m;
+  if (!leggiPrimaInCoda(m)) return;
+  int codice = inviaMisura(m);
+  // Il server risponde agli heartbeat ma non riesce a prendere QUESTA misura: prima o poi si scarta, altrimenti
+  // bloccherebbe per sempre tutte le altre. 400 = la considera sbagliata: dopo 10 volte. 500 e oltre = errore suo: dopo 60.
+  if (codice == 400) rifiuti += 6;
+  else if (codice >= 500) rifiuti++;
+  if (codice == 200 || rifiuti >= 60) {
+    rifiuti = 0;
+    togliDallaCoda(m);
+  }
+  if (codice > 0) elaboraOrdiniServer(rispostaServer);
+}
+
+// ==================== 9c. AGGIORNAMENTO DEL FIRMWARE A DISTANZA (OTA) ====================
+// La flash ha DUE spazi per il programma: uno in uso, uno libero. Il nuovo si scrive in quello libero, quindi
+// se il download si interrompe il programma in uso resta intatto. Poi la scheda riparte col nuovo "in prova":
+//  - se riesce a leggere i sensori e a parlare col server -> confermato
+//  - se si blocca, si riavvia o non ci riesce in 10 minuti -> il bootloader rimette da solo il precedente
+
+// Il core Arduino di suo conferma la versione nuova appena parte, rendendo inutile la prova.
+// Restituendo true gli diciamo: "decido io piu' tardi" (vedi verificaVersioneInProva).
+extern "C" bool verifyRollbackLater() { return true; }
+
+bool versioneInProva = false;
+
+void controllaSeInProva() {
+  esp_ota_img_states_t s;
+  versioneInProva = esp_ota_get_state_partition(esp_ota_get_running_partition(), &s) == ESP_OK && s == ESP_OTA_IMG_PENDING_VERIFY;
+  if (versioneInProva) DBG("Versione nuova IN PROVA\n");
+}
+
+void verificaVersioneInProva() {
+  if (!versioneInProva) return;
+  if (serverOk) {
+    leggiSensori();                                   // se la lettura blocca la scheda, il riavvio riporta la versione vecchia
+    if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
+      versioneInProva = false;
+      cancellaSpazio("meteo_agg");
+      DBG("Versione nuova confermata\n");
+    }
+  } else if (uptimeS() > PROVA_MASSIMA_S) {
+    DBG("Versione nuova non funzionante: torno alla precedente\n");
+    salvaStato();
+    esp_ota_mark_app_invalid_rollback_and_reboot();
+  }
+}
+
+// Quante volte questa versione e' gia' stata installata senza essere confermata
+uint8_t tentativiFalliti(uint32_t build) {
+  Preferences p;
+  p.begin("meteo_agg", false);
+  uint8_t n = p.getUInt("build", 0) == build ? (uint8_t)p.getUInt("tent", 0) : 0;
+  p.end();
+  return n;
+}
+
+void segnaTentativo(uint32_t build) {
+  uint8_t n = tentativiFalliti(build) + 1;
+  Preferences p;
+  p.begin("meteo_agg", false);
+  p.putUInt("build", build);
+  p.putUInt("tent", n);
+  p.end();
+}
+
+// "0aff..." -> byte. Restituisce quanti byte ha scritto, 0 se il testo non e' valido.
+size_t daEsadecimale(const String& s, uint8_t* out, size_t massimo) {
+  size_t n = s.length() / 2;
+  if (s.length() % 2 != 0 || n > massimo) return 0;
+  for (size_t i = 0; i < s.length(); i++) if (!isxdigit((unsigned char)s[i])) return 0;
+  for (size_t i = 0; i < n; i++) out[i] = (uint8_t)strtoul(s.substring(i * 2, i * 2 + 2).c_str(), NULL, 16);
+  return n;
+}
+
+// La firma dimostra che l'aggiornamento l'ha preparato chi possiede la chiave privata (che NON sta ne' sul server
+// ne' su GitHub). Nel firmware c'e' solo la chiave pubblica: serve a controllare, non a firmare.
+// Si firmano insieme numero, dimensione e impronta: cambiandone uno la firma non vale piu'.
+bool firmaValida(const Aggiornamento& a) {
+  String testo = "biosynq|" + String((unsigned long)a.build) + "|" + String((unsigned long)a.byteTotali) + "|" + a.sha256;
+  uint8_t impronta[32], firma[80];
+  size_t lungFirma = daEsadecimale(a.firma, firma, sizeof(firma));
+  if (lungFirma == 0) return false;
+  mbedtls_sha256((const unsigned char*)testo.c_str(), testo.length(), impronta, 0);   // 0 = SHA-256
+
+  mbedtls_pk_context chiave;
+  mbedtls_pk_init(&chiave);
+  // sizeof comprende lo zero finale della stringa, che per il formato PEM e' obbligatorio
+  bool ok = mbedtls_pk_parse_public_key(&chiave, (const unsigned char*)CHIAVE_PUBBLICA_FIRMWARE, sizeof(CHIAVE_PUBBLICA_FIRMWARE)) == 0 &&
+            mbedtls_pk_verify(&chiave, MBEDTLS_MD_SHA256, impronta, sizeof(impronta), firma, lungFirma) == 0;
+  mbedtls_pk_free(&chiave);
+  return ok;
+}
+
+// Scarica il programma nello spazio libero calcolandone l'impronta. true = scritto e identico all'originale.
+bool scaricaFirmware(const Aggiornamento& a) {
+  feedLoopWDT();                                      // nello stesso giro ci puo' essere gia' stato un invio lento: si riparte da 4 minuti pieni
+  WiFiClientSecure clienteTLS;
+  WiFiClient       clienteChiaro;
+  HTTPClient http;
+  if (!apriConnessione(http, clienteTLS, clienteChiaro)) return false;
+  http.useHTTP10(true);                               // HTTP 1.0: il file arriva tutto di seguito, non diviso in pezzi con intestazioni
+  http.setTimeout(15000);
+  int codice = http.POST(intestazioneJSON("firmware", false) + "}");
+  int dimensione = http.getSize();                    // -1 = il server non la dichiara: decidera' comunque l'impronta
+  if (codice != 200 || (dimensione != -1 && dimensione != (int)a.byteTotali) || !Update.begin(a.byteTotali, U_FLASH)) {
+    DBG("Aggiornamento: download rifiutato (HTTP %d, %d byte)\n", codice, dimensione);
+    http.end();
+    return false;
+  }
+
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  mbedtls_sha256_starts(&sha, 0);
+  static uint8_t blocco[1024];                        // static = fuori dallo stack, che e' piccolo (8 KB)
+  uint32_t scritti = 0;
+  unsigned long inizio = millis(), ultimoDato = millis();
+  NetworkClient* flusso = http.getStreamPtr();
+  bool ok = flusso != NULL;
+  while (ok && scritti < a.byteTotali) {
+    int pronti = flusso->available();
+    if (pronti > 0) {
+      size_t quanti = min((uint32_t)min(pronti, (int)sizeof(blocco)), a.byteTotali - scritti);
+      int letti = flusso->read(blocco, quanti);
+      if (letti > 0) {
+        mbedtls_sha256_update(&sha, blocco, letti);
+        ok = Update.write(blocco, letti) == (size_t)letti;
+        scritti += letti;
+        ultimoDato = millis();
+        feedLoopWDT();                                // solo quando arrivano dati: se tutto si ferma il watchdog resta attivo
+      }
+    } else {
+      if (!flusso->connected() || millis() - ultimoDato > 15000UL) ok = false;
+      delay(5);
+    }
+    if (millis() - inizio > 600000UL) ok = false;     // non piu' di 10 minuti in tutto
+  }
+  http.end();
+
+  uint8_t calcolata[32], attesa[32];
+  mbedtls_sha256_finish(&sha, calcolata);
+  mbedtls_sha256_free(&sha);
+  ok = ok && daEsadecimale(a.sha256, attesa, sizeof(attesa)) == 32 && memcmp(calcolata, attesa, 32) == 0;
+  if (!ok) {
+    Update.abort();                                   // lo spazio in uso non e' mai stato toccato
+    DBG("Aggiornamento: download non riuscito dopo %lu byte\n", (unsigned long)scritti);
+    return false;
+  }
+  return Update.end();                                // solo ora il nuovo programma diventa quello da avviare
+}
+
+void aggiornaSeRichiesto() {
+  static unsigned long ultimoTentativoMs = 0;
+  if (aggiornamento.build == 0) return;               // il server non ha proposto niente
+  Aggiornamento a = aggiornamento;
+  aggiornamento.build = 0;                            // al prossimo heartbeat il server lo riproporra'
+  if (versioneInProva || !connessioneSicura()) return;            // uno alla volta, e solo su https
+  if (a.build <= FW_BUILD) return;                                // mai tornare a una versione piu' vecchia
+  if (ultimoTentativoMs != 0 && millis() - ultimoTentativoMs < 3600000UL) return;   // al massimo un tentativo l'ora
+  if (tentativiFalliti(a.build) >= 3) return;                     // gia' provata 3 volte senza successo
+  ultimoTentativoMs = adessoMs();
+  if (!firmaValida(a)) { DBG("Aggiornamento %lu RIFIUTATO: firma non valida\n", (unsigned long)a.build); return; }
+
+  DBG("Aggiornamento alla versione %lu\n", (unsigned long)a.build);
+  salvaStato();
+  setLED(true, true, true);                           // Bianco fisso: aggiornamento in corso, non staccare la corrente
+  bool ok = scaricaFirmware(a);
+  setLED(false, false, false);
+  if (!ok) return;
+  segnaTentativo(a.build);
+  riavvia();
+}
+
 // ==================== 10. SETUP INIZIALE ====================
+// Memoria di lavoro (stack) per setup e loop: 16 KB invece di 8. La cifratura ne usa molta e l'S3 ne ha in abbondanza.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
 void setup() {
   esp_err_t ret = nvs_flash_init();
   if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -1045,6 +1682,8 @@ void setup() {
   macStazione = leggiMAC();
   caricaConfig();
   caricaIdentita();
+  caricaStato();         // pioggia, ora e misure rimaste dall'ultima accensione
+  controllaSeInProva();
 
   // Pluviometro attivo subito: gli scatti si accumulano anche se il Wi-Fi e' assente
   pinMode(PIN_PLUVIOMETRO, INPUT_PULLUP);
@@ -1059,13 +1698,11 @@ void setup() {
     setLED(false, false, false);
     delay(150);
   }
-  DBG("\nStazione %s  fw %s  ID %lu  server %s\n", macStazione.c_str(), FW_VERSION,
+  DBG("\nStazione %s  fw %s  ID %lu  server %s\n", macStazione.c_str(), FW_COMPLETO,
       (unsigned long)idStazione, connessioneSicura() ? "https" : "NON cifrato o non impostato");
 
-  memoria.begin("meteo_wifi", false);
-  String savedSSID = memoria.getString("ssid", "");
-  String savedPass = memoria.getString("pass", "");
-  memoria.end();
+  String savedSSID, savedPass;
+  leggiWiFiSalvato(savedSSID, savedPass);
   memoria.begin("meteo_cfg", false);
   bool portaleRichiesto = memoria.getBool("portale", false);
   memoria.end();
@@ -1085,35 +1722,54 @@ void setup() {
   }
   if (WiFi.status() == WL_CONNECTED) {
     lampeggiaLED(false, true, false, 2, 150);
-    // Orologio da Internet: serve per controllare la scadenza dei certificati e datare le misure
-    configTime(0, 0, "pool.ntp.org", "time.google.com");
-    unsigned long t0 = millis();
-    while (time(nullptr) < 1700000000 && millis() - t0 < 8000) delay(200);
   }
   setLED(false, false, false);
 }
 
 // ==================== 11. LOOP OPERATIVO ====================
+// Lavori che vanno fatti anche senza rete (li chiama pure il portale, che resta aperto 10 minuti).
+bool lavoriSenzaRete() {
+  salvaStatoSeServe();
+  return misuraSeDovuta();
+}
+
+void eseguiHeartbeat() {
+  String hb = intestazioneJSON("heartbeat", false) + campiRete() + campiDiagnosi() + "}";
+  String risposta;
+  int codice = postJSON(hb, risposta, 6000);
+  serverOk = (codice == 200);
+  if (serverOk) daRegistrare = false;                 // riconosciuta: non serve registrarsi di nuovo
+  if (codice > 0) elaboraOrdiniServer(risposta);
+  else DBG("Heartbeat non riuscito (%d)%s\n", codice, connessioneSicura() ? ": rete assente o certificato del server non valido" : "");
+}
+
 void loop() {
   controllaTastoBootReset();
+  verificaVersioneInProva();
 
   // Flash blu a ogni scatto del pluviometro
   if (flagFlashPluvio) {
     flagFlashPluvio = false;
-    if (sistemaAttivo) {
+    if (stato.attivo) {
       setLED(false, false, true);
       delay(50);
       setLED(false, false, false);
     }
   }
 
-  // Tenuta Wi-Fi (non blocca mai; gli scatti di pioggia restano in memoria)
+  // Le misure si fanno comunque: se manca la rete aspettano sul disco
+  lavoriSenzaRete();
+
+  // Tenuta Wi-Fi
   if (WiFi.status() != WL_CONNECTED) {
-    if (offlineDalMs == 0) offlineDalMs = millis();
-    if (millis() - offlineDalMs > 900000UL) {   // 15 minuti offline: apre il portale (protetto da password)
+    serverOk = false;
+    ultimaRispostaMs = millis();                      // il conto "rete presente ma server muto" parte dal collegamento
+    if (offlineDalMs == 0) offlineDalMs = adessoMs();
+    if (millis() - offlineDalMs > 900000UL) {         // 15 minuti offline: apre il portale (protetto da password)
       avviaCaptivePortal();
     }
-    if (millis() - ultimoCheckWiFiMs > 12000) {
+    // 30 secondi per tentativo: con meno si interromperebbe il collegamento ai router lenti a rispondere
+    if (millis() - ultimoCheckWiFiMs > 30000UL) {
       ultimoCheckWiFiMs = millis();
       lampeggiaLED(false, false, true, 1, 100);
       WiFi.disconnect();
@@ -1123,94 +1779,48 @@ void loop() {
   }
   offlineDalMs = 0;
 
-  // 0. REGISTRAZIONE: finche' il server non assegna ID e token non si inviano dati
-  if (idStazione == 0) {
-    if (ultimoTentativoRegMs == 0 || millis() - ultimoTentativoRegMs >= INTERVALLO_REGISTRAZIONE_MS) {
-      ultimoTentativoRegMs = millis();
-      if (ultimoTentativoRegMs == 0) ultimoTentativoRegMs = 1;
-      setLED(false, true, true);                                          // Ciano: registrazione in corso
-      if (registraStazione()) lampeggiaLED(false, true, false, 4, 150);   // 4 verdi: ID ricevuto
-      else                    lampeggiaLED(true, false, false, 2, 300);   // 2 rossi: riprova tra 30 s
-      setLED(false, false, false);
-    }
+  // Wi-Fi collegato ma nessuna risposta da nessun server: dopo 30 minuti si rifa' il collegamento,
+  // dopo 6 ore si riavvia la scheda (misure e pioggia sono al sicuro). Sblocca i guasti interni della rete.
+  if (millis() - ultimaRispostaMs > 21600000UL) riavvia();
+  if (millis() - ultimaRispostaMs > 1800000UL && millis() - ultimoRipristinoMs > 1800000UL) {
+    ultimoRipristinoMs = millis();
+    DBG("Server muto da 30 minuti: rifaccio il collegamento Wi-Fi\n");
+    String ssid, pass;
+    leggiWiFiSalvato(ssid, pass);
+    unsigned long ultima = ultimaRispostaMs;
+    connettiAlWiFiSalvato(ssid, pass);
+    ultimaRispostaMs = ultima;
+    setLED(false, false, false);
     return;
   }
 
-  // 1. HEARTBEAT
-  if (millis() - ultimoHeartbeatMs >= intervalloHeartbeatMs) {
-    ultimoHeartbeatMs = millis();
-    String hb = intestazioneJSON("heartbeat", false) + campiRete() + "}";
-    String risposta;
-    int codice = postJSON(hb, risposta, 6000);
-    if (codice > 0) elaboraOrdiniServer(risposta);
-    else DBG("Heartbeat non riuscito (%d)%s\n", codice, connessioneSicura() ? ": rete assente o certificato del server non valido" : "");
-    if (idStazione == 0) return;
-  }
-
-  // 2. LETTURA E INVIO SENSORI
-  if ((sistemaAttivo && (millis() - ultimoInvioSensoriMs >= intervalloSensoriMs)) || forzaLetturaImmediata) {
-    ultimoInvioSensoriMs = millis();
-    // Ci ricordiamo PRIMA di azzerarlo se questa lettura è stata chiesta dal server ("Misura ora"):
-    // il valore finisce nel campo "forzata" del pacchetto dati (colonna misure.forzata nel DB).
-    bool letturaForzata = forzaLetturaImmediata;
-    forzaLetturaImmediata = false;
-
-    setLED(true, true, false); // Giallo fisso: lettura sensori
-    delay(250);
-
-    // DHT11: fino a 3 tentativi; se fallisce si invia null, non 0
-    float tempAria = NAN, umidAria = NAN;
-    for (int i = 0; i < 3; i++) {
-      tempAria = dht.readTemperature();
-      umidAria = dht.readHumidity();
-      if (!isnan(tempAria) && !isnan(umidAria)) break;
-      delay(1100);
-    }
-    bool dhtOk = !isnan(tempAria) && !isnan(umidAria);
-    DBG("DHT11: %s T=%.1f U=%.1f\n", dhtOk ? "ok" : "ERRORE", tempAria, umidAria);
-
-    DatiSuolo suolo = leggiSensoreNPK();
-    if (!suolo.valido) {
-      lampeggiaLED(true, false, false, 3, 500); // Rosso lento: il sensore suolo non risponde
-    }
-
-    noInterrupts();
-    unsigned long scattiDaInviare = scattiPioggia;
-    interrupts();
-    float mmPioggia = scattiDaInviare * cfgMmScatto;
-
-    setLED(true, false, true); // Viola fisso: invio
-    bool s = suolo.valido;
-    String payload = intestazioneJSON("dati", false) + ",";
-    payload += campo("temp_aria",  tempAria,            1, dhtOk) + ",";
-    payload += campo("umid_aria",  umidAria,            1, dhtOk) + ",";
-    payload += campo("temp_suolo", suolo.temperatura,   1, s) + ",";
-    payload += campo("umid_suolo", suolo.umidita,       1, s) + ",";
-    payload += campo("ec_suolo",   suolo.conducibilita, 0, s) + ",";
-    payload += campo("ph_suolo",   suolo.ph,            2, s && suolo.phAffidabile) + ",";
-    payload += campo("azoto",      suolo.azoto,         0, s) + ",";
-    payload += campo("fosforo",    suolo.fosforo,       0, s) + ",";
-    payload += campo("potassio",   suolo.potassio,      0, s) + ",";
-    payload += "\"pioggia_mm\":" + String(mmPioggia, 4) + ",";
-    payload += "\"scatti\":" + String(scattiDaInviare) + ",";
-    payload += "\"dht_ok\":" + String(dhtOk ? "true" : "false") + ",";
-    payload += "\"npk_ok\":" + String(s ? "true" : "false") + ",";
-    payload += "\"forzata\":" + String(letturaForzata ? "true" : "false");   // true = lettura da "Misura ora"
-    payload += "}";
-
-    String risposta;
-    int codice = postJSON(payload, risposta, 8000);
-    DBG("Invio dati -> HTTP %d\n", codice);
-    if (codice == 200) {
-      noInterrupts();
-      scattiPioggia -= scattiDaInviare;   // la pioggia si azzera solo se il server ha confermato
-      interrupts();
-      elaboraOrdiniServer(risposta);
-      lampeggiaLED(false, true, false, 3, 200); // 3 verdi: salvato
+  // 0. REGISTRAZIONE: la prima volta, oppure quando il server dice di non riconoscere la stazione.
+  // Se fallisce, l'attesa raddoppia ogni volta: 30 s, 1 min, 2 min... fino a 16 minuti.
+  if ((idStazione == 0 || daRegistrare) &&
+      (ultimoTentativoRegMs == 0 || millis() - ultimoTentativoRegMs >= attesaRegistrazioneMs)) {
+    setLED(false, true, true);                                          // Ciano: registrazione in corso
+    if (registraStazione()) {
+      attesaRegistrazioneMs = INTERVALLO_REGISTRAZIONE_MS;
+      ultimoHeartbeatMs = millis() - stato.heartbeatMs;                 // heartbeat subito: dice se la stazione e' attiva
+      lampeggiaLED(false, true, false, 4, 150);                         // 4 verdi: ID ricevuto
     } else {
-      if (codice > 0) elaboraOrdiniServer(risposta);
-      lampeggiaLED(true, false, false, 8, 120); // Rosso veloce: invio non riuscito
+      if (ultimoTentativoRegMs != 0 && attesaRegistrazioneMs < 960000UL) attesaRegistrazioneMs *= 2;
+      lampeggiaLED(true, false, false, 2, 300);                         // 2 rossi: riprovera'
     }
+    ultimoTentativoRegMs = adessoMs();
     setLED(false, false, false);
   }
+  if (idStazione == 0) return;
+
+  // 1. HEARTBEAT (anche se il server non ci riconosceva: se era un suo problema temporaneo, si riparte da soli)
+  if (millis() - ultimoHeartbeatMs >= stato.heartbeatMs) {
+    ultimoHeartbeatMs = millis();
+    eseguiHeartbeat();
+  }
+
+  // 2. CONSEGNA DELLE MISURE: solo se l'ultimo contatto e' riuscito. In pausa il server le ignorerebbe: aspettano.
+  if (serverOk && stato.attivo && codaInAttesa > 0) consegnaMisura();
+
+  // 3. AGGIORNAMENTO DEL FIRMWARE, se il server l'ha proposto
+  aggiornaSeRichiesto();
 }
