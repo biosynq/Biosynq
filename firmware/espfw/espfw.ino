@@ -87,7 +87,8 @@ struct Aggiornamento {
 #define FW_VERSION   "1.0.0"
 // Numero di costruzione: AUMENTARLO DI 1 a ogni versione da distribuire a distanza.
 // La stazione installa solo un numero piu' alto del proprio. FW_VERSION resta quella decisa per il lancio.
-#define FW_BUILD     1
+// Build 2 (24/12/2026): prima prova di aggiornamento a distanza, nessuna modifica al funzionamento.
+#define FW_BUILD     2
 #define TESTO_(x)    #x
 #define TESTO(x)     TESTO_(x)
 #define FW_COMPLETO  FW_VERSION "+" TESTO(FW_BUILD)   // es. "1.0.0+1"
