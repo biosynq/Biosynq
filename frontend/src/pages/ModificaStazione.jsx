@@ -66,7 +66,8 @@ function ModificaStazione({ attivazione }) {
       } catch (e) {
         if (e.stato === 401) {
           vaiA('/login')
-        } else if (e.stato === 404) {
+        } else if (e.stato === 404 || e.stato === 400) {
+          // 400 = l'id nell'indirizzo non è un numero (es. /stazione/abc/modifica): come una stazione inesistente
           setNonTrovata(true)
         } else {
           setErrore(e.message)

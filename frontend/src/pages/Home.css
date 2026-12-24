@@ -259,6 +259,14 @@ button.kpi.kpi-attivo {
   margin-bottom: 22px;
 }
 
+/* min-width: 0 = i pannelli possono stringersi quanto lo schermo. Senza, una griglia non scende sotto
+   la larghezza del testo più lungo: le cause degli avvisi (che non vanno a capo) allargavano la riga
+   e sul telefono la pagina scorreva di lato. Così il testo viene tagliato con "…". */
+.home-riga > *,
+.lista-avvisi li {
+  min-width: 0;
+}
+
 @media (max-width: 1200px) {
   .home-riga { grid-template-columns: 1fr 1fr; }
   .home-riga > :last-child { grid-column: 1 / -1; }

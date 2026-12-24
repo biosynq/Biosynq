@@ -47,7 +47,8 @@ function Stazione({ utente }) {
         setDettaglio(await caricaDettaglio(id))
       } catch (e) {
         if (e.stato === 401) vaiA('/login')
-        else if (e.stato === 404) setNonTrovata(true)
+        // 404 = non esiste o non è tua; 400 = l'id non è un numero (es. /stazione/abc): per l'utente è uguale
+        else if (e.stato === 404 || e.stato === 400) setNonTrovata(true)
         else setErrore(e.message)
       }
     }

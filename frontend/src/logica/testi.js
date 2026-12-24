@@ -80,6 +80,8 @@ export function statoDi(carta) {
 // Saluto secondo l'ora del giorno (ora italiana).
 export function saluto() {
   const ora = Number(new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome', hour: 'numeric' }))
+  // Prima delle 5 è ancora notte: "Buongiorno" all'1:30 suonerebbe strano
+  if (ora < 5) return 'Buonasera'
   if (ora < 13) return 'Buongiorno'
   if (ora < 18) return 'Buon pomeriggio'
   return 'Buonasera'
