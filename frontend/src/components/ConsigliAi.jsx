@@ -2,6 +2,7 @@
 // Il componente chiede i dati da solo, come GraficoStorico: la pagina gli passa solo l'id.
 // Ogni consiglio è mostrato con i DATI su cui si basa (promessa dello stato dell'arte).
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { caricaSuggerimenti, chiediConsiglio, caricaRichiesteAi } from '../api.js'
 import { valore, orarioItaliano } from '../logica/testi.js'
 import { IconaAi, IconaFreccia } from './Icone.jsx'
@@ -73,6 +74,7 @@ function ConsigliAi({ idStazione, offline }) {
   const [inAttesa, setInAttesa] = useState(false)          // true = stiamo aspettando Gemini
   const [erroreRichiesta, setErroreRichiesta] = useState('') // messaggio sotto il bottone
   const [richieste, setRichieste] = useState(null)         // contatore { rimaste, limite }; null = non arrivato
+  const vaiA = useNavigate()
 
   // Stessa struttura di GraficoStorico: chiedo i consigli quando cambia la stazione.
   useEffect(() => {
@@ -85,7 +87,9 @@ function ConsigliAi({ idStazione, offline }) {
         }
       } catch (e) {
         if (!annullata) {
-          setErrore(e.message)
+          // 401 = sessione scaduta (es. Render riavviato): al login, come fanno le pagine
+          if (e.stato === 401) vaiA('/login')
+          else setErrore(e.message)
         }
       }
       // Il contatore lo chiedo DOPO e a parte: se fallisce, i consigli si vedono lo stesso
@@ -103,7 +107,7 @@ function ConsigliAi({ idStazione, offline }) {
     return () => {
       annullata = true
     }
-  }, [idStazione])
+  }, [idStazione, vaiA])
 
   // Clic sul bottone: chiede un consiglio nuovo e, se arriva, lo mette in cima all'elenco.
   async function chiedi() {
@@ -125,7 +129,10 @@ function ConsigliAi({ idStazione, offline }) {
       }
     } catch (e) {
       // e.stato = il codice HTTP messo da ErroreApi in api.js
-      if (e.stato === 429) {
+      if (e.stato === 401) {
+        vaiA('/login')
+        return   // si cambia pagina: inutile aggiornare il contatore qui sotto (il finally parte lo stesso)
+      } else if (e.stato === 429) {
         setErroreRichiesta('Hai finito le richieste di oggi. Riprova domani.')
       } else if (e.stato === 400) {
         setErroreRichiesta('La stazione non ha ancora inviato misure.')

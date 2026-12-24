@@ -2,6 +2,7 @@
 // In alto due file di bottoni: le SCHEDE (quale grafico) e i PERIODI (24 ore / 7 giorni / 30 giorni).
 // Il componente chiede i dati da solo: la pagina gli passa l'id della stazione e le sue colture (per le soglie).
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import {
   ResponsiveContainer, ComposedChart, ReferenceArea, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ReferenceLine, Area,
@@ -86,6 +87,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
   const [errore, setErrore] = useState('')
   const [periodo, setPeriodo] = useState('24h')   // quale bottone del periodo è scelto
   const [scheda, setScheda] = useState(0)         // quale grafico: posizione nell'array "grafici"
+  const vaiA = useNavigate()
 
   // Chiede i punti al backend. Tra le dipendenze c'è "periodo":
   // quando l'utente clicca "7 giorni", setPeriodo cambia periodo → React riesegue questa funzione.
@@ -101,8 +103,10 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
         }
       } catch (e) {
         if (!annullata) {
+          // 401 = sessione scaduta (es. Render riavviato): al login, come fanno le pagine
           // 403 = il periodo non è incluso nel piano
-          setErrore(e.stato === 403 ? FRASE_PRO : e.message)
+          if (e.stato === 401) vaiA('/login')
+          else setErrore(e.stato === 403 ? FRASE_PRO : e.message)
         }
       }
     }
@@ -112,7 +116,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
     return () => {
       annullata = true
     }
-  }, [idStazione, periodo, ultimaRicezione]) //chiede i dati al backend quando cambia il periodo, la stazione o arriva una misura nuova
+  }, [idStazione, periodo, ultimaRicezione, vaiA]) //chiede i dati al backend quando cambia il periodo, la stazione o arriva una misura nuova
 
   // Clic su un bottone del periodo.
   function cambiaPeriodo(valore) {

@@ -75,12 +75,14 @@ function Conferma() {
 
   return (
     <CornicePubblica>
-        <div className="pubblica-logo-mobile"><Logo /></div>
+      <div className="pubblica-logo-mobile"><Logo /></div>
       <div className="esito-icona errore"><IconaAllarme dimensione={28} /></div>
       <h2>Qualcosa è andato storto</h2>
       <p className="messaggio-errore">
         Non è stato possibile confermare l'account. Controlla di aver aperto il link completo, o riprova più tardi.
       </p>
+      {/* Una via d'uscita: senza questo bottone l'utente resterebbe bloccato su questa pagina */}
+      <Link to="/login" className="bottone-link">Torna ad Accedi</Link>
     </CornicePubblica>
   )
 }

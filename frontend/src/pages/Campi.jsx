@@ -82,11 +82,13 @@ function Campi() {
   // Dal codice dell'errore alla frase per l'utente; la usano tutte le azioni.
   // Il 409 vuol dire cose diverse a seconda dell'azione, per questo la sua frase la passa chi chiama.
   // 403 arriva solo dalla CREAZIONE: il piano non permette altri campi. 404 = eliminato da un'altra finestra.
-  function gestisciErrore(e, frase409) {
+  // Anche il 400 cambia: per nome e rinomina è il nome sbagliato, per il perimetro sono gli angoli.
+  // "= '...'" = valore predefinito: se chi chiama non passa frase400, si usa quella del nome.
+  function gestisciErrore(e, frase409, frase400 = 'Scrivi un nome (al massimo 50 caratteri)') {
     if (e.stato === 401) vaiA('/login')
     else if (e.stato === 409) setAvviso(frase409)
     else if (e.stato === 403) setAvviso('Il piano Free include un solo campo. Passa al piano Pro per crearne quanti vuoi.')
-    else if (e.stato === 400) setAvviso('Scrivi un nome (al massimo 50 caratteri)')
+    else if (e.stato === 400) setAvviso(frase400)
     else if (e.stato === 404) setAvviso('Campo non trovato: ricarica la pagina')
     else setAvviso(e.message)
   }
@@ -180,7 +182,7 @@ function Campi() {
       setCampi(campi.map((c) => (c.idCampo === aggiornato.idCampo ? aggiornato : c)))
       setIdPerimetro(null)
     } catch (e) {
-      gestisciErrore(e, 'Perimetro non salvato')
+      gestisciErrore(e, 'Perimetro non salvato', 'Perimetro non valido: servono da 3 a 100 angoli')
     } finally {
       setInInvio(false)
     }
