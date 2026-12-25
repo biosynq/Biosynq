@@ -88,7 +88,8 @@ struct Aggiornamento {
 // Numero di costruzione: AUMENTARLO DI 1 a ogni versione da distribuire a distanza.
 // La stazione installa solo un numero piu' alto del proprio. FW_VERSION resta quella decisa per il lancio.
 // Build 2 (24/12/2026): prima prova di aggiornamento a distanza, nessuna modifica al funzionamento.
-#define FW_BUILD     2
+// Build 3 (25/12/2026): versione di CALIBRAZIONE (vedi sotto). La prossima versione normale deve essere la 4.
+#define FW_BUILD     3
 #define TESTO_(x)    #x
 #define TESTO(x)     TESTO_(x)
 #define FW_COMPLETO  FW_VERSION "+" TESTO(FW_BUILD)   // es. "1.0.0+1"
@@ -108,6 +109,12 @@ struct Aggiornamento {
 
 // DEBUG_SERIAL 1 = diagnostica sul Monitor Seriale (USB, 115200). Non stampa mai chiavi o token.
 #define DEBUG_SERIAL 1
+
+// CALIBRAZIONE: versione di prova che manda la sonda del suolo a una pagina web circa ogni secondo.
+// Si accende solo compilando con "node firmware/pubblica.mjs --calibrazione"; senza, il firmware e' quello normale.
+// Heartbeat e aggiornamento a distanza restano attivi: e' cosi' che si torna al firmware normale senza cavo.
+// http e non https: sono numeri di prova non riservati, e senza cifratura l'invio e' molto piu' veloce.
+#define URL_CALIBRAZIONE "http://barberio.altervista.org/esp/calibrazione.php"
 #define PH_DIVISORE  10.0
 #define DBG(...) do { if (DEBUG_SERIAL && Serial) { Serial.printf(__VA_ARGS__); } } while (0)
 
@@ -1441,6 +1448,10 @@ int inviaMisura(const MisuraSalvata& m) {
 }
 
 bool misuraDovuta() {
+#ifdef CALIBRAZIONE
+  forzaLetturaImmediata = false;                            // in calibrazione nessuna misura va nel database di BioSynq
+  return false;
+#endif
   if (idStazione == 0) return false;                        // non ancora registrata: nessuno a cui mandarla
   if (forzaLetturaImmediata) return true;                   // chiesta dal sito con "Misura ora"
   if (!stato.attivo) return false;                          // stazione in pausa
@@ -1516,6 +1527,9 @@ void controllaSeInProva() {
 
 void verificaVersioneInProva() {
   if (!versioneInProva) return;
+#ifdef CALIBRAZIONE
+  if (uptimeS() < 180) return;                        // prima 3 minuti di invii veri: se bloccano la scheda si torna indietro
+#endif
   if (serverOk) {
     leggiSensori();                                   // se la lettura blocca la scheda, il riavvio riporta la versione vecchia
     if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
@@ -1654,6 +1668,45 @@ void aggiornaSeRichiesto() {
   segnaTentativo(a.build);
   riavvia();
 }
+
+// ==================== 9d. CALIBRAZIONE DELLA SONDA (solo con --calibrazione) ====================
+#ifdef CALIBRAZIONE
+void inviaCalibrazione() {
+  static unsigned long ultimoInvioMs = 0;
+  static WiFiClient cliente;                          // static = il collegamento resta aperto tra un invio e l'altro
+  static HTTPClient http;
+  // Dopo ogni accensione si aspetta il primo heartbeat: l'aggiornamento a distanza ha sempre la precedenza,
+  // quindi anche se questa funzione avesse un difetto la stazione potrebbe ricevere la versione corretta.
+  if (ultimoHeartbeatMs == 0 || millis() - ultimoInvioMs < 1000) return;
+  ultimoInvioMs = millis();
+
+  // Una lettura sola e senza filtri (niente mediana, niente limiti sul pH): si vuole vedere cosa dice davvero la sonda
+  int16_t r[7] = {0};
+  bool ok = interrogaModbus(baudSensore, r);
+  if (!ok) {                                          // stessa prova dell'altra velocita' che fa leggiSensoreNPK()
+    uint32_t alt = (baudSensore == 4800) ? 9600 : 4800;
+    if (interrogaModbus(alt, r)) { baudSensore = alt; ok = true; }
+  }
+  String corpo = String("{\"ok\":") + (ok ? "1" : "0");
+  corpo += ",\"umid\":" + String(r[0] / 10.0, 1);
+  corpo += ",\"temp\":" + String(r[1] / 10.0, 1);
+  corpo += ",\"ec\":"   + String(r[2]);
+  corpo += ",\"ph\":"   + String(r[3] / PH_DIVISORE, 1);
+  corpo += ",\"n\":"    + String(r[4]);
+  corpo += ",\"p\":"    + String(r[5]);
+  corpo += ",\"k\":"    + String(r[6]) + "}";
+
+  http.setConnectTimeout(3000);                       // sito lento o spento: si aspetta poco e si riprova al giro dopo
+  http.setTimeout(3000);
+  if (!http.begin(cliente, URL_CALIBRAZIONE)) return;
+  http.addHeader("Content-Type", "application/json");
+  int codice = http.POST(corpo);
+  if (codice > 0) http.getString();                   // la risposta va letta tutta, altrimenti il collegamento non si puo' riusare
+  http.end();
+  if (codice <= 0) cliente.stop();                    // collegamento caduto: il prossimo invio ne apre uno nuovo
+  DBG("Calibrazione -> HTTP %d\n", codice);
+}
+#endif
 
 // ==================== 10. SETUP INIZIALE ====================
 // Memoria di lavoro (stack) per setup e loop: 16 KB invece di 8. La cifratura ne usa molta e l'S3 ne ha in abbondanza.
@@ -1824,4 +1877,9 @@ void loop() {
 
   // 3. AGGIORNAMENTO DEL FIRMWARE, se il server l'ha proposto
   aggiornaSeRichiesto();
+
+#ifdef CALIBRAZIONE
+  // 4. Letture continue verso la pagina di calibrazione: per ultime, dopo heartbeat e aggiornamento
+  inviaCalibrazione();
+#endif
 }

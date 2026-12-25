@@ -2,6 +2,7 @@
 // BIOSYNQ - Prepara un aggiornamento del firmware da distribuire a distanza
 //
 // Uso (dalla cartella del progetto):   node firmware/pubblica.mjs
+//   con --calibrazione prepara la versione di prova che manda la sonda alla pagina web ogni secondo
 // Prima: aumentare di 1 FW_BUILD in firmware/espfw/espfw.ino e provare la versione sulla scheda col cavo USB.
 //
 // Cosa fa: compila SENZA la password del portale, controlla, firma e scrive due file in
@@ -22,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 const FIRMWARE = dirname(fileURLToPath(import.meta.url))      // la cartella di questo script
 const PROGETTO = dirname(FIRMWARE)
 const SKETCH   = join(FIRMWARE, 'espfw')
+const CALIBRAZIONE = process.argv.includes('--calibrazione')   // true = versione di prova, NON per l'uso normale
 const USCITA   = join(PROGETTO, 'backend', 'src', 'main', 'resources', 'firmware')
 
 // Si ferma con un messaggio chiaro: finché tutto non è a posto non viene scritto nessun file.
@@ -59,13 +61,13 @@ const arduino = [
 ].find(p => p && existsSync(p))
 if (!arduino) errore('arduino-cli non trovato: scrivi il suo percorso nella variabile ARDUINO_CLI')
 
-console.log(`Compilo la versione ${build} (la prima volta possono volerci diversi minuti)...`)
+console.log(`Compilo la versione ${build}${CALIBRAZIONE ? ' di CALIBRAZIONE' : ''} (la prima volta possono volerci diversi minuti)...`)
 const cartella = mkdtempSync(join(tmpdir(), 'biosynq-fw-'))
 let programma
 try {
   execFileSync(arduino, ['compile', '--fqbn', 'esp32:esp32:esp32s3', '--build-path', cartella,
     // RILASCIO_OTA: il .ino non include segreti.h, quindi la password non può finire nel file
-    '--build-property', 'compiler.cpp.extra_flags=-DRILASCIO_OTA', SKETCH], { stdio: ['ignore', 'ignore', 'inherit'] })
+    '--build-property', 'compiler.cpp.extra_flags=-DRILASCIO_OTA' + (CALIBRAZIONE ? ' -DCALIBRAZIONE' : ''), SKETCH], { stdio: ['ignore', 'ignore', 'inherit'] })
   programma = readFileSync(join(cartella, 'espfw.ino.bin'))
 } catch {
   errore('la compilazione non è riuscita (vedi i messaggi qui sopra)')
@@ -92,6 +94,6 @@ if (!verify('sha256', testo, pubblica, firma)) errore('la firma non risulta vali
 mkdirSync(USCITA, { recursive: true })
 writeFileSync(join(USCITA, 'stazione.bin'), programma)
 writeFileSync(fileDescrizione, `# Creato da firmware/pubblica.mjs: non modificare a mano\nbuild=${build}\nsha256=${sha256}\nfirma=${firma.toString('hex')}\n`)
-console.log(`\nVersione ${build} pronta: ${programma.length} byte (${Math.round(programma.length / spazio * 100)}% dello spazio).`)
+console.log(`\nVersione ${build}${CALIBRAZIONE ? ' di CALIBRAZIONE' : ''} pronta: ${programma.length} byte (${Math.round(programma.length / spazio * 100)}% dello spazio).`)
 console.log('Ora: commit e push della cartella backend/src/main/resources/firmware,')
 console.log('poi su Render FIRMWARE_STAZIONI = id della stazione di prova; quando va bene, "tutte".')
