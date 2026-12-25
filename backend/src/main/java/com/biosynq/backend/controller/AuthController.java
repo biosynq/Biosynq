@@ -7,11 +7,14 @@ import com.biosynq.backend.dto.NuovaPasswordDto;
 import com.biosynq.backend.dto.ProfiloDto;
 import com.biosynq.backend.dto.RegistrazioneDto;
 import com.biosynq.backend.service.CodiceEmailService;
+import com.biosynq.backend.service.TentativiLoginService;
 import com.biosynq.backend.service.UtenteService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -36,6 +39,9 @@ import java.security.Principal;
 @RestController
 public class AuthController {
 
+    // Il "diario" di questa classe: log.warn(...) scrive una riga nel log (su Render: pannello → Logs).
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
     private final UtenteService utenteService;
 
     // Il "controllore" del login creato con @Bean in SicurezzaConfig.
@@ -47,11 +53,15 @@ public class AuthController {
     // I link mandati per email (conferma della registrazione).
     private final CodiceEmailService codiceEmailService;
 
+    // Il contatore delle password sbagliate (blocco di 15 minuti dopo 5 errori).
+    private final TentativiLoginService tentativiLogin;
+
     public AuthController(UtenteService utenteService, AuthenticationManager authenticationManager,
-                          CodiceEmailService codiceEmailService) {
+                          CodiceEmailService codiceEmailService, TentativiLoginService tentativiLogin) {
         this.utenteService = utenteService;
         this.authenticationManager = authenticationManager;
         this.codiceEmailService = codiceEmailService;
+        this.tentativiLogin = tentativiLogin;
     }
 
     // POST /api/v1/auth/registrazione  (aperto a tutti: vedi SicurezzaConfig)
@@ -74,15 +84,22 @@ public class AuthController {
 
         // 1) Email e password sono giuste? Il controllore cerca l'utente (loadUserByUsername)
         //    e confronta la password con BCrypt. Se qualcosa non va lancia un'AuthenticationException.
+        // 0) Troppe password sbagliate di recente su questo account? 429 e ci si ferma qui,
+        //    senza nemmeno guardare la password (vedi TentativiLoginService).
+        tentativiLogin.controlla(dati.email());
+
         Authentication autenticazione;
         try {
             autenticazione = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(dati.email(), dati.password()));
         } catch (AuthenticationException e) {
+            tentativiLogin.errore(dati.email());   // un errore in più per questo account
             // Stesso messaggio se manca l'email o se è sbagliata la password:
             // così chi prova a indovinare non scopre quali email sono registrate.
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "email o password errati");
         }
+        // Password giusta: gli errori di prima si azzerano.
+        tentativiLogin.riuscito(dati.email());
 
         // 1-bis) Password giusta, ma l'email è confermata? Se no 403, e la sessione NON nasce.
         //        Il controllo sta DOPO la password: chi sbaglia password non scopre se l'account esiste.
@@ -145,6 +162,7 @@ public class AuthController {
         try {
             codiceEmailService.rimandaConferma(dati.email());
         } catch (RestClientException | IllegalStateException e) {
+            log.warn("Brevo: email di conferma non inviata: {}", e.getMessage());   // l'email dell'utente non si scrive nel log
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "email non inviata");
         }
     }
@@ -157,6 +175,7 @@ public class AuthController {
         try {
             codiceEmailService.inviaRecuperoPassword(dati.email());
         } catch (RestClientException | IllegalStateException e) {
+            log.warn("Brevo: email per la nuova password non inviata: {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "email non inviata");
         }
     }

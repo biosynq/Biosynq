@@ -239,6 +239,8 @@ public class SuggerimentoService {
         } catch (Exception e) {
             // 4) FALLBACK (Requisito AI-4): se Gemini non risponde (es. 503 sovraccarico, timeout, token esauriti),
             //    non facciamo crashare l'applicazione ma restituiamo l'ultimo consiglio salvato per questa stazione.
+            //    Prima però scriviamo il motivo nel log (su Render: pannello → Logs), altrimenti il guasto resta invisibile.
+            org.slf4j.LoggerFactory.getLogger(SuggerimentoService.class).warn("Gemini non disponibile (stazione {}, analisi {}): {}", stazione.getIdStazione(), tipoAnalisi, e.getMessage());
             return suggerimentoRepository
                     .findFirstByIdStazioneOrderByDataCreazioneDesc(stazione.getIdStazione())
                     .orElseGet(() -> creaSuggerimentoFallbackDefault(stazione, risultatoStato, tipoAnalisi, jsonParametri));
