@@ -33,12 +33,16 @@ function Login({ setUtente }) {
       setUtente(profilo)   // App passa al guscio della piattaforma
       vaiA('/')
     } catch (e) {
-      // 401 = email o password errati; 403 = password giusta ma email da confermare; altro = es. server spento
+      // 401 = email o password errati; 403 = password giusta ma email da confermare;
+      // 429 = troppi tentativi; altro = es. server spento
       if (e.stato === 401) {
         setErrore('Email o password errati')
       } else if (e.stato === 403) {
         setErrore('Devi prima confermare la tua email: apri il link che ti abbiamo mandato.')
         setNonConfermato(true)
+      } else if (e.stato === 429) {
+        // 5 password sbagliate di fila su questo account: il backend lo blocca per 15 minuti
+        setErrore('Troppi tentativi sbagliati: riprova tra 15 minuti, oppure usa "Password dimenticata?".')
       } else {
         setErrore(e.message)
       }

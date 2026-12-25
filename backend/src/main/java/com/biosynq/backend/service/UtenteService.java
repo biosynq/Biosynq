@@ -114,7 +114,11 @@ public class UtenteService implements UserDetailsService {
             log.warn("Email di conferma non inviata a {}: {}", salvato.getEmail(), e.getMessage());
         }
 
-        return ProfiloDto.da(salvato, free);
+        // Risposta SENZA la chiave delle stazioni (null). Chi si registra non ha ancora dimostrato che
+        // l'email è sua: se qualcuno usasse l'email di un altro, riceverebbe la chiave di quell'account.
+        // La chiave si vede solo dopo il login (GET /me), cioè dopo la conferma dell'email.
+        return new ProfiloDto(salvato.getIdUtente(), salvato.getNomeUtente(), salvato.getEmail(),
+                null, salvato.getDataCreazione(), free);
     }
 
     // Lo chiama SPRING SECURITY durante il login (non noi): "dammi l'utente con questa email".
