@@ -128,169 +128,46 @@
   to   { transform: scale(2); opacity: 0; }
 }
 
-@media (max-width: 720px) {
-  .home-hero {
-    padding: 26px 22px;
-  }
-
-  .home-hero-arte {
-    display: none;
-  }
+/* Senza la frase sotto il saluto, lo spazio tra titolo e bottoni lo dà il titolo */
+.home-hero h1 {
+  margin-bottom: 20px;
 }
 
-/* ----- Indicatori (KPI) ----- */
-.home-kpi {
+/* ----- Testa della pagina: benvenuto (verde) a sinistra, anello (bianco) a destra ----- */
+.home-testa {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 22px;
-}
-
-@media (max-width: 1200px) {
-  .home-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-@media (max-width: 640px) {
-  .home-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* Ogni indicatore è un bottone (filtra le stazioni): tolgo lo stile dei bottoni */
-button.kpi {
-  --tono: var(--smeraldo-600);
-  --tono-chiaro: var(--menta-50);
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    'icona titolo'
-    'valore valore'
-    'barra barra'
-    'nota nota';
-  align-items: center;
-  gap: 4px 10px;
-  padding: 18px;
-  text-align: left;
-  white-space: normal;
-  color: var(--testo);
-  background: var(--superficie);
-  border: 1px solid var(--linea);
-  border-radius: var(--raggio-l);
-  box-shadow: var(--ombra-1);
-}
-
-button.kpi:hover:not(:disabled) {
-  color: var(--testo);
-  background: var(--superficie);
-  border-color: var(--linea-forte);
-  box-shadow: var(--ombra-2);
-  transform: translateY(-2px);
-}
-
-button.kpi.kpi-attivo {
-  border-color: var(--tono);
-  box-shadow: 0 0 0 3px var(--tono-chiaro), var(--ombra-2);
-}
-
-.kpi-verde   { --tono: #10b981 !important; --tono-chiaro: #d1fae5 !important; }
-.kpi-giallo  { --tono: #f59e0b !important; --tono-chiaro: #fef3c7 !important; }
-.kpi-rosso   { --tono: #ef4444 !important; --tono-chiaro: #fee2e2 !important; }
-.kpi-grigio  { --tono: #94a3b8 !important; --tono-chiaro: #f1f5f9 !important; }
-.kpi-azzurro { --tono: #0ea5e9 !important; --tono-chiaro: #e0f2fe !important; }
-
-.kpi-icona {
-  grid-area: icona;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: var(--tono);
-  background: var(--tono-chiaro);
-}
-
-.kpi-titolo {
-  grid-area: titolo;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--testo-2);
-}
-
-.kpi-valore {
-  grid-area: valore;
-  margin-top: 8px;
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi-barra {
-  grid-area: barra;
-  height: 5px;
-  margin-top: 10px;
-  border-radius: 5px;
-  background: #eef3f0;
-  overflow: hidden;
-}
-
-.kpi-barra span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--tono);
-  animation: cresci 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-
-@keyframes cresci {
-  from { width: 0; }
-}
-
-.kpi-nota {
-  grid-area: nota;
-  font-size: 0.75rem;
-  color: var(--testo-3);
-}
-
-/* ----- Riga dei tre pannelli ----- */
-.home-riga {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 1.2fr;
+  grid-template-columns: minmax(0, 1fr) auto;   /* il benvenuto prende lo spazio che resta */
   gap: 18px;
-  margin-bottom: 22px;
+  margin: 12px 0 22px;
 }
 
-/* min-width: 0 = i pannelli possono stringersi quanto lo schermo. Senza, una griglia non scende sotto
-   la larghezza del testo più lungo: le cause degli avvisi (che non vanno a capo) allargavano la riga
-   e sul telefono la pagina scorreva di lato. Così il testo viene tagliato con "…". */
-.home-riga > *,
-.lista-avvisi li {
-  min-width: 0;
+/* Il margine lo dà già .home-testa */
+.home-testa .home-hero,
+.home-testa .home-salute {
+  margin: 0;
 }
 
-@media (max-width: 1200px) {
-  .home-riga { grid-template-columns: 1fr 1fr; }
-  .home-riga > :last-child { grid-column: 1 / -1; }
-}
-
-@media (max-width: 760px) {
-  .home-riga { grid-template-columns: 1fr; }
-}
-
-/* Anello della salute */
-.salute {
+/* Riquadro bianco con anello e legenda */
+.home-salute {
   display: flex;
   align-items: center;
-  gap: 22px;
-  flex-wrap: wrap;
+  gap: 24px;
+  padding: 22px 28px;
 }
 
 .anello {
   position: relative;
-  width: 160px;
-  height: 160px;
+  width: 140px;
+  height: 140px;
   flex: none;
 }
 
+.anello svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Animazione all'apertura: ogni pezzo "si disegna" partendo da zero */
 .anello-pezzo {
   animation: disegna 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
@@ -299,6 +176,7 @@ button.kpi.kpi-attivo {
   from { stroke-dasharray: 0 999; }
 }
 
+/* La percentuale al centro dell'anello */
 .anello-centro {
   position: absolute;
   inset: 0;
@@ -308,47 +186,93 @@ button.kpi.kpi-attivo {
 }
 
 .anello-centro strong {
-  font-size: 1.8rem;
+  font-size: 1.7rem;
   font-weight: 800;
   letter-spacing: -0.03em;
+  color: var(--testo);
 }
 
 .anello-centro span {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--testo-3);
 }
 
+/* Legenda: pallino colorato, nome dello stato e numero allineato a destra */
 .legenda {
-  flex: 1;
-  min-width: 140px;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 9px;
+  gap: 8px;
+  min-width: 150px;
 }
 
 .legenda li {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   color: var(--testo-2);
 }
 
 .legenda strong {
-  margin-left: auto;
+  margin-left: auto;        /* spinge il numero tutto a destra */
   color: var(--testo);
-  font-variant-numeric: tabular-nums;
 }
 
 .legenda-punto {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  flex: none;
+  border-radius: 50%;
 }
 
-/* Lista "Richiedono attenzione" */
+/* ----- iPad in verticale e telefono: il riquadro dell'anello va sotto il benvenuto ----- */
+@media (max-width: 900px) {
+  .home-testa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .home-hero {
+    padding: 26px 22px;
+  }
+
+  .home-hero-arte {
+    display: none;
+  }
+
+  .home-salute {
+    padding: 18px 20px;
+  }
+
+  .anello {
+    width: 110px;
+    height: 110px;
+  }
+
+  .anello-centro strong {
+    font-size: 1.35rem;
+  }
+
+  .legenda {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* ----- Richiedono attenzione (compare solo se c'è qualcosa) ----- */
+.home-attenzione {
+  margin-bottom: 22px;
+}
+
+/* min-width: 0 = la riga può stringersi quanto lo schermo: le cause lunghe (che non vanno a capo)
+   vengono tagliate con "…" invece di allargare la pagina e farla scorrere di lato sul telefono. */
+.lista-avvisi li {
+  min-width: 0;
+}
+
 .conta {
   display: grid;
   place-items: center;
@@ -426,83 +350,6 @@ button.kpi.kpi-attivo {
   color: var(--testo-3);
 }
 
-.tutto-ok {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 26px 10px;
-  text-align: center;
-  color: var(--smeraldo-600);
-}
-
-.tutto-ok strong {
-  color: var(--testo);
-}
-
-.tutto-ok span {
-  font-size: 0.82rem;
-  color: var(--testo-2);
-}
-
-/* Condizioni medie: 4 riquadri */
-.medie {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.media {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 13px 14px;
-  border-radius: 14px;
-  background: var(--superficie-2);
-  border: 1px solid var(--linea);
-}
-
-.media svg {
-  color: var(--azzurro-600);
-  margin-bottom: 4px;
-}
-
-.media > span:not(.media-barra):not(.media-nota) {
-  font-size: 0.76rem;
-  color: var(--testo-3);
-}
-
-.media strong {
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.media-barra {
-  height: 4px;
-  margin-top: 6px;
-  border-radius: 4px;
-  background: #e5ece8;
-  overflow: hidden;
-}
-
-.media-barra span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--azzurro-500), var(--smeraldo-500));
-  animation: cresci 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-
-.media-barra.caldo span { background: linear-gradient(90deg, var(--azzurro-500), var(--attenzione)); }
-.media-barra.ph span { background: linear-gradient(90deg, #f59e0b, #10b981, #0ea5e9); }
-
-.media-nota {
-  margin-top: 6px;
-  font-size: 0.72rem;
-  color: var(--azzurro-700);
-}
-
 /* ----- Le tue stazioni ----- */
 .home-stazioni {
   padding-bottom: 24px;
@@ -537,6 +384,74 @@ button.kpi.kpi-attivo {
   color: var(--bosco-800);
   background: var(--superficie);
   box-shadow: var(--ombra-1);
+}
+
+/* Bottoni-filtro per stato ("Tutte 3", "In salute 1"...): sostituiscono i vecchi riquadri in alto */
+.stati {
+  display: flex;
+  flex-wrap: wrap;          /* sul telefono vanno a capo invece di uscire dallo schermo */
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* Il colore di ogni stato: lo usano il pallino e il bordo quando il bottone è scelto */
+.stato-tutte       { --tono: var(--bosco-800); }
+.stato-verde       { --tono: #10b981; }
+.stato-giallo      { --tono: #f59e0b; }
+.stato-rosso       { --tono: #ef4444; }
+.stato-offline     { --tono: #64748b; }
+.stato-sconosciuto { --tono: #94a3b8; }
+
+/* button[type='button'] come in .interruttore: così vince sullo stile generale dei bottoni (index.css) */
+.stati button[type='button'].stato-filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--testo-2);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: 999px;     /* forma a "pillola" */
+  box-shadow: none;
+}
+
+.stati button[type='button'].stato-filtro:hover:not(:disabled) {
+  color: var(--testo);
+  background: var(--superficie-2);
+  border-color: var(--linea-forte);
+  transform: none;
+}
+
+/* Il numero dentro il bottone */
+.stato-filtro strong {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  text-align: center;
+  color: var(--testo);
+  background: var(--superficie-2);
+}
+
+.stato-punto {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tono);
+}
+
+/* Bottone scelto: bordo e numero del colore dello stato, così si capisce subito quale filtro è attivo */
+.stati button[type='button'].stato-filtro.scelto {
+  color: var(--testo);
+  border-color: var(--tono);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tono) 15%, transparent);
+}
+
+.stato-filtro.scelto strong {
+  color: #fff;
+  background: var(--tono);
 }
 
 /* Barra dei filtri */

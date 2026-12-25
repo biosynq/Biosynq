@@ -52,9 +52,8 @@ function BarraAlta({ utente, apriMenu }) {
       </button>
       <span className="barra-alta-logo-mobile"><SimboloLogo dimensione={30} /></span>
 
+      {/* Solo il nome della pagina: niente "Piattaforma /" (non era cliccabile e non diceva niente) */}
       <div className="barra-alta-sezione">
-        <span>Piattaforma</span>
-        <span className="separatore">/</span>
         <strong>{sezioneDi(pathname)}</strong>
       </div>
 

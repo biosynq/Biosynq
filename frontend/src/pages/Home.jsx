@@ -1,14 +1,14 @@
 // PANORAMICA (Home): il cruscotto dell'azienda agricola.
 // Tutto quello che si vede è calcolato nel browser a partire da UNA sola chiamata
-// al backend (GET /api/v1/stazioni): indicatori, grafico ad anello, avvisi e medie.
+// al backend (GET /api/v1/stazioni): anello della salute, avvisi, filtri e carte delle stazioni.
+// Ordine della pagina (25/12, più semplice): benvenuto con anello → cosa richiede attenzione → le stazioni.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { caricaStazioni } from '../api.js'
 import CartaStazione from '../components/CartaStazione.jsx'
 import { etichette, statoDi, saluto, tempoFa, valore, testoOffline } from '../logica/testi.js'
 import {
-  IconaStazione, IconaOk, IconaAllarme, IconaOffline, IconaPiu, IconaMappa, IconaGoccia,
-  IconaTermometro, IconaPh, IconaPioggia, IconaCerca, IconaFreccia, IconaPanoramica, IconaFoglia,
+  IconaStazione, IconaAllarme, IconaPiu, IconaMappa, IconaCerca, IconaFreccia, IconaFoglia,
 } from '../components/Icone.jsx'
 import './Home.css'
 
@@ -17,20 +17,11 @@ const coloriStato = {
   verde: '#10b981',
   giallo: '#f59e0b',
   rosso: '#ef4444',
-  sconosciuto: '#cbd5e1',
   offline: '#94a3b8',
+  sconosciuto: '#cbd5e1',
 }
 
-// Media dei valori non nulli (null se non ce n'è nessuno), arrotondata a 1 decimale.
-// I null si saltano: un sensore guasto non deve abbassare la media.
-// reduce = somma tutti gli elementi partendo da 0. (x * 10, arrotonda, / 10 → un solo decimale)
-function media(numeri) {
-  const validi = numeri.filter((n) => n !== null && n !== undefined)
-  if (validi.length === 0) return null
-  return Math.round((validi.reduce((a, b) => a + Number(b), 0) / validi.length) * 10) / 10
-}
-
-// --- Anello della salute delle stazioni (SVG disegnato a mano) ---
+// --- Anello della salute delle stazioni (SVG disegnato a mano), nel riquadro bianco accanto al benvenuto ---
 // Ogni stato è un pezzo di circonferenza: stroke-dasharray = "lunghezza del pezzo, resto vuoto",
 // stroke-dashoffset = da dove parte (subito dopo il pezzo precedente).
 // Es. 2 verdi e 2 gialle su 4 → ognuno occupa metà della circonferenza.
@@ -41,14 +32,13 @@ function Anello({ conteggi, totale }) {
   const circonferenza = 2 * Math.PI * raggio
   // Quanta circonferenza è già occupata dai pezzi disegnati prima
   let giaDisegnato = 0
-  const inSalute = conteggi.verde
   // Con zero stazioni la divisione per zero darebbe NaN: in quel caso scriviamo 0
-  const percentuale = totale === 0 ? 0 : Math.round((inSalute / totale) * 100)
+  const percentuale = totale === 0 ? 0 : Math.round((conteggi.verde / totale) * 100)
 
   return (
     <div className="anello">
-      <svg viewBox="0 0 160 160" width="160" height="160">
-        {/* Anello grigio di fondo; sopra, un cerchio colorato per ogni stato */}
+      <svg viewBox="0 0 160 160">
+        {/* Il cerchio di fondo, grigio chiaro: si vede dove non ci sono pezzi colorati */}
         <circle cx="80" cy="80" r={raggio} fill="none" stroke="#eef3f0" strokeWidth="16" />
         {Object.keys(coloriStato).map((stato) => {
           const quanti = conteggi[stato]
@@ -85,6 +75,17 @@ function Anello({ conteggi, totale }) {
   )
 }
 
+// I bottoni-filtro per stato, sopra le carte: valore del filtro → testo del bottone.
+// '' = "Tutte" (nessun filtro). L'ordine è quello in cui compaiono.
+const filtriStato = [
+  ['', 'Tutte'],
+  ['verde', etichette.verde],
+  ['giallo', etichette.giallo],
+  ['rosso', etichette.rosso],
+  ['offline', etichette.offline],
+  ['sconosciuto', 'Senza dati'],
+]
+
 // utente = il profilo di chi è entrato (serve per il saluto)
 function Home({ utente }) {
   // Le carte ricevute dal backend. null = "non sono ancora arrivate" (diverso da [] = "nessuna stazione").
@@ -119,13 +120,13 @@ function Home({ utente }) {
     carica()
   }, [vaiA])
 
-  // Tutti i numeri del cruscotto.
+  // I numeri del cruscotto.
   // useMemo = "ricorda il risultato e ricalcolalo solo se cambia [carte]". La pagina si ridisegna a ogni
   // lettera scritta nella ricerca: i numeri però dipendono solo dalle carte, e rifare i conti sarebbe inutile.
   const riepilogo = useMemo(() => {
     if (!carte) return null
-    const conteggi = { verde: 0, giallo: 0, rosso: 0, sconosciuto: 0, offline: 0 }
     // Per ogni carta, +1 al contatore del suo stato (es. conteggi['verde']++)
+    const conteggi = { verde: 0, giallo: 0, rosso: 0, sconosciuto: 0, offline: 0 }
     for (const c of carte) conteggi[statoDi(c)]++
 
     // Le stazioni da guardare per prime: pericolo, poi attenzione, poi offline
@@ -135,22 +136,6 @@ function Home({ utente }) {
     const daGuardare = carte
       .filter((c) => statoDi(c) in ordine)
       .sort((a, b) => ordine[statoDi(a)] - ordine[statoDi(b)])
-
-    // Medie solo sulle stazioni accese e con almeno una misura
-    const vive = carte.filter((c) => !c.offline && c.ultimaMisura)
-    // Funzione di comodo: m('phSuolo') = la media del pH di tutte le stazioni accese
-    const m = (campo) => media(vive.map((c) => c.ultimaMisura[campo]))
-    const medie = {
-      umiditaSuolo: m('umiditaSuolo'),
-      temperaturaAria: m('temperaturaAria'),
-      phSuolo: m('phSuolo'),
-      umiditaAria: m('umiditaAria'),
-      pioggia: media(vive.map((c) => c.pioggia24hMm)),
-      // quante stazioni segnalano pioggia in questo momento
-      piove: vive.filter((c) => c.staPiovendo).length,
-      // su quante stazioni è calcolata la media
-      campioni: vive.length,
-    }
 
     // Voci delle tendine: solo i campi e le colture che l'utente ha DAVVERO nelle sue stazioni.
     // Due stazioni nello stesso campo non devono creare due voci uguali: .some() e .includes() evitano i doppioni.
@@ -164,7 +149,7 @@ function Home({ utente }) {
     }
     colture.sort()
 
-    return { conteggi, daGuardare, medie, campi, colture }
+    return { conteggi, daGuardare, campi, colture }
   }, [carte])
 
   // ----- Stati della pagina: errore, caricamento, dati pronti. Il primo che vale esce subito con return -----
@@ -177,41 +162,19 @@ function Home({ utente }) {
     )
   }
 
-  // Mentre aspettiamo i dati mostriamo dei rettangoli grigi ("scheletro") al posto delle carte
+  // Mentre aspettiamo i dati mostriamo dei rettangoli grigi ("scheletro") al posto di benvenuto e carte
   if (carte === null) {
     return (
       <div className="caricamento-pagina">
-        <div className="scheletro" style={{ height: 170 }} />
-        <div className="home-kpi">
-          {[1, 2, 3, 4, 5].map((n) => <div key={n} className="scheletro" style={{ height: 112 }} />)}
-        </div>
-        <div className="scheletro" style={{ height: 300 }} />
+        <div className="scheletro" style={{ height: 150 }} />
+        <div className="scheletro" style={{ height: 380 }} />
       </div>
     )
   }
 
   const totale = carte.length
   // Tiriamo fuori dal riepilogo i pezzi che servono, per scrivere meno nel JSX
-  const { conteggi, daGuardare, medie, campi, colture } = riepilogo
-  const problemi = conteggi.rosso + conteggi.giallo
-
-  // Frase di sintesi nel benvenuto. "Tutte in salute" solo se lo sono DAVVERO tutte (verdi):
-  // una stazione offline o ancora senza dati non è un problema, ma nemmeno una conferma che va tutto bene.
-  let sintesi
-  if (totale === 0) {
-    sintesi = 'Collega la prima stazione per iniziare a monitorare i tuoi campi.'
-  } else if (conteggi.verde === totale) {
-    sintesi = 'Tutte le stazioni sono operative e le colture sono in salute.'
-  } else {
-    // Mettiamo in un elenco solo i pezzi che servono e li uniamo, es. "1 stazione richiede attenzione · 2 offline."
-    const pezzi = []
-    if (problemi === 0) pezzi.push('Nessuna stazione in allerta')
-    else if (problemi === 1) pezzi.push('1 stazione richiede attenzione')
-    else pezzi.push(`${problemi} stazioni richiedono attenzione`)
-    if (conteggi.offline > 0) pezzi.push(`${conteggi.offline} offline`)
-    if (conteggi.sconosciuto > 0) pezzi.push(`${conteggi.sconosciuto} senza dati`)
-    sintesi = pezzi.join(' · ') + '.'
-  }
+  const { conteggi, daGuardare, campi, colture } = riepilogo
 
   // Le carte da mostrare. Il filtro avviene tutto nel browser: le carte le abbiamo già.
   // Una carta passa se supera TUTTI i controlli; un filtro vuoto ('') fa passare tutto.
@@ -232,42 +195,57 @@ function Home({ utente }) {
     setFiltroStato('')
   }
 
-  // I 5 riquadri in alto. tono = il colore (classe CSS); stato = il filtro da applicare al clic
-  // ("Stazioni totali" non ce l'ha: cliccandolo si tolgono i filtri sullo stato).
-  const kpi = [
-    { titolo: 'Stazioni totali', valore: totale, Icona: IconaStazione, tono: 'azzurro',
-      nota: `${campi.length} camp${campi.length === 1 ? 'o' : 'i'}` },
-    { titolo: 'In salute', valore: conteggi.verde, Icona: IconaOk, tono: 'verde', stato: 'verde' },
-    { titolo: 'Attenzione', valore: conteggi.giallo, Icona: IconaAllarme, tono: 'giallo', stato: 'giallo' },
-    { titolo: 'Pericolo', valore: conteggi.rosso, Icona: IconaAllarme, tono: 'rosso', stato: 'rosso' },
-    { titolo: 'Offline', valore: conteggi.offline, Icona: IconaOffline, tono: 'grigio', stato: 'offline' },
-  ]
-
   return (
     <>
-      {/* ===== BENVENUTO ===== */}
-      <section className="home-hero">
-        <div className="home-hero-testo">
-          <span className="occhiello">Centro di controllo</span>
-          <h1>{saluto()}, {utente.nomeUtente}</h1>
-          <p>{sintesi}</p>
-          <div className="pagina-azioni">
-            <button onClick={() => vaiA('/aggiungi-stazione')}><IconaPiu dimensione={18} /> Aggiungi stazione</button>
-            {totale > 1 && (
-              <button type="button" onClick={() => vaiA('/mappa')}><IconaMappa dimensione={18} /> Apri mappa</button>
-            )}
+      {/* ===== TESTA: benvenuto (verde) + riquadro bianco con l'anello, uno accanto all'altro ===== */}
+      <div className="home-testa">
+        <section className="home-hero">
+          <div className="home-hero-testo">
+            <h1>{saluto()}, {utente.nomeUtente}</h1>
+            {/* Il riepilogo delle stazioni lo fa l'anello qui accanto; la frase serve solo se non ce ne sono */}
+            {totale === 0 && <p>Collega la prima stazione per iniziare a monitorare i tuoi campi.</p>}
+            <div className="pagina-azioni">
+              <button onClick={() => vaiA('/aggiungi-stazione')}><IconaPiu dimensione={18} /> Aggiungi stazione</button>
+              {/* La mappa c'è solo con almeno 2 stazioni (regola del PDF) */}
+              {totale > 1 && (
+                <button type="button" onClick={() => vaiA('/mappa')}><IconaMappa dimensione={18} /> Apri mappa</button>
+              )}
+            </div>
           </div>
-        </div>
-        {/* Illustrazione: foglia e anelli di "segnale" disegnati col CSS */}
-        <div className="home-hero-arte" aria-hidden="true">
-          <span className="onda o1" />
-          <span className="onda o2" />
-          <span className="onda o3" />
-          <span className="foglia-grande"><IconaFoglia dimensione={64} /></span>
-        </div>
-      </section>
+          {/* Senza stazioni non c'è l'anello: resta la decorazione di prima (onde e foglia).
+              aria-hidden = i lettori di schermo la saltano */}
+          {totale === 0 && (
+            <div className="home-hero-arte" aria-hidden="true">
+              <span className="onda o1" />
+              <span className="onda o2" />
+              <span className="onda o3" />
+              <span className="foglia-grande"><IconaFoglia dimensione={64} /></span>
+            </div>
+          )}
+        </section>
+
+        {/* Anello della salute + legenda, in un riquadro bianco: sul bianco i colori si distinguono bene
+            (sul verde del benvenuto il verde "In salute" si confondeva). "Senza dati" solo se serve. */}
+        {totale > 0 && (
+          <section className="pannello home-salute">
+            <Anello conteggi={conteggi} totale={totale} />
+            <ul className="legenda">
+              {Object.keys(coloriStato)
+                .filter((s) => s !== 'sconosciuto' || conteggi.sconosciuto > 0)
+                .map((s) => (
+                  <li key={s}>
+                    <span className="legenda-punto" style={{ background: coloriStato[s] }} />
+                    {s === 'sconosciuto' ? 'Senza dati' : etichette[s]}
+                    <strong>{conteggi[s]}</strong>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        )}
+      </div>
 
       {totale === 0 ? (
+        /* Nessuna stazione: un solo invito chiaro */
         <div className="pannello vuoto">
           <span className="icona-grande"><IconaStazione dimensione={34} /></span>
           <h3>Nessuna stazione attiva</h3>
@@ -276,130 +254,35 @@ function Home({ utente }) {
         </div>
       ) : (
         <>
-          {/* ===== INDICATORI ===== */}
-          <section className="home-kpi">
-            {kpi.map(({ titolo, valore: v, Icona, tono, nota, stato }) => (
-              <button
-                type="button"
-                key={titolo}
-                className={`kpi kpi-${tono} ${stato && filtroStato === stato ? 'kpi-attivo' : ''}`}
-                // Cliccare un indicatore filtra le stazioni sotto (cliccarlo di nuovo toglie il filtro)
-                onClick={() => setFiltroStato(stato && filtroStato !== stato ? stato : '')}
-                title={stato ? 'Filtra le stazioni' : 'Mostra tutte'}
-              >
-                <span className="kpi-icona"><Icona dimensione={20} /></span>
-                <span className="kpi-titolo">{titolo}</span>
-                <strong className="kpi-valore">{v}</strong>
-                {/* Barretta: quanta parte del totale rappresenta questo numero */}
-                <span className="kpi-barra">
-                  <span style={{ width: `${totale ? (stato ? (v / totale) * 100 : 100) : 0}%` }} />
-                </span>
-                <span className="kpi-nota">
-                  {/* ?? = se c'è una nota scrivi quella, altrimenti la percentuale */}
-                  {nota ?? `${totale ? Math.round((v / totale) * 100) : 0}% del totale`}
-                </span>
-              </button>
-            ))}
-          </section>
-
-          {/* ===== TRE PANNELLI: salute, avvisi, condizioni medie ===== */}
-          <section className="home-riga">
-            <div className="pannello">
+          {/* ===== RICHIEDONO ATTENZIONE: compare solo se c'è qualcosa da guardare ===== */}
+          {daGuardare.length > 0 && (
+            <section className="pannello home-attenzione">
               <div className="pannello-testa">
-                <div>
-                  <h2><span className="icona-tondo"><IconaPanoramica dimensione={18} /></span>Salute della rete</h2>
-                </div>
+                <h2><span className="icona-tondo"><IconaAllarme dimensione={18} /></span>Richiedono attenzione</h2>
+                <span className="conta">{daGuardare.length}</span>
               </div>
-              <div className="salute">
-                <Anello conteggi={conteggi} totale={totale} />
-                <ul className="legenda">
-                  {Object.keys(coloriStato).map((s) => (
-                    <li key={s}>
-                      <span className="legenda-punto" style={{ background: coloriStato[s] }} />
-                      {etichette[s]}
-                      <strong>{conteggi[s]}</strong>
+              <ul className="lista-avvisi">
+                {daGuardare.map((c) => {
+                  const s = statoDi(c)
+                  return (
+                    <li key={c.idStazione}>
+                      {/* Tutta la riga è un link alla stazione: un clic e ci sei */}
+                      <Link to={`/stazione/${c.idStazione}`} className={`avviso-riga avviso-riga-${s}`}>
+                        <span className="avviso-riga-segno" />
+                        <span className="avviso-riga-testo">
+                          <strong>{c.nome}</strong>
+                          <span>{c.offline ? testoOffline(c.ultimoContatto) : (c.causaStato ?? etichette[s])}</span>
+                        </span>
+                        <IconaFreccia dimensione={16} />
+                      </Link>
                     </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
 
-            <div className="pannello">
-              <div className="pannello-testa">
-                <div>
-                  <h2><span className="icona-tondo"><IconaAllarme dimensione={18} /></span>Richiedono attenzione</h2>
-                </div>
-                {daGuardare.length > 0 && <span className="conta">{daGuardare.length}</span>}
-              </div>
-              {daGuardare.length === 0 ? (
-                <div className="tutto-ok">
-                  <IconaOk dimensione={30} />
-                  <strong>Nessun problema rilevato</strong>
-                  {/* Se qualche stazione non ha ancora dati non possiamo dire che "tutti" i parametri vanno bene */}
-                  <span>{conteggi.sconosciuto > 0
-                    ? 'Alcune stazioni non hanno ancora dati da controllare.'
-                    : 'Tutti i parametri rientrano nelle soglie delle colture.'}</span>
-                </div>
-              ) : (
-                <ul className="lista-avvisi">
-                  {/* Al massimo 4 avvisi, i più gravi: il pannello resta corto */}
-                  {daGuardare.slice(0, 4).map((c) => {
-                    const s = statoDi(c)
-                    return (
-                      <li key={c.idStazione}>
-                        <Link to={`/stazione/${c.idStazione}`} className={`avviso-riga avviso-riga-${s}`}>
-                          <span className="avviso-riga-segno" />
-                          <span className="avviso-riga-testo">
-                            <strong>{c.nome}</strong>
-                            <span>{c.offline ? testoOffline(c.ultimoContatto) : (c.causaStato ?? etichette[s])}</span>
-                          </span>
-                          <IconaFreccia dimensione={16} />
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-
-            <div className="pannello">
-              <div className="pannello-testa">
-                <div>
-                  <h2><span className="icona-tondo azzurro"><IconaGoccia dimensione={18} /></span>Condizioni medie</h2>
-                  <p>Ultime misure di {medie.campioni} stazion{medie.campioni === 1 ? 'e' : 'i'} attive</p>
-                </div>
-              </div>
-              {/* Ogni barretta riempie una percentuale della sua scala: umidità 0–100, temperatura da -5 a 45 °C, pH 0–14 */}
-              <div className="medie">
-                <div className="media">
-                  <IconaGoccia dimensione={18} />
-                  <span>Umidità suolo</span>
-                  <strong>{valore(medie.umiditaSuolo, '%')}</strong>
-                  <span className="media-barra"><span style={{ width: `${Math.min(medie.umiditaSuolo ?? 0, 100)}%` }} /></span>
-                </div>
-                <div className="media">
-                  <IconaTermometro dimensione={18} />
-                  <span>Temp. aria</span>
-                  <strong>{valore(medie.temperaturaAria, ' °C')}</strong>
-                  <span className="media-barra caldo"><span style={{ width: `${Math.min(Math.max(((medie.temperaturaAria ?? 0) + 5) / 50 * 100, 0), 100)}%` }} /></span>
-                </div>
-                <div className="media">
-                  <IconaPh dimensione={18} />
-                  <span>pH suolo</span>
-                  <strong>{valore(medie.phSuolo, '')}</strong>
-                  <span className="media-barra ph"><span style={{ width: `${((medie.phSuolo ?? 0) / 14) * 100}%` }} /></span>
-                </div>
-                <div className="media">
-                  <IconaPioggia dimensione={18} />
-                  <span>Pioggia 24 h</span>
-                  <strong>{valore(medie.pioggia, ' mm')}</strong>
-                  <span className="media-nota">{medie.piove ? `Sta piovendo su ${medie.piove}` : 'Nessuna pioggia in corso'}</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* ===== STAZIONI ===== */}
+          {/* ===== LE TUE STAZIONI ===== */}
           <section className="pannello home-stazioni">
             <div className="pannello-testa">
               <div>
@@ -412,7 +295,29 @@ function Home({ utente }) {
               </div>
             </div>
 
-            {/* Casella di ricerca e tre tendine: a ogni cambio si aggiorna lo stato e l'elenco sotto si rifà da solo */}
+            {/* Bottoni-filtro per stato, con il numero dentro: sostituiscono i vecchi riquadri in alto.
+                Stanno SOPRA le carte, così cliccandoli si vede subito il risultato.
+                "Senza dati" compare solo se c'è almeno una stazione senza dati.
+                aria-pressed = dice ai lettori di schermo se il bottone è "acceso". */}
+            <div className="stati" role="group" aria-label="Filtra per stato">
+              {filtriStato
+                .filter(([s]) => s !== 'sconosciuto' || conteggi.sconosciuto > 0)
+                .map(([s, testo]) => (
+                  <button
+                    type="button"
+                    key={s || 'tutte'}
+                    className={`stato-filtro stato-${s || 'tutte'} ${filtroStato === s ? 'scelto' : ''}`}
+                    aria-pressed={filtroStato === s}
+                    onClick={() => setFiltroStato(s)}
+                  >
+                    {s && <span className="stato-punto" />}
+                    {testo}
+                    <strong>{s ? conteggi[s] : totale}</strong>
+                  </button>
+                ))}
+            </div>
+
+            {/* Ricerca e tendine (campo, coltura) */}
             <div className="filtri">
               <label className="filtro-cerca">
                 <IconaCerca dimensione={18} />
@@ -432,17 +337,12 @@ function Home({ utente }) {
                 <option value="">Tutte le colture</option>
                 {colture.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
-              <select value={filtroStato} onChange={(e) => setFiltroStato(e.target.value)} aria-label="Stato">
-                <option value="">Tutti gli stati</option>
-                {/* Le stesse etichette scritte sulle carte (verde → "In salute", ...) */}
-                {Object.entries(etichette).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-              </select>
               {filtriAttivi && (
                 <button type="button" className="bottone-fantasma" onClick={azzeraFiltri}>Azzera</button>
               )}
             </div>
 
-            {/* Tre casi: nessun risultato, vista a griglia (carte), vista a elenco (tabella) */}
+            {/* Le carte (o la tabella), oppure "nessun risultato" se i filtri escludono tutto */}
             {carteFiltrate.length === 0 ? (
               <div className="vuoto">
                 <span className="icona-grande"><IconaCerca dimensione={30} /></span>

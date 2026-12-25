@@ -26,10 +26,7 @@
 .barra-alta-sezione strong {
   color: var(--testo);
   font-weight: 700;
-}
-
-.separatore {
-  color: var(--linea-forte);
+  font-size: 1rem;   /* ora è l'unica scritta: un po' più grande, come un titolo */
 }
 
 .barra-alta-destra {

@@ -7,7 +7,11 @@
   position: sticky;
   top: 0;
   z-index: 1200;
+  /* 100vh = "alto quanto lo schermo", ma su iPad/iPhone Safari ci conta anche lo spazio sotto le sue barre:
+     il fondo del menu (con "Esci") finiva nascosto. 100dvh (d = dinamico) è l'altezza DAVVERO visibile.
+     La prima riga resta per i browser vecchi che non conoscono dvh: leggono 100vh e ignorano la seconda. */
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;

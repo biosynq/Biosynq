@@ -28,10 +28,12 @@ export function testoOffline(ultimoContatto) {
   // new Date(...) legge l'orario del JSON (in UTC, es. "2026-11-25T15:00:17Z").
   // Sottraendo due date si ottengono i millisecondi passati; 3.600.000 ms = 1 ora.
   const ore = Math.floor((Date.now() - new Date(ultimoContatto)) / 3600000)
+  // Singolare con 1: "da 1 ora", "da 1 giorno" (non "da 1 ore", "da 1 giorni")
   if (ore < 24) {
-    return `Nessun segnale da ${ore} ore`
+    return `Nessun segnale da ${ore} ${ore === 1 ? 'ora' : 'ore'}`
   }
-  return `Nessun segnale da ${Math.floor(ore / 24)} giorni`
+  const giorni = Math.floor(ore / 24)
+  return `Nessun segnale da ${giorni} ${giorni === 1 ? 'giorno' : 'giorni'}`
 }
 
 // Orario del JSON (in UTC) scritto in ora italiana, es. "26 nov, 10:30".
