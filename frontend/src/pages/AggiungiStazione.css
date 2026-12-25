@@ -306,3 +306,8 @@
   gap: 10px;
   margin-top: 8px;
 }
+
+/* "Non hai ancora una stazione? Contatta il team vendite", sopra i passi */
+.aggiungi-acquista {
+  margin: 0 0 18px;
+}

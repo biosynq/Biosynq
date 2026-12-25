@@ -251,6 +251,7 @@ function Home({ utente }) {
           <h3>Nessuna stazione attiva</h3>
           <p>Le stazioni misurano suolo, aria e pioggia e inviano i dati alla piattaforma ogni ora.</p>
           <button onClick={() => vaiA('/aggiungi-stazione')}><IconaPiu dimensione={18} /> Collega la prima stazione</button>
+          <p>Non hai ancora una stazione? <Link to="/contatta?tipo=stazione">Contatta il team vendite</Link></p>
         </div>
       ) : (
         <>

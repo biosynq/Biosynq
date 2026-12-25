@@ -15,6 +15,8 @@ function sezioneDi(percorso) {
   if (percorso.startsWith('/mappa')) return 'Mappa'
   if (percorso.startsWith('/campi')) return 'Campi'
   if (percorso.startsWith('/profilo')) return 'Profilo'
+  if (percorso.startsWith('/piani')) return 'Piani e acquisti'
+  if (percorso.startsWith('/contatta')) return 'Team vendite'
   if (percorso.startsWith('/aggiungi-stazione')) return 'Aggiungi stazione'
   if (percorso.endsWith('/modifica')) return 'Modifica stazione'
   if (percorso.endsWith('/attiva')) return 'Attiva stazione'

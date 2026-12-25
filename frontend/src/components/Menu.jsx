@@ -6,7 +6,7 @@ import { logout } from '../api.js'
 import { iniziali } from '../logica/testi.js'
 import Logo from './Logo.jsx'
 import {
-  IconaPanoramica, IconaMappa, IconaCampi, IconaProfilo, IconaPiu, IconaEsci, IconaChiudi,
+  IconaPanoramica, IconaMappa, IconaCampi, IconaProfilo, IconaPiu, IconaEsci, IconaChiudi, IconaStella,
 } from './Icone.jsx'
 import './Menu.css'
 
@@ -30,7 +30,10 @@ const gruppi = [
   },
   {
     titolo: 'Account',
-    voci: [{ a: '/profilo', testo: 'Profilo', Icona: IconaProfilo }],
+    voci: [
+      { a: '/profilo', testo: 'Profilo', Icona: IconaProfilo },
+      { a: '/piani', testo: 'Piani e acquisti', Icona: IconaStella },
+    ],
   },
 ]
 

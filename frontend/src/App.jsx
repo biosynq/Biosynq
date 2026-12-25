@@ -26,6 +26,8 @@ import NonTrovata from './pages/NonTrovata.jsx'
 import Conferma from './pages/Conferma.jsx'
 import PasswordDimenticata from './pages/PasswordDimenticata.jsx'
 import NuovaPassword from './pages/NuovaPassword.jsx'
+import PianiAcquisti from './pages/PianiAcquisti.jsx'
+import ContattaVendite from './pages/ContattaVendite.jsx'
 
 // Componente "di servizio" montato su /login quando l'utente RISULTA entrato.
 // Ci si arriva in due casi:
@@ -145,6 +147,9 @@ function App() {
                 <Route path="/profilo" element={<Profilo utente={utente} setUtente={setUtente} />} />
                 <Route path="/campi" element={<Campi />} />
                 <Route path="/mappa" element={<Mappa />} />
+                {/* Piani Free/Pro e acquisto di una stazione; per ora si passa dal team vendite (/contatta?tipo=...) */}
+                <Route path="/piani" element={<PianiAcquisti utente={utente} />} />
+                <Route path="/contatta" element={<ContattaVendite utente={utente} />} />
                 {/* Una pagina che riceve 401 (sessione scaduta) manda a /login: qui dimentichiamo
                     l'utente, così App mostra il vero modulo di accesso invece di un giro infinito */}
                 <Route path="/login" element={<Dimentica setUtente={setUtente} />} />

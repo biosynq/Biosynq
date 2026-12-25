@@ -2,7 +2,7 @@
 // NON chiede il profilo al backend: lo ha già App (GET /api/v1/auth/me all'apertura del sito)
 // e ce lo passa come prop. L'unica richiesta parte da "Genera una nuova chiave".
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { rigeneraChiave } from '../api.js'
 import { iniziali } from '../logica/testi.js'
 import { IconaChiave, IconaCopia, IconaOk, IconaProfilo, IconaScudo, IconaCalendario, IconaAllarme, IconaFoglia, IconaStazione, IconaCampi, IconaAi } from '../components/Icone.jsx'
@@ -159,6 +159,15 @@ function Profilo({ utente, setUtente }) {
                   ? 'Gratuito'
                   : `${Number(utente.piano.costo).toLocaleString('it-IT', { minimumFractionDigits: 2 })} € al mese`}
               </strong>
+            </div>
+
+            {/* Verso la pagina dei piani: chi è Free vede anche "Passa al piano Pro" (porta al team vendite).
+                Lo stile di .piano-bottone sta in PianiAcquisti.css (il CSS importato da una pagina vale in tutto il sito). */}
+            <div className="piano-azioni">
+              {Number(utente.piano.costo) === 0 && (
+                <Link to="/contatta?tipo=pro" className="piano-bottone">Passa al piano Pro</Link>
+              )}
+              <Link to="/piani">Confronta i piani</Link>
             </div>
           </section>
         )}

@@ -123,3 +123,8 @@
   background: var(--gradiente-marchio);
   border-radius: 999px;
 }
+
+/* Avviso "il grafico a 30 giorni è incluso nel piano Pro", dopo un tocco sul bottone bloccato */
+.grafico-avviso-pro {
+  margin: 0 0 12px;
+}

@@ -2,7 +2,7 @@
 // In alto due file di bottoni: le SCHEDE (quale grafico) e i PERIODI (24 ore / 7 giorni / 30 giorni).
 // Il componente chiede i dati da solo: la pagina gli passa l'id della stazione e le sue colture (per le soglie).
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import {
   ResponsiveContainer, ComposedChart, ReferenceArea, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ReferenceLine, Area,
@@ -88,6 +88,8 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
   const [periodo, setPeriodo] = useState('24h')   // quale bottone del periodo è scelto
   const [scheda, setScheda] = useState(0)         // quale grafico: posizione nell'array "grafici"
   const vaiA = useNavigate()
+  // true = l'utente ha toccato un periodo non incluso nel piano: sotto i bottoni compare l'avviso con il link ai piani
+  const [avvisoPro, setAvvisoPro] = useState(false)
 
   // Chiede i punti al backend. Tra le dipendenze c'è "periodo":
   // quando l'utente clicca "7 giorni", setPeriodo cambia periodo → React riesegue questa funzione.
@@ -125,10 +127,14 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
     if (valore === periodo) {
       return
     }
-    // Periodo non incluso nel piano (bottone "bloccato"): il clic non fa niente
+    // Periodo non incluso nel piano (bottone "bloccato"): niente richiesta, ma compare l'avviso.
+    // Prima il clic non faceva niente e la spiegazione si vedeva solo col mouse sopra (title):
+    // su iPad e telefono il mouse non c'è, quindi l'utente non capiva cosa succedeva.
     if (nonIncluso(valore)) {
+      setAvvisoPro(true)
       return
     }
+    setAvvisoPro(false)
     setErrore('')      // dimentica l'errore di prima, altrimenti il grafico non ricompare più
     setPunti(null)     // butta i punti vecchi: compare "Caricamento…" invece del periodo precedente
     setPeriodo(valore) // fa ripartire lo useEffect qui sopra, che chiede i dati nuovi
@@ -207,7 +213,19 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
       </div>
 
       {/* Tre casi prima del grafico: errore, caricamento (rettangolo grigio), nessun dato */}
-      {errore && <p className="messaggio-errore">{errore}</p>}
+      {/* Tocco su un periodo bloccato: spiegazione + link alla pagina dei piani */}
+      {avvisoPro && (
+        <p className="avviso avviso-azzurro grafico-avviso-pro">
+          Il grafico a 30 giorni è incluso nel piano Pro.&nbsp;<Link to="/piani">Vedi i piani</Link>
+        </p>
+      )}
+      {errore && (
+        <p className="messaggio-errore">
+          {errore}
+          {/* 403 dal backend (periodo fuori dal piano): anche qui il link ai piani */}
+          {errore === FRASE_PRO && <>&nbsp;· <Link to="/piani">Vedi i piani</Link></>}
+        </p>
+      )}
       {!errore && punti === null && <div className="scheletro" style={{ height: 300 }} />}
       {!errore && punti !== null && punti.length === 0 && (
         <div className="grafico-vuoto">Nessuna misura in questo periodo.</div>

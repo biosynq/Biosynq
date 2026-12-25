@@ -1,0 +1,199 @@
+/* =====================================================================
+   PIANI E ACQUISTI + CONTATTA IL TEAM VENDITE
+   ===================================================================== */
+
+/* Le due carte dei piani affiancate; sotto i 760 px una sotto l'altra */
+.piani-griglia {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 760px) {
+  .piani-griglia { grid-template-columns: minmax(0, 1fr); }
+}
+
+.piano-carta {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Il piano dell'utente: bordo verde, così si riconosce a colpo d'occhio */
+.piano-carta.piano-attuale {
+  border-color: var(--smeraldo-600);
+  box-shadow: 0 0 0 3px var(--menta-100), var(--ombra-1);
+}
+
+.piano-carta-testa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.piano-carta-testa h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+/* La stella del Pro, nel colore del marchio */
+.piano-pro .piano-carta-testa svg {
+  color: var(--smeraldo-600);
+}
+
+.piano-tuo {
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bosco-800);
+  background: var(--menta-100);
+  border-radius: 999px;
+}
+
+.piano-carta-costo {
+  font-size: 1.15rem;
+  color: var(--testo);
+}
+
+.piano-carta ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.piano-carta li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.92rem;
+  color: var(--testo-2);
+}
+
+.piano-carta li svg {
+  flex: none;
+  color: var(--smeraldo-600);
+}
+
+/* Link con l'aspetto di un bottone (porta a un'altra pagina, quindi è un <Link> e non un <button>) */
+.piano-bottone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: auto;            /* nella carta resta in fondo, anche se le voci sono di meno */
+  padding: 11px 18px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--gradiente-marchio);
+  border-radius: 12px;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.piano-bottone:hover {
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: var(--ombra-2);
+}
+
+/* Riquadro "Acquista una stazione": icona, testo, bottone in riga (in colonna sul telefono) */
+.piano-stazione {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.piano-stazione h2,
+.contatta h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.piano-stazione p {
+  margin: 0;
+  color: var(--testo-2);
+}
+
+.piano-stazione .piano-bottone {
+  flex: none;
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .piano-stazione {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ----- Pagina "Contatta il team vendite" ----- */
+.contatta {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 720px;
+}
+
+.contatta-corpo {
+  min-width: 0;                /* l'indirizzo email lungo non allarga la pagina sul telefono */
+}
+
+.contatta ol {
+  margin: 4px 0 20px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  color: var(--testo-2);
+}
+
+.contatta ol strong {
+  color: var(--testo);
+  overflow-wrap: anywhere;     /* un'email lunghissima va a capo invece di uscire dallo schermo */
+}
+
+.contatta-indirizzo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  background: var(--superficie-2);
+}
+
+.contatta-indirizzo svg {
+  flex: none;
+  color: var(--smeraldo-600);
+}
+
+.contatta-indirizzo span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--testo-3);
+}
+
+.contatta-indirizzo strong {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+/* Un tocco seleziona tutto l'indirizzo: comodo per copiarlo */
+.selezionabile {
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+@media (max-width: 560px) {
+  .contatta {
+    flex-direction: column;
+  }
+}

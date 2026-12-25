@@ -3,7 +3,7 @@
 // Un campo è un appezzamento che contiene una o più stazioni. Serve PRIMA di "Aggiungi stazione":
 // quando si attiva una stazione si sceglie in quale campo metterla.
 import { Fragment, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { caricaCampi, creaCampo, rinominaCampo, eliminaCampo, salvaPerimetro } from '../api.js'
 import DisegnoPerimetro from '../components/DisegnoPerimetro.jsx'
 import { IconaCampi, IconaPiu, IconaMatita, IconaCestino, IconaStazione, IconaAllarme, IconaMappa, IconaChiudi } from '../components/Icone.jsx'
@@ -43,6 +43,9 @@ function FormaCampo({ perimetro }) {
     </svg>
   )
 }
+
+// Il messaggio del limite del piano: si confronta con l'avviso per mostrare accanto il link ai piani
+const FRASE_LIMITE_CAMPI = 'Il piano Free include un solo campo. Passa al piano Pro per crearne quanti vuoi.'
 
 function Campi() {
   // I campi ricevuti dal backend: null = non ancora arrivati, [] = nessun campo
@@ -87,7 +90,7 @@ function Campi() {
   function gestisciErrore(e, frase409, frase400 = 'Scrivi un nome (al massimo 50 caratteri)') {
     if (e.stato === 401) vaiA('/login')
     else if (e.stato === 409) setAvviso(frase409)
-    else if (e.stato === 403) setAvviso('Il piano Free include un solo campo. Passa al piano Pro per crearne quanti vuoi.')
+    else if (e.stato === 403) setAvviso(FRASE_LIMITE_CAMPI)
     else if (e.stato === 400) setAvviso(frase400)
     else if (e.stato === 404) setAvviso('Campo non trovato: ricarica la pagina')
     else setAvviso(e.message)
@@ -236,7 +239,12 @@ function Campi() {
 
       {!errore && campi !== null && (
         <>
-          {avviso && <p className="messaggio-errore"><IconaAllarme dimensione={18} /> {avviso}</p>}
+          {avviso && (
+            <p className="messaggio-errore">
+              <IconaAllarme dimensione={18} /> {avviso}
+              {avviso === FRASE_LIMITE_CAMPI && <>&nbsp;<Link to="/piani">Vedi i piani</Link></>}
+            </p>
+          )}
 
           <div className="campi-griglia">
             {/* Prima scheda: crea un nuovo campo */}

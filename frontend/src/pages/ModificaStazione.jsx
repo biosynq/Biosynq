@@ -11,6 +11,9 @@ import {
 } from '../components/Icone.jsx'
 import './ModificaStazione.css'
 
+// Il messaggio del limite del piano: si confronta con l'avviso per mostrare accanto il link ai piani
+const FRASE_LIMITE_STAZIONI = 'Hai già attivato tutte le stazioni incluse nel tuo piano. Passa al piano Pro per attivarne fino a 10.'
+
 function ModificaStazione({ attivazione }) {
   const { id } = useParams()
   const vaiA = useNavigate()
@@ -138,7 +141,7 @@ function ModificaStazione({ attivazione }) {
         setAvviso(attivazione ? 'La stazione è già stata attivata' : 'La stazione non è ancora stata attivata')
       } else if (e.stato === 403) {
         // 403 arriva solo dall'ATTIVAZIONE: il piano non permette altre stazioni (Free = 1, Pro = 10)
-        setAvviso('Hai già attivato tutte le stazioni incluse nel tuo piano. Passa al piano Pro per attivarne fino a 10.')
+        setAvviso(FRASE_LIMITE_STAZIONI)
       } else {
         setAvviso(e.message)
       }
@@ -270,7 +273,12 @@ function ModificaStazione({ attivazione }) {
 
         {/* Barra delle azioni: resta in fondo allo schermo mentre si scorre */}
         <div className="modifica-barra">
-          {avviso ? <p className="messaggio-errore"><IconaAllarme dimensione={18} /> {avviso}</p> : <span />}
+          {avviso ? (
+            <p className="messaggio-errore">
+              <IconaAllarme dimensione={18} /> {avviso}
+              {avviso === FRASE_LIMITE_STAZIONI && <>&nbsp;<Link to="/piani">Vedi i piani</Link></>}
+            </p>
+          ) : <span />}
           <div className="pagina-azioni">
             <button type="button" onClick={() => vaiA(indietro)} disabled={inInvio}>Annulla</button>
             <button type="submit" disabled={inInvio || campi.length === 0}>

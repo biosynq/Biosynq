@@ -2,7 +2,7 @@
 // ogni 5 secondi chiede al backend se è arrivata una stazione in attesa.
 // Quando la trova, "Configura" apre il modulo per attivarla (ModificaStazione con la prop attivazione).
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { caricaStazioni, caricaStazioniInAttesa } from '../api.js'
 import { tempoFa } from '../logica/testi.js'
 import {
@@ -138,7 +138,7 @@ function AggiungiStazione({ utente }) {
             Passa al piano Pro per attivarne fino a 10.
           </p>
           <div className="vuoto-azioni">
-            <button type="button" onClick={() => vaiA('/profilo')}>Vedi il tuo piano</button>
+            <button type="button" onClick={() => vaiA('/piani')}>Vedi i piani</button>
             <button type="submit" onClick={() => vaiA('/')}>Torna alle stazioni</button>
           </div>
         </div>
@@ -193,6 +193,11 @@ function AggiungiStazione({ utente }) {
   return (
     <>
       {intestazione}
+
+      {/* Per chi è arrivato qui senza avere ancora una stazione */}
+      <p className="avviso avviso-azzurro aggiungi-acquista">
+        Non hai ancora una stazione?&nbsp;<Link to="/contatta?tipo=stazione">Contatta il team vendite</Link>
+      </p>
 
       <div className="aggiungi-layout">
         <ol className="passi">

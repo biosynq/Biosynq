@@ -259,3 +259,18 @@ export const IconaOrologio = (p) => (
     <path d="M12 7v5l3 2" />
   </Icona>
 )
+
+// Busta: i contatti del team vendite
+export const IconaPosta = (p) => (
+  <Icona {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+    <path d="m4 7 8 6 8-6" />
+  </Icona>
+)
+
+// Stella: i piani (Free e Pro)
+export const IconaStella = (p) => (
+  <Icona {...p}>
+    <path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z" />
+  </Icona>
+)

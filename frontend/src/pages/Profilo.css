@@ -190,3 +190,16 @@
   font-size: 1.1rem;
   color: var(--bosco-800);
 }
+
+/* Sotto il piano: "Passa al piano Pro" (solo per il Free) e "Confronta i piani" */
+.piano-azioni {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.piano-azioni .piano-bottone {
+  margin-top: 0;
+}
