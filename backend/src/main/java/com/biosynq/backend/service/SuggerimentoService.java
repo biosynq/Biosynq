@@ -207,9 +207,10 @@ public class SuggerimentoService {
     private Suggerimento eseguiAnalisiAi(Stazione stazione, Misura misura, List<Coltura> colture, String tipoAnalisi) {
 
         RisultatoStato risultatoStato = statoService.statoStazione(misura, colture);
-        String jsonParametri = costruisciJsonParametri(misura, colture, risultatoStato);
+        PioggiaRecente pioggia = pioggiaRecente(stazione);   // calcolata una volta, usata nel prompt e nei dati salvati
+        String jsonParametri = costruisciJsonParametri(misura, colture, risultatoStato, pioggia);
         String systemInstruction = getSystemInstruction();
-        String promptDati = costruisciPromptDati(stazione, misura, colture, risultatoStato, tipoAnalisi);
+        String promptDati = costruisciPromptDati(stazione, misura, colture, risultatoStato, tipoAnalisi, pioggia);
 
         try {
             // 1) Tenta la chiamata all'LLM passando separatamente le regole di sistema e i dati della stazione (RNF-7).
@@ -248,18 +249,20 @@ public class SuggerimentoService {
     }
 
     // Istruzioni fisse di sistema ("system_instruction"): definiscono il ruolo di agronomo senior,
-    // lo stile tecnico privo di preamboli, l'analisi chimica (pH/EC su NPK) e i vincoli sull'uso dell'NPK stimato.
+    // lo stile tecnico privo di preamboli, l'analisi dei parametri e della pioggia e i vincoli sull'uso dell'NPK stimato.
+    // 28/12: niente riepilogo dei valori (l'utente li vede già nella pagina), pioggia e consigli presentati come indicativi (PDF §6.3).
     private String getSystemInstruction() {
         return """
                 Sei un agronomo senior specializzato in agricoltura di precisione e chimica del suolo per il sistema Biosynq.
-                Analizza i parametri ambientali e del terreno ricevuti confrontandoli con le soglie della coltura.
+                Ricevi le ultime misure di una stazione, la pioggia recente e le soglie delle colture: il tuo compito è dire all'agricoltore cosa fare.
 
                 REGOLE TASSATIVE DI STILE E CONTENUTO:
                 - Usa un linguaggio tecnico, asciutto e operativo. Vietati saluti, preamboli o frasi di circostanza.
-                - Cita sempre i valori numerici rilevati e le soglie superate.
-                - Valuta esplicitamente l'impatto del pH rilevato sull'assimilabilità dei nutrienti (N, P, K).
+                - L'utente vede già tutti i valori dei sensori nella pagina: NON riepilogarli e non ripetere le soglie. Nomina il parametro che causa il problema (es. "umidità del suolo troppo alta") e usa un numero solo quando serve a spiegare un'azione (es. "irrigare finché l'umidità non torna sopra il 15%").
+                - Valuta l'impatto dei parametri fuori norma (umidità e temperatura di suolo e aria, pH, conducibilità elettrica EC) sull'assimilabilità dei nutrienti (N, P, K) e sullo stato della pianta.
+                - Valuta l'effetto della pioggia recente: quantità e forza dicono se l'acqua è stata assorbita dal terreno o è scivolata via, se c'è rischio di dilavamento dei nutrienti, ristagno, erosione o danni meccanici a foglie, fiori e frutti. Pioggia forte (oltre 10 mm/h) o nubifragio (oltre 30 mm/h) = rischio alto. Considera cosa comporta per irrigazione, concimazione e lavori in campo (es. terreno impraticabile, concime da rimandare o da ripetere perché dilavato).
                 - IMPEGNO TASSATIVO SULL'NPK: i valori NPK (Azoto, Fosforo, Potassio) misurati dalla sonda sono puramente stimati e indicativi; NON consigliare MAI concimi o fertilizzanti basandoti solo sui valori NPK.
-                - Se è necessaria una correzione o concimazione (giustificata da pH, conducibilità elettrica EC o anomalie confermate degli altri parametri), indica il nome tecnico/specifico/commerciale del concime o ammendante (es. solfato ammonico, nitrato di calcio, chelato di ferro, zolfo elementare), la titolazione/formulazione indicativa e la modalità di intervento. Se i parametri sono ottimali, scrivi esplicitamente che non serve concimazione.
+                - Se è necessaria una correzione o concimazione (giustificata da pH, conducibilità elettrica EC, pioggia o anomalie confermate degli altri parametri), indica il nome tecnico/specifico/commerciale del concime o ammendante (es. solfato ammonico, nitrato di calcio, chelato di ferro, zolfo elementare), la titolazione/formulazione indicativa, la modalità e il momento dell'intervento. Presenta prodotti e dosi come indicativi, da verificare con un'analisi del terreno o un agronomo. Se i parametri sono ottimali, scrivi esplicitamente che non serve concimazione.
                 - Allinea rigorosamente il campo "urgenza" allo stato calcolato dal sistema (VERDE -> INFO, GIALLO -> ATTENZIONE, ROSSO -> PERICOLO).
                 - Rispetta tassativamente i limiti di lunghezza indicati nello schema JSON.
                 """;
@@ -268,7 +271,7 @@ public class SuggerimentoService {
     // Costruisce il prompt dinamico ("contents") contenente esclusivamente i valori numerici della misurazione
     // e le soglie ideali delle colture associate alla stazione (Requisito AI-3 di spiegabilità).
     private String costruisciPromptDati(Stazione stazione, Misura misura, List<Coltura> colture,
-                                        RisultatoStato risultatoStato, String tipoAnalisi) {
+                                        RisultatoStato risultatoStato, String tipoAnalisi, PioggiaRecente pioggia) {
 
         StringBuilder sb = new StringBuilder();
         sb.append("Tipo analisi: ").append(tipoAnalisi)
@@ -284,6 +287,18 @@ public class SuggerimentoService {
           .append("- Stima sonda NPK (indicativa): N=").append(misura.getAzoto()).append(" mg/kg, ")
           .append("P=").append(misura.getFosforo()).append(" mg/kg, ")
           .append("K=").append(misura.getPotassio()).append(" mg/kg\n\n");
+
+        // Pioggia recente (28/12): serve all'AI per dilavamento dei nutrienti, ristagno e danni a foglie e frutti.
+        sb.append("PIOGGIA RECENTE:\n");
+        if (pioggia.mm24h() > 0) {
+            sb.append("- Ultime 24 ore: ").append(pioggia.mm24h()).append(" mm, caduti in ")
+              .append(pioggia.ore24h()).append(pioggia.ore24h() == 1 ? " ora" : " ore")
+              .append("; ora più forte ").append(pioggia.forzaMax24h()).append(" mm/h (")
+              .append(classeForza(pioggia.forzaMax24h())).append(")\n");
+        } else {
+            sb.append("- Ultime 24 ore: nessuna pioggia\n");
+        }
+        sb.append("- Ultimi 7 giorni: ").append(pioggia.mm7g()).append(" mm\n\n");
 
         if (colture.isEmpty()) {
             sb.append("COLTURE: nessuna coltura associata.\n");
@@ -301,9 +316,66 @@ public class SuggerimentoService {
         return sb.toString();
     }
 
+    // ---------------------------------------------------------------
+    // PIOGGIA RECENTE (28/12): i dati di pioggia da passare all'AI
+    // ---------------------------------------------------------------
+
+    // mm24h = pioggia delle ultime 24 ore; ore24h = in quante misure (≈ ore) è caduta;
+    // forzaMax24h = l'ora più forte in mm/h; mm7g = pioggia degli ultimi 7 giorni (per il dilavamento).
+    private record PioggiaRecente(double mm24h, int ore24h, double forzaMax24h, double mm7g) {}
+
+    // Stessa logica del grafico della pioggia nel sito (StazioneWebService):
+    // forza di una misura = i suoi mm divisi per le ore passate dalla misura precedente.
+    private PioggiaRecente pioggiaRecente(Stazione stazione) {
+        double mmPerScatto = stazione.getMmPerScatto() != null ? stazione.getMmPerScatto().doubleValue() : 0.2794;
+        double oreIntervallo = stazione.getIntervalloMisurazioneMs() != null
+                ? stazione.getIntervalloMisurazioneMs() / 3_600_000.0 : 1.0;
+        OffsetDateTime adesso = OffsetDateTime.now();
+
+        List<Misura> ultime24h = misuraRepository
+                .findByIdStazioneAndDataRicezioneAfterOrderByDataRicezione(stazione.getIdStazione(), adesso.minusHours(24));
+        double mm24h = 0;
+        int ore24h = 0;
+        double forzaMax = 0;
+        OffsetDateTime precedente = null;
+        for (Misura m : ultime24h) {
+            double ore = oreIntervallo;
+            if (precedente != null) {
+                long minuti = Duration.between(precedente, m.getDataRicezione()).toMinutes();
+                if (minuti >= 5) {
+                    ore = minuti / 60.0;
+                }
+            }
+            precedente = m.getDataRicezione();
+            int scatti = m.getScatti() != null ? m.getScatti() : 0;
+            if (scatti > 0) {
+                double mm = scatti * mmPerScatto;
+                mm24h += mm;
+                ore24h++;
+                forzaMax = Math.max(forzaMax, mm / ore);
+            }
+        }
+        double mm7g = misuraRepository.sommaScattiDopo(stazione.getIdStazione(), adesso.minusDays(7)) * mmPerScatto;
+
+        return new PioggiaRecente(unDecimale(mm24h), ore24h, unDecimale(forzaMax), unDecimale(mm7g));
+    }
+
+    // Le stesse classi del grafico del sito (GraficoStorico.jsx): se cambiano lì, vanno cambiate anche qui.
+    private String classeForza(double mmOra) {
+        if (mmOra < 4) return "debole";
+        if (mmOra < 10) return "moderata";
+        if (mmOra < 30) return "forte";
+        return "nubifragio";
+    }
+
+    private double unDecimale(double valore) {
+        return Math.round(valore * 10) / 10.0;
+    }
+
     // Costruisce la stringa JSON da salvare nella colonna "parametri_passati" (JSONB) della tabella "suggerimenti".
     // Fotografa i valori esatti dei sensori e delle colture usati per generare questo consiglio (Requisito AI-3).
-    private String costruisciJsonParametri(Misura misura, List<Coltura> colture, RisultatoStato risultatoStato) {
+    private String costruisciJsonParametri(Misura misura, List<Coltura> colture, RisultatoStato risultatoStato,
+                                           PioggiaRecente pioggia) {
         Map<String, Object> dati = new LinkedHashMap<>();
         dati.put("statoCalcolato", risultatoStato.stato());
         dati.put("causaStato", risultatoStato.causa());
@@ -316,6 +388,10 @@ public class SuggerimentoService {
         dati.put("azoto", misura.getAzoto());
         dati.put("fosforo", misura.getFosforo());
         dati.put("potassio", misura.getPotassio());
+        // la pioggia passata all'AI: il sito la mostra tra i "dati usati" sotto il consiglio
+        dati.put("pioggia24hMm", pioggia.mm24h());
+        dati.put("pioggiaForzaMax", pioggia.forzaMax24h());
+        dati.put("pioggia7gMm", pioggia.mm7g());
 
         List<String> nomiColture = new ArrayList<>();
         for (Coltura c : colture) {

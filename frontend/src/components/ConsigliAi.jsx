@@ -22,6 +22,11 @@ const datiDaMostrare = [
   { campo: 'temperaturaSuolo', nome: 'temp. suolo', unita: ' °C' },
   { campo: 'umiditaAria', nome: 'umidità aria', unita: '%' },
   { campo: 'phSuolo', nome: 'pH', unita: '' },
+  { campo: 'ecSuolo', nome: 'EC', unita: ' µS/cm' },
+  // pioggia: passata all'AI dal 28/12, i consigli più vecchi non ce l'hanno (vedi il filtro più sotto)
+  { campo: 'pioggia24hMm', nome: 'pioggia 24 h', unita: ' mm' },
+  { campo: 'pioggiaForzaMax', nome: 'ora più forte', unita: ' mm/h' },
+  { campo: 'pioggia7gMm', nome: 'pioggia 7 giorni', unita: ' mm' },
 ]
 
 // parametriPassati arriva come TESTO che contiene un JSON: '{"umiditaSuolo":12, ...}'.
@@ -55,7 +60,8 @@ function CorpoConsiglio({ consiglio }) {
         <div className="consiglio-dati">
           <span className="consiglio-dati-titolo">Dati analizzati</span>
           <div>
-            {datiDaMostrare.map((d) => (
+            {/* filter: solo i dati che quel consiglio ha davvero (i vecchi non hanno la pioggia, niente trattini inutili) */}
+            {datiDaMostrare.filter((d) => d.campo in datiUsati).map((d) => (
               <span key={d.campo}>{d.nome} <strong>{valore(datiUsati[d.campo], d.unita)}</strong></span>
             ))}
           </div>

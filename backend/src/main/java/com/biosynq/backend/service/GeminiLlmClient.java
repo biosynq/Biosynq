@@ -106,7 +106,8 @@ public class GeminiLlmClient implements LlmClient {
         ));
         propertiesSchema.put("testo", Map.of(
                 "type", "STRING",
-                "description", "Diagnosi tecnica strutturata in esattamente 3 frasi (totale 55-75 parole): (1) analisi numerica di suolo/microclima rispetto alle soglie; (2) impatto del pH e della EC sull'assorbimento dei nutrienti (ricordando che i valori NPK della sonda sono solo stimati); (3) azione operativa ed eventuale concime/ammendante specifico con formulazione (solo se realmente necessario e MAI basandosi solo sull'NPK; se i parametri sono ottimali indicare che non serve concimazione)."
+                // 28/12: la parte (1) è brevissima e senza numeri (l'utente li vede già), la (3) è la più importante
+                "description", "Consiglio operativo in 3 parti (totale 60-90 parole): (1) BREVISSIMA, una sola frase di massimo 12 parole che nomina il problema principale, senza ripetere i valori; (2) MEDIA, una o due frasi sull'effetto dei parametri rilevanti in questo momento (umidità e temperatura del suolo e dell'aria, pH, EC, pioggia recente) sull'assorbimento dei nutrienti e sullo stato della pianta, ignorando quelli nella norma (ricordando che i valori NPK della sonda sono solo stimati); (3) LA PARTE PIÙ IMPORTANTE E PIÙ LUNGA: le azioni concrete da fare su irrigazione, concimazione, protezione di foglie e frutti e lavori in campo, con quando farle ed eventuale concime/ammendante specifico con formulazione indicativa (solo se realmente necessario e MAI basandosi solo sull'NPK; se i parametri sono ottimali indicare che non serve concimazione)."
         ));
 
         Map<String, Object> responseSchema = Map.of(
