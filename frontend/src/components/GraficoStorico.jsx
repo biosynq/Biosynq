@@ -374,7 +374,9 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
             ) : (
             <Tooltip
               labelFormatter={formatoAsse}
-              formatter={(v) => (v === null ? 'n.d.' : `${v} ${grafico.unita}`)}
+              // Le medie giornaliere (7 e 30 giorni) possono avere tante cifre, es. 45.7777777:
+              // toFixed(2) le taglia a 2 ("45.78", testo), Number() toglie gli zeri inutili ("12.00" → 12)
+              formatter={(v) => (v === null ? 'n.d.' : `${Number(v.toFixed(2))} ${grafico.unita}`)}
               contentStyle={{
                 borderRadius: 12, border: '1px solid #e2e9e5',
                 boxShadow: '0 10px 30px -10px rgba(15,31,24,0.25)', fontSize: 13,
