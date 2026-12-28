@@ -89,7 +89,8 @@ struct Aggiornamento {
 // La stazione installa solo un numero piu' alto del proprio. FW_VERSION resta quella decisa per il lancio.
 // Build 2 (24/12/2026): prima prova di aggiornamento a distanza, nessuna modifica al funzionamento.
 // Build 3 (25/12/2026): versione di CALIBRAZIONE (vedi sotto). La prossima versione normale deve essere la 4.
-#define FW_BUILD     3
+// Build 4 (28/12/2026): versione normale, con la conducibilita' (EC) corretta dopo la calibrazione.
+#define FW_BUILD     4
 #define TESTO_(x)    #x
 #define TESTO(x)     TESTO_(x)
 #define FW_COMPLETO  FW_VERSION "+" TESTO(FW_BUILD)   // es. "1.0.0+1"
@@ -116,6 +117,10 @@ struct Aggiornamento {
 // http e non https: sono numeri di prova non riservati, e senza cifratura l'invio e' molto piu' veloce.
 #define URL_CALIBRAZIONE "http://barberio.altervista.org/esp/calibrazione.php"
 #define PH_DIVISORE  10.0
+// Correzione della conducibilita' (EC): la nostra sonda segna troppo, in modo proporzionale.
+// Prove del 25/12/2026: soluzione da 1000 uS/cm -> segnava 1407; da 1950 -> 2859; acqua distillata -> 0.
+// 1000/1407 = 0.71 e 1950/2859 = 0.68: in media circa 0.69. Vale per QUESTA sonda: un'altra va calibrata di nuovo.
+#define EC_FATTORE   0.69
 #define DBG(...) do { if (DEBUG_SERIAL && Serial) { Serial.printf(__VA_ARGS__); } } while (0)
 
 const float         MM_PER_SCATTO_DEFAULT       = 0.2794;
@@ -1121,7 +1126,7 @@ DatiSuolo leggiSensoreNPK() {
 
   d.umidita       = m[0] / 10.0;
   d.temperatura   = m[1] / 10.0;
-  d.conducibilita = m[2];
+  d.conducibilita = lround(m[2] * EC_FATTORE);   // EC vera = letta x 0.69, arrotondata all'intero (es. 1407 -> 971)
   d.ph            = m[3] / PH_DIVISORE;
   d.azoto         = m[4];
   d.fosforo       = m[5];
