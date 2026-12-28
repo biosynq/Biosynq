@@ -302,6 +302,8 @@ function Stazione({ utente }) {
             </div>
             <dl>
               <div><dt>ID stazione</dt><dd>#{carta.idStazione}</dd></div>
+              {/* Versione del programma della stazione: la manda lei quando si registra (trattino se non è nota) */}
+              <div><dt>Firmware</dt><dd>{dettaglio.firmwareVersion ? `v${dettaglio.firmwareVersion}` : '—'}</dd></div>
               <div><dt>Ultimo contatto</dt><dd>{carta.ultimoContatto ? orarioItaliano(carta.ultimoContatto) : '—'}</dd></div>
               <div>
                 {/* Tre casi: nessuna misura ancora (trattino, non lo sappiamo), guasto, operativo */}

@@ -128,3 +128,99 @@
 .grafico-avviso-pro {
   margin: 0 0 12px;
 }
+
+/* Frase sotto le schede che spiega come leggere il grafico (pioggia, conducibilità) */
+.grafico-spiegazione {
+  margin: -6px 0 10px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--testo-3);
+}
+
+/* Pioggia: i tre riquadri del riepilogo (totale, giorni od ore di pioggia, ora più forte) */
+.pioggia-riepilogo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.pioggia-riepilogo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  min-width: 0;
+}
+.pioggia-riepilogo span {
+  font-size: 0.78rem;
+  color: var(--testo-3);
+}
+.pioggia-riepilogo strong {
+  font-size: 1.15rem;
+  color: #075985;
+}
+.pioggia-riepilogo small {
+  font-size: 0.75rem;
+  color: var(--testo-3);
+}
+.pioggia-nessuna {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: var(--testo-3);
+}
+
+/* Pioggia: legenda dei colori della forza */
+.pioggia-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--testo-3);
+}
+.pioggia-legenda li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pioggia-legenda b {
+  color: var(--testo);
+}
+.pioggia-pallino {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Pioggia: il riquadro che compare toccando una barra */
+.tooltip-pioggia {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 240px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e9e5;
+  background: #ffffff;
+  box-shadow: 0 10px 30px -10px rgba(15, 31, 24, 0.25);
+  font-size: 13px;
+}
+.tooltip-avviso {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 12px;
+}
+
+/* Telefono: i tre riquadri uno sotto l'altro */
+@media (max-width: 520px) {
+  .pioggia-riepilogo {
+    grid-template-columns: 1fr;
+  }
+}

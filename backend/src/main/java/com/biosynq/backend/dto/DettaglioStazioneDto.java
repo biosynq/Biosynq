@@ -9,6 +9,7 @@ import java.util.List;
 //     "colture": [ { "coltura": {...}, "stato": "VERDE", "causa": null }, ... ] }
 public record DettaglioStazioneDto(
         CartaStazioneDto carta,          // gli stessi dati della carta della Home
-        List<StatoColturaDto> colture    // le colture una per una, con soglie e colore
+        List<StatoColturaDto> colture,   // le colture una per una, con soglie e colore
+        String firmwareVersion           // versione del programma sulla stazione (scheda tecnica); null = non nota
 ) {
 }

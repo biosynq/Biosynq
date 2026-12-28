@@ -19,6 +19,12 @@ public record PuntoGraficoDto(
         Double azoto,
         Double fosforo,
         Double potassio,
-        Double pioggiaMm      // 24h: pioggia di quell'invio; 7g/30g: TOTALE del giorno (somma, non media)
+        Double pioggiaMm,     // 24h: pioggia di quell'invio; 7g/30g: TOTALE del giorno (somma, non media)
+        // Forza della pioggia in mm all'ora (mm/h), la misura usata dai servizi meteo.
+        // 24h: la pioggia di quell'invio divisa per le ore passate dall'invio precedente;
+        // 7g/30g: la forza dell'ora più piovosa del giorno (il "picco").
+        // È una MEDIA sull'intervallo: un acquazzone di 10 minuti risulta più debole di com'è stato.
+        Double pioggiaForzaMmOra,
+        Integer orePioggia    // solo 7g/30g: quante misure (≈ ore) hanno visto pioggia; 24h: null
 ) {
 }

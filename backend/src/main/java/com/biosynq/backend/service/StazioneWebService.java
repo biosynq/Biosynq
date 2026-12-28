@@ -126,7 +126,7 @@ public class StazioneWebService {
                 colture.add(new StatoColturaDto(coltura, r.stato(), r.causa()));
             }
         }
-        return new DettaglioStazioneDto(creaCarta(stazione), colture);
+        return new DettaglioStazioneDto(creaCarta(stazione), colture, stazione.getFirmwareVersion());
     }
 
     // Il contatore "ti restano N richieste" (FE-6).
@@ -323,7 +323,20 @@ public class StazioneWebService {
                 .findByIdStazioneAndDataRicezioneAfterOrderByDataRicezione(stazione.getIdStazione(), ventiquattroOreFa);
 
         List<PuntoGraficoDto> punti = new ArrayList<>();
+        OffsetDateTime precedente = null;   // orario della misura prima, per sapere in quante ore è caduta la pioggia
         for (Misura m : misure) {
+            // Ore tra questa misura e la precedente: di solito 1, meno dopo un "Misura ora".
+            // Per la prima misura (o due misure quasi insieme) si usa l'intervallo della stazione.
+            double ore = oreIntervallo(stazione);
+            if (precedente != null) {
+                long minuti = Duration.between(precedente, m.getDataRicezione()).toMinutes();
+                if (minuti >= 5) {
+                    ore = minuti / 60.0;
+                }
+            }
+            precedente = m.getDataRicezione();
+            Double mm = millimetri(stazione, m.getScatti());
+
             punti.add(new PuntoGraficoDto(
                     m.getDataRicezione(),
                     m.getTemperaturaAria(),
@@ -335,7 +348,9 @@ public class StazioneWebService {
                     decimale(m.getAzoto()),
                     decimale(m.getFosforo()),
                     decimale(m.getPotassio()),
-                    millimetri(stazione, m.getScatti())
+                    mm,
+                    forza(mm, ore),
+                    null                       // ore di pioggia: ha senso solo per un giorno intero
             ));
         }
         return punti;
@@ -363,7 +378,10 @@ public class StazioneWebService {
                     g.getAzoto(),
                     g.getFosforo(),
                     g.getPotassio(),
-                    millimetri(stazione, g.getScatti())
+                    millimetri(stazione, g.getScatti()),
+                    // picco: la misura più piovosa del giorno, divisa per la durata normale di un intervallo
+                    forza(millimetri(stazione, g.getScattiMax()), oreIntervallo(stazione)),
+                    g.getMisureConPioggia().intValue()
             ));
         }
         // NB: un giorno senza nessuna misura (stazione spenta) semplicemente non c'è nella lista.
@@ -461,6 +479,17 @@ public class StazioneWebService {
                 .multiply(BigDecimal.valueOf(scatti))
                 .setScale(2, RoundingMode.HALF_UP)
                 .doubleValue();
+    }
+
+    // Durata normale di un intervallo di misura, in ore (default 3 600 000 ms = 1 ora).
+    private double oreIntervallo(Stazione stazione) {
+        return stazione.getIntervalloMisurazioneMs() / 3_600_000.0;
+    }
+
+    // Forza della pioggia in mm all'ora: millimetri caduti diviso le ore in cui sono caduti.
+    // Arrotondata a 1 decimale (es. 2.5 mm in 0.5 ore → 5.0 mm/h).
+    private Double forza(Double mm, double ore) {
+        return BigDecimal.valueOf(mm / ore).setScale(1, RoundingMode.HALF_UP).doubleValue();
     }
 
     // Integer → Double, lasciando null se il sensore era guasto (null.doubleValue() darebbe NullPointerException).

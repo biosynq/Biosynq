@@ -74,7 +74,11 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
             "       CAST(AVG(azoto) AS double precision)      AS \"azoto\", " +
             "       CAST(AVG(fosforo) AS double precision)    AS \"fosforo\", " +
             "       CAST(AVG(potassio) AS double precision)   AS \"potassio\", " +
-            "       SUM(scatti)                               AS \"scatti\" " +
+            "       SUM(scatti)                               AS \"scatti\", " +
+            // Forza della pioggia: la misura più piovosa del giorno (di solito = l'ora più piovosa)
+            // e quante misure hanno visto pioggia (di solito = quante ore ha piovuto).
+            "       CAST(MAX(scatti) AS bigint)               AS \"scattiMax\", " +
+            "       COUNT(*) FILTER (WHERE scatti > 0)        AS \"misureConPioggia\" " +
             "FROM misure " +
             "WHERE id_stazione = :idStazione AND data_ricezione >= :da " +
             "GROUP BY 1 " +            // 1 = la prima colonna della SELECT, cioè il giorno
@@ -96,5 +100,7 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
         Double getFosforo();
         Double getPotassio();
         Long getScatti();         // SUM di interi in PostgreSQL = bigint = Long in Java
+        Long getScattiMax();      // la misura con più scatti del giorno
+        Long getMisureConPioggia(); // COUNT in PostgreSQL = bigint
     }
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   ResponsiveContainer, ComposedChart, ReferenceArea, Bar, XAxis, YAxis,
-  CartesianGrid, Tooltip, Legend, ReferenceLine, Area,
+  CartesianGrid, Tooltip, Legend, ReferenceLine, Area, Cell, LabelList,
 } from 'recharts'
 import { IconaCalendario } from './Icone.jsx'
 import { caricaMisure } from '../api.js'
@@ -16,6 +16,8 @@ import './GraficoStorico.css'
 // ELENCO DEI GRAFICI: uno per scheda. Aggiungere un grafico = aggiungere un oggetto qui.
 //   serie  = le linee (o barre) da disegnare: "campo" è il nome del campo nel JSON del backend
 //   soglie = (facoltativo) come leggere min e max dalla coltura → fascia verde della zona ideale
+//   spiegazione = (facoltativo) frase sotto le schede che dice come leggere il grafico;
+//                 è una funzione del periodo, perché per la pioggia cambia tra 24 ore e giorni
 const grafici = [
   {
     titolo: 'Umidità suolo', unita: '%',
@@ -33,6 +35,10 @@ const grafici = [
   {
     titolo: 'Pioggia', unita: 'mm',
     serie: [{ campo: 'pioggiaMm', nome: 'Pioggia', colore: '#0ea5e9', barre: true }],
+    // 1 mm = 1 litro d'acqua caduto su ogni metro quadro: il paragone aiuta chi non è del mestiere
+    spiegazione: (periodo) => periodo === '24h'
+      ? "Ogni barra è la pioggia caduta in un'ora; il colore dice con che forza è caduta. 1 mm = 1 litro d'acqua per metro quadro."
+      : "Ogni barra è la pioggia totale del giorno; il colore dice la forza dell'ora più piovosa. 1 mm = 1 litro d'acqua per metro quadro.",
   },
   {
     titolo: 'Umidità aria', unita: '%',
@@ -44,6 +50,13 @@ const grafici = [
     soglie: (c) => [c.phMin, c.phMax],
   },
   {
+    // Conducibilità elettrica del suolo (EC): niente soglie, le colture non ne hanno una nel database
+    titolo: 'Conducibilità', unita: 'µS/cm',
+    serie: [{ campo: 'ecSuolo', nome: 'Conducibilità', colore: '#7c3aed' }],
+    spiegazione: () => 'Indica quanti sali (compresi i concimi) sono sciolti nel terreno. '
+      + 'Sale quando il terreno è bagnato e scende quando è secco: conta più l\'andamento del singolo numero.',
+  },
+  {
     // valori indicativi: la sonda li stima dalla conducibilità, non li misura davvero
     titolo: 'Nutrienti (indicativi)', unita: 'mg/kg',
     serie: [
@@ -53,6 +66,73 @@ const grafici = [
     ],
   },
 ]
+
+// FORZA DELLA PIOGGIA in mm all'ora (il backend la manda in "pioggiaForzaMmOra").
+// Classi indicative, come nei bollettini meteo: dalla più debole alla più forte.
+// "avviso" = la frase da mostrare quando la pioggia può fare danni.
+const classiForza = [
+  { nome: 'Debole', fino: 4, colore: '#7dd3fc', testo: 'sotto 4 mm/h' },
+  { nome: 'Moderata', fino: 10, colore: '#0284c7', testo: '4–10 mm/h' },
+  { nome: 'Forte', fino: 30, colore: '#ea580c', testo: '10–30 mm/h',
+    avviso: 'Possibile dilavamento dei nutrienti e danni alle foglie tenere' },
+  { nome: 'Nubifragio', fino: Infinity, colore: '#dc2626', testo: 'oltre 30 mm/h',
+    avviso: 'Possibile dilavamento dei nutrienti e danni alle foglie tenere' },
+]
+
+// La classe di una forza: la prima il cui limite "fino" non è ancora raggiunto.
+// find = scorre l'array e restituisce il primo elemento per cui la condizione è vera.
+function classeForza(mmOra) {
+  return classiForza.find((c) => mmOra < c.fino)
+}
+
+// Un numero con la virgola italiana e al massimo 1 decimale: 4.25 → "4,3"
+function num(valore) {
+  return valore.toLocaleString('it-IT', { maximumFractionDigits: 1 })
+}
+
+// Il riquadro che compare toccando una barra della pioggia.
+// Recharts gli passa: active (se il mouse è sopra), payload (i dati della barra), label (l'orario).
+function TooltipPioggia({ active, payload, label, formatoAsse, giornaliero }) {
+  if (!active || !payload || payload.length === 0) {
+    return null
+  }
+  const p = payload[0].payload       // il punto intero, con tutti i campi
+  const classe = p.pioggiaMm > 0 ? classeForza(p.pioggiaForzaMmOra) : null
+  return (
+    <div className="tooltip-pioggia">
+      <strong>{formatoAsse(label)}</strong>
+      {p.pioggiaMm > 0 ? (
+        <>
+          <span>Caduti: <b>{num(p.pioggiaMm)} mm</b></span>
+          {giornaliero && <span>Pioggia per: <b>{p.orePioggia} {p.orePioggia === 1 ? 'ora' : 'ore'}</b></span>}
+          <span>
+            {giornaliero ? 'Ora più forte: ' : 'Forza: '}
+            <b>{num(p.pioggiaForzaMmOra)} mm/h</b>
+            {' · '}<b style={{ color: classe.colore }}>{classe.nome}</b>
+          </span>
+          {classe.avviso && <span className="tooltip-avviso">{classe.avviso}</span>}
+        </>
+      ) : (
+        <span>Nessuna pioggia</span>
+      )}
+    </div>
+  )
+}
+
+// Il segnale "!" sopra le barre di pioggia forte, per attirare l'occhio.
+// LabelList lo chiama per ogni barra: x, y, width = posizione della barra; value = la sua forza.
+function SegnaleForte({ x, y, width, value }) {
+  if (value === null || value === undefined || value < classiForza[1].fino) {
+    return null
+  }
+  const centro = x + width / 2
+  return (
+    <g>
+      <circle cx={centro} cy={y - 11} r={8} fill={classeForza(value).colore} />
+      <text x={centro} y={y - 7} textAnchor="middle" fill="#ffffff" fontSize={11} fontWeight={700}>!</text>
+    </g>
+  )
+}
 
 // I tre periodi: il valore da mandare al backend → il testo del bottone
 const periodi = { '24h': '24 ore', '7g': '7 giorni', '30g': '30 giorni' }
@@ -160,6 +240,15 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
   const aBarre = grafico.serie.some((s) => s.barre)
   const limitiAsse = aBarre ? [0, (massimo) => Math.max(1, Math.ceil(massimo))] : ['auto', 'auto']
 
+  // Solo per la pioggia: i tre numeri del riepilogo sopra il grafico.
+  //   totale  = somma di tutte le barre (reduce scorre i punti e accumula, partendo da 0);
+  //   conPioggia = quante barre non sono vuote (giorni per 7/30 giorni, ore per le 24 ore);
+  //   picco   = il punto con la forza più alta (reduce tiene il maggiore man mano).
+  const giornaliero = periodo !== '24h'
+  const piovosi = aBarre && punti ? punti.filter((p) => p.pioggiaMm > 0) : []
+  const totale = piovosi.reduce((somma, p) => somma + p.pioggiaMm, 0)
+  const picco = piovosi.reduce((max, p) => (max === null || p.pioggiaForzaMmOra > max.pioggiaForzaMmOra ? p : max), null)
+
   return (
     <section className="pannello grafico-storico">
       <div className="pannello-testa grafico-testa">
@@ -212,6 +301,31 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
         ))}
       </div>
 
+      {/* Come leggere il grafico (solo per i grafici che hanno una spiegazione) */}
+      {grafico.spiegazione && <p className="grafico-spiegazione">{grafico.spiegazione(periodo)}</p>}
+
+      {/* Pioggia: tre riquadri con il riepilogo del periodo, così non serve leggere le barre a occhio */}
+      {aBarre && !errore && punti !== null && punti.length > 0 && (
+        totale > 0 ? (
+          <div className="pioggia-riepilogo">
+            <div><span>Totale nel periodo</span><strong>{num(totale)} mm</strong></div>
+            <div>
+              <span>{giornaliero ? 'Giorni di pioggia' : 'Ore di pioggia'}</span>
+              <strong>{piovosi.length}</strong>
+            </div>
+            <div>
+              <span>Ora più forte</span>
+              <strong style={{ color: classeForza(picco.pioggiaForzaMmOra).colore }}>
+                {num(picco.pioggiaForzaMmOra)} mm/h
+              </strong>
+              <small>{classeForza(picco.pioggiaForzaMmOra).nome} · {formatoAsse(picco.orario)}</small>
+            </div>
+          </div>
+        ) : (
+          <p className="pioggia-nessuna">Nessuna pioggia in questo periodo.</p>
+        )
+      )}
+
       {/* Tre casi prima del grafico: errore, caricamento (rettangolo grigio), nessun dato */}
       {/* Tocco su un periodo bloccato: spiegazione + link alla pagina dei piani */}
       {avvisoPro && (
@@ -233,7 +347,8 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
 
       {!errore && punti !== null && punti.length > 0 && (
         <ResponsiveContainer width="100%" height={300}>
-          <ComposedChart data={punti} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+          {/* top più alto per la pioggia: sopra la barra più alta deve starci il segnale "!" */}
+          <ComposedChart data={punti} margin={{ top: aBarre ? 24 : 10, right: 8, left: 0, bottom: 0 }}>
             {/* Gradienti per riempire le aree sotto le linee: dal colore pieno al trasparente */}
             <defs>
               {grafico.serie.map((s) => (
@@ -252,6 +367,11 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
             <YAxis domain={limitiAsse} allowDecimals={!aBarre}
                    unit={grafico.unita ? ` ${grafico.unita}` : ''} width={72}
                    axisLine={false} tickLine={false} tick={{ fill: '#83948c', fontSize: 12 }} />
+            {/* Pioggia: riquadro su misura (forza, ore, avviso); gli altri grafici: quello normale di Recharts */}
+            {aBarre ? (
+              <Tooltip content={<TooltipPioggia formatoAsse={formatoAsse} giornaliero={giornaliero} />}
+                       cursor={{ fill: '#e0f2fe', opacity: 0.6 }} />
+            ) : (
             <Tooltip
               labelFormatter={formatoAsse}
               formatter={(v) => (v === null ? 'n.d.' : `${v} ${grafico.unita}`)}
@@ -261,6 +381,7 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
               }}
               cursor={{ stroke: '#a7f3d0', strokeWidth: 2 }}
             />
+            )}
             {/* La legenda (i nomi colorati) serve solo se ci sono più linee */}
             {grafico.serie.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 8 }} />}
 
@@ -288,7 +409,14 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
                 senza, una misura isolata tra due buchi non si vedrebbe */}
             {grafico.serie.map((s) =>
               s.barre ? (
-                <Bar key={s.campo} dataKey={s.campo} name={s.nome} fill={s.colore} radius={[6, 6, 0, 0]} maxBarSize={28} />
+                // Pioggia: ogni barra (Cell) ha il colore della sua forza; sopra quelle forti il segnale "!"
+                <Bar key={s.campo} dataKey={s.campo} name={s.nome} fill={s.colore} radius={[6, 6, 0, 0]} maxBarSize={28}>
+                  {punti.map((p) => (
+                    <Cell key={p.orario}
+                          fill={p.pioggiaMm > 0 ? classeForza(p.pioggiaForzaMmOra).colore : s.colore} />
+                  ))}
+                  <LabelList dataKey="pioggiaForzaMmOra" content={<SegnaleForte />} />
+                </Bar>
               ) : (
                 <Area key={s.campo} type="monotone" dataKey={s.campo} name={s.nome}
                       stroke={s.colore} strokeWidth={2.5} fill={`url(#sfumatura-${s.campo})`}
@@ -298,6 +426,18 @@ function GraficoStorico({ idStazione, nomeStazione, colture, giorniStorico, ulti
             )}
           </ComposedChart>
         </ResponsiveContainer>
+      )}
+
+      {/* Pioggia: legenda dei colori della forza, sotto il grafico */}
+      {aBarre && !errore && totale > 0 && (
+        <ul className="pioggia-legenda">
+          {classiForza.map((c) => (
+            <li key={c.nome}>
+              <span className="pioggia-pallino" style={{ background: c.colore }} />
+              <b>{c.nome}</b> {c.testo}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

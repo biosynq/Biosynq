@@ -46,7 +46,9 @@ public class StatoService {
     // ---------------------------------------------------------------
     // 2) LIVELLO COLTURA: il parametro peggiore per UNA coltura
     // ---------------------------------------------------------------
-    // L'NPK non conta (è solo stimato dalla sonda). Il gelo sì.
+    // Contano: gelo, umidità del suolo, temperatura dell'aria.
+    // Non contano l'NPK (è solo stimato dalla sonda) e il pH (tolto il 28/12).
+    // Il pH resta visibile nella pagina della stazione e viene comunque passato all'AI.
     public RisultatoStato statoColtura(Misura misura, Coltura coltura) {
 
         List<RisultatoStato> risultati = new ArrayList<>();
@@ -63,8 +65,6 @@ public class StatoService {
 
         risultati.add(controllaParametro("umidità del suolo", misura.getUmiditaSuolo(),
                 coltura.getUmidSuoloMin(), coltura.getUmidSuoloMax()));
-        risultati.add(controllaParametro("pH del suolo", misura.getPhSuolo(),
-                coltura.getPhMin(), coltura.getPhMax()));
         risultati.add(controllaParametro("temperatura dell'aria", misura.getTemperaturaAria(),
                 coltura.getTempAriaMin(), coltura.getTempAriaMax()));
 
