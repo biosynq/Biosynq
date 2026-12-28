@@ -2,12 +2,19 @@ package com.biosynq.backend.dto;
 
 import com.biosynq.backend.entity.Coltura;
 
-// UNA coltura della stazione, vista nel dettaglio: le sue soglie + il suo colore calcolato sull'ultima misura.
-// Serve per mostrare "coltura per coltura" (D4) e per disegnare i tachimetri (servono min e max).
-// La Coltura si può mandare intera: contiene solo nome e soglie, niente di riservato (deciso il 19/11).
+// Una sola coltura della stazione, come si vede nella pagina della stazione:
+// le sue soglie e il colore che le viene dall'ultima misura.
+// Ci serve per far vedere lo stato coltura per coltura e per disegnare i tachimetri,
+// che hanno bisogno del minimo e del massimo.
+// La Coltura la mandiamo tutta intera, tanto dentro ci sono solo il nome e le soglie
+// e non c'è niente di privato
 public record StatoColturaDto(
-        Coltura coltura,     // nome + soglie (umidSuoloMin, umidSuoloMax, phMin, ...)
-        String stato,        // VERDE / GIALLO / ROSSO / SCONOSCIUTO per QUESTA coltura
-        String causa         // es. "Mandorlo: pH del suolo sopra il massimo (8.3, ideale 6–8)"; null se verde
+        // la coltura con nome e soglie (umidSuoloMin, umidSuoloMax ecc.)
+        Coltura coltura,
+        // il colore solo di questa coltura: VERDE, GIALLO, ROSSO oppure SCONOSCIUTO
+        String stato,
+        // la frase che spiega il colore, tipo "Vite: umidità del suolo sotto il minimo".
+        // se la coltura è verde non c'è niente da spiegare e resta null
+        String causa
 ) {
 }
