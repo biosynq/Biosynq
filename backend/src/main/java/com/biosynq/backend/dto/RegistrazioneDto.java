@@ -4,22 +4,26 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-// Il JSON che React manda per registrarsi:
-//   { "nomeUtente": "Mario", "email": "mario@esempio.it", "password": "segreta123" }
-// Le annotazioni sono i controlli: se uno non è rispettato Spring risponde da solo 400
-// (Bad Request) e il nostro codice non parte nemmeno (serve @Valid nel controller).
+// Quello che il sito manda quando uno si registra:
+//   { "nomeUtente": "Mario", "email": "xxx@xxx.it", "password": "xxx" }
+// Le annotazioni con la @ sono i controlli. Se uno non va bene Spring risponde da solo
+// con 400 (Bad Request, cioè "richiesta sbagliata") e il nostro codice non parte proprio.
+// Tutto questo però funziona solo se nel controller c'è @Valid
 public record RegistrazioneDto(
 
-        @NotBlank(message = "il nome è obbligatorio")             // né null né vuoto né solo spazi
+        // il nome non può essere null, vuoto o fatto solo di spazi, e al massimo 50 caratteri
+        @NotBlank(message = "il nome è obbligatorio")
         @Size(max = 50, message = "il nome può avere al massimo 50 caratteri")
         String nomeUtente,
 
+        // non vuota e con la forma di un'email (nome@dominio)
         @NotBlank(message = "l'email è obbligatoria")
-        @Email(message = "l'email non è valida")                  // deve avere la forma nome@dominio
+        @Email(message = "l'email non è valida")
         String email,
 
         @NotBlank(message = "la password è obbligatoria")
-        // Minimo 8 caratteri. Massimo 72 perché BCrypt ignora tutto ciò che viene dopo il 72° byte.
+        // almeno 8 caratteri. Il massimo è 72 perché BCrypt (quello che trasforma la password
+        // prima di salvarla) dopo il 72esimo byte non guarda più niente
         @Size(min = 8, max = 72, message = "la password deve avere tra 8 e 72 caratteri")
         String password
 ) {}

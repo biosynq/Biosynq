@@ -2,16 +2,18 @@ package com.biosynq.backend.dto;
 
 import java.util.List;
 
-// Il JSON di UN campo che mandiamo al sito:
+// Un campo, come lo mandiamo al sito. Nel JSON viene fuori così:
 //   { "idCampo": 1, "nomeCampo": "Uliveto nord", "numeroStazioni": 3,
 //     "perimetro": [ { "lat": 41.12, "lng": 16.87 }, ... ] }
-// numeroStazioni non è una colonna della tabella campi: lo contiamo nel service.
-// Serve al sito per dire "3 stazioni" e per spegnere "Elimina" quando il campo non è vuoto.
-// perimetro = gli angoli del contorno, oppure null se il campo non è ancora stato disegnato.
-// Niente id_utente (il sito non ne ha bisogno).
+// id_utente non c'è perché al sito non serve
 public record CampoDto(
         Long idCampo,
         String nomeCampo,
+        // quante stazioni ci sono nel campo. Non è una colonna della tabella campi,
+        // lo contiamo noi nel service. Il sito lo usa per scrivere "3 stazioni"
+        // e per spegnere il bottone Elimina se il campo non è vuoto
         long numeroStazioni,
+        // gli angoli del contorno disegnato sulla mappa (Punto è il record dentro PerimetroDto).
+        // null se il campo non è ancora stato disegnato
         List<PerimetroDto.Punto> perimetro
 ) {}
