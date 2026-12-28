@@ -2,8 +2,8 @@ package com.biosynq.backend.repository;
 
 import com.biosynq.backend.entity.Misura;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;   // Per scrivere a mano una query che con il solo nome del metodo non si può fare.
-import org.springframework.data.repository.query.Param; // Collega un parametro del metodo a un ":nome" dentro la query.
+import org.springframework.data.jpa.repository.Query;   // per scriverci la query a mano quando col nome del metodo non si riesce
+import org.springframework.data.repository.query.Param; // collega un parametro del metodo al :nome che c'è nella query
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -12,9 +12,10 @@ import java.util.Optional;
 // legge e scrive sulla tabella "misure" (i parametri che l'ESP misura)
 public interface MisuraRepository extends JpaRepository<Misura, Long> {
 
-    // L'ultima misura ricevuta da una stazione (per la carta della Home).
-    // SELECT * FROM misure WHERE id_stazione = ? ORDER BY data_ricezione DESC LIMIT 1
-    // Optional perché una stazione appena attivata potrebbe non aver ancora mandato misure.
+    // l'ultima misura arrivata da una stazione, ci serve per la carta della Home.
+    // findFirst prende solo la prima riga, e con OrderBy...Desc la prima è la più recente:
+    //   SELECT * FROM misure WHERE id_stazione = ? ORDER BY data_ricezione DESC LIMIT 1
+    // Optional perché una stazione appena attivata magari non ha ancora mandato niente
     Optional<Misura> findFirstByIdStazioneOrderByDataRicezioneDesc(Long idStazione);
 
     // C'è già una misura di questa stazione con esattamente quest'ora? (true / false)
@@ -27,42 +28,46 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
     // su cui si verifica che l'allerta (GIALLO o ROSSO) duri da almeno 3 letture uguali o peggiorative.
     List<Misura> findTop2ByIdStazioneAndDataRicezioneBeforeOrderByDataRicezioneDesc(Long idStazione, OffsetDateTime dataRicezione);
 
-    // Quante letture "Misura ora" ha mandato la stazione DOPO un certo istante (es. da mezzanotte).
-    // SELECT COUNT(*) FROM misure WHERE id_stazione = ? AND forzata = true AND data_ricezione > ?
-    // Serve al limite giornaliero del piano (max_letture_forzate).
+    // quante letture "Misura ora" ha mandato la stazione dopo un certo momento (di solito da mezzanotte).
+    // ForzataTrue nel nome diventa "forzata = true":
+    //   SELECT COUNT(*) FROM misure WHERE id_stazione = ? AND forzata = true AND data_ricezione > ?
+    // ci serve per il limite al giorno del piano (max_letture_forzate)
     long countByIdStazioneAndForzataTrueAndDataRicezioneAfter(Long idStazione, OffsetDateTime da);
 
-    // Somma degli scatti del pluviometro ricevuti DOPO un certo istante (es. "24 ore fa").
-    // I mm si calcolano poi nel service: scatti × mm_per_scatto della stazione.
-    // Con il nome del metodo non si può fare una SOMMA, quindi la query la scriviamo noi con @Query.
-    // Non è SQL ma JPQL: assomiglia all'SQL, però usa i nomi JAVA (classe Misura, campo idStazione)
-    // invece di quelli del database (tabella misure, colonna id_stazione); Hibernate la traduce in SQL.
-    // COALESCE(..., 0) = se non c'è nessuna misura SUM darebbe null: in quel caso restituisci 0.
+    // la somma degli scatti del pluviometro arrivati dopo un certo momento, tipo 24 ore fa.
+    // i mm poi li calcola il service, moltiplicando gli scatti per mm_per_scatto della stazione.
+    // una somma col nome del metodo non si può fare, quindi la query la scriviamo noi con @Query.
+    // occhio che non è SQL ma JPQL: è quasi uguale, solo che usa i nomi di Java (la classe Misura,
+    // il campo idStazione) e non quelli del database (tabella misure, colonna id_stazione).
+    // poi Hibernate la traduce in SQL vero.
+    // :idStazione e :da sono i "buchi" della query, li riempie @Param con i parametri del metodo.
+    // COALESCE(..., 0) serve perché se non c'è nessuna misura SUM darebbe null, così invece torna 0
     @Query("SELECT COALESCE(SUM(m.scatti), 0) FROM Misura m " +
            "WHERE m.idStazione = :idStazione AND m.dataRicezione > :da")
     long sommaScattiDopo(@Param("idStazione") Long idStazione, @Param("da") OffsetDateTime da);
 
-    // Le misure di una stazione ricevute DOPO un certo istante, dalla più vecchia alla più nuova
-    // (un grafico si legge da sinistra a destra). Serve al grafico delle 24 ore.
-    // SELECT * FROM misure WHERE id_stazione = ? AND data_ricezione > ? ORDER BY data_ricezione
+    // le misure di una stazione arrivate dopo un certo momento, per il grafico delle 24 ore.
+    // in ordine dalla più vecchia alla più nuova, perché il grafico si legge da sinistra a destra
+    //   SELECT * FROM misure WHERE id_stazione = ? AND data_ricezione > ? ORDER BY data_ricezione
     List<Misura> findByIdStazioneAndDataRicezioneAfterOrderByDataRicezione(Long idStazione, OffsetDateTime da);
 
-    // Le MEDIE GIORNALIERE di una stazione (grafici a 7 e 30 giorni, §3.9 del PDF): una riga per giorno.
+    // Le medie di ogni giorno di una stazione, per i grafici a 7 e 30 giorni (§3.9 del PDF).
+    // Esce una riga per ogni giorno.
     //
-    // Qui scriviamo SQL VERO (nativeQuery = true), non JPQL, per una ragione:
-    // il "giorno" deve essere quello ITALIANO. Gli orari sono salvati in UTC (D1), quindi una misura
-    // delle 00:30 italiane risulta delle 23:30 del giorno prima. "AT TIME ZONE 'Europe/Rome'" la riporta
-    // all'ora italiana prima di tagliarla al giorno, e JPQL questa istruzione non la conosce.
+    // Qui scriviamo SQL vero e non JPQL (è quello che vuol dire nativeQuery = true), perché il giorno
+    // deve essere quello italiano. Gli orari nel database sono in UTC, quindi una misura delle 00:30
+    // in Italia risulta delle 23:30 del giorno prima. AT TIME ZONE 'Europe/Rome' la riporta all'ora
+    // italiana prima di tagliarla al giorno, e in JPQL questa cosa non esiste.
     //
-    // Pezzi della query:
-    //  - to_char(..., 'YYYY-MM-DD')  → il giorno come testo, es. "2026-11-25";
-    //  - AVG(...)                    → media; ignora i null (un sensore guasto non abbassa la media);
-    //  - CAST(... AS double precision) → AVG di una colonna intera (EC, NPK) darebbe un tipo "numeric":
-    //                                   lo convertiamo in decimale normale, che in Java diventa Double;
-    //  - SUM(scatti)                 → la pioggia del giorno si SOMMA, non si fa la media;
-    //  - GROUP BY giorno             → raggruppa le righe dello stesso giorno (come in SQL all'università).
-    // I nomi tra virgolette ("temperaturaAria") devono essere identici ai metodi dell'interfaccia
-    // MediaGiornaliera qui sotto: senza virgolette PostgreSQL li scriverebbe tutti in minuscolo.
+    // I pezzi della query, in ordine:
+    // to_char(..., 'YYYY-MM-DD') trasforma la data in un testo tipo "2026-11-25", cioè il giorno.
+    // AVG fa la media e salta i null, così un sensore guasto non abbassa la media.
+    // CAST(... AS double precision) serve per EC e NPK: sono colonne di interi e la loro media uscirebbe
+    // come tipo "numeric", noi la convertiamo in un decimale normale che in Java diventa Double.
+    // SUM(scatti) perché la pioggia del giorno si somma, non ha senso farne la media.
+    // GROUP BY mette insieme le righe dello stesso giorno, come le GROUP BY fatte a lezione.
+    // I nomi tra virgolette ("temperaturaAria" ecc.) devono essere uguali ai metodi di MediaGiornaliera
+    // qui sotto. Le virgolette servono perché sennò PostgreSQL li scrive tutti in minuscolo
     @Query(nativeQuery = true, value =
             "SELECT to_char(data_ricezione AT TIME ZONE 'Europe/Rome', 'YYYY-MM-DD') AS \"giorno\", " +
             "       AVG(temperatura_aria)                     AS \"temperaturaAria\", " +
@@ -75,19 +80,19 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
             "       CAST(AVG(fosforo) AS double precision)    AS \"fosforo\", " +
             "       CAST(AVG(potassio) AS double precision)   AS \"potassio\", " +
             "       SUM(scatti)                               AS \"scatti\", " +
-            // Forza della pioggia: la misura più piovosa del giorno (di solito = l'ora più piovosa)
-            // e quante misure hanno visto pioggia (di solito = quante ore ha piovuto).
+            // per la forza della pioggia: MAX prende la misura più piovosa del giorno (di solito l'ora
+            // in cui ha piovuto di più), COUNT FILTER conta solo le misure con pioggia (più o meno le ore)
             "       CAST(MAX(scatti) AS bigint)               AS \"scattiMax\", " +
             "       COUNT(*) FILTER (WHERE scatti > 0)        AS \"misureConPioggia\" " +
             "FROM misure " +
             "WHERE id_stazione = :idStazione AND data_ricezione >= :da " +
-            "GROUP BY 1 " +            // 1 = la prima colonna della SELECT, cioè il giorno
+            "GROUP BY 1 " +            // 1 vuol dire la prima colonna della SELECT, quindi il giorno
             "ORDER BY 1")
     List<MediaGiornaliera> medieGiornaliere(@Param("idStazione") Long idStazione, @Param("da") OffsetDateTime da);
 
-    // La "forma" di una riga restituita da medieGiornaliere.
-    // È un'interfaccia senza codice: Spring crea da solo un oggetto i cui metodi restituiscono
-    // le colonne con lo stesso nome (getGiorno() → colonna "giorno", getScatti() → "scatti", ...).
+    // Com'è fatta una riga che esce da medieGiornaliere.
+    // È un'interfaccia senza codice dentro: Spring crea da solo un oggetto e ogni metodo restituisce
+    // la colonna con lo stesso nome. Quindi getGiorno() dà la colonna "giorno", getScatti() dà "scatti" e così via
     interface MediaGiornaliera {
         String getGiorno();
         Double getTemperaturaAria();
@@ -99,8 +104,8 @@ public interface MisuraRepository extends JpaRepository<Misura, Long> {
         Double getAzoto();
         Double getFosforo();
         Double getPotassio();
-        Long getScatti();         // SUM di interi in PostgreSQL = bigint = Long in Java
-        Long getScattiMax();      // la misura con più scatti del giorno
-        Long getMisureConPioggia(); // COUNT in PostgreSQL = bigint
+        Long getScatti();         // Long perché in PostgreSQL la SUM di interi esce bigint, che in Java è Long
+        Long getScattiMax();      // gli scatti della misura più piovosa del giorno
+        Long getMisureConPioggia(); // anche COUNT esce bigint
     }
 }
