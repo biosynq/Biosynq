@@ -24,26 +24,28 @@ public interface StazioneRepository extends JpaRepository<Stazione, Long> {
     // SELECT * FROM stazioni WHERE mac = ?
     Optional<Stazione> findByMac(String mac);
 
-    // Le stazioni di un utente in un certo stato di registrazione, in ordine di id (la più vecchia per prima).
-    // SELECT * FROM stazioni WHERE id_utente = ? AND stato_registrazione = ? ORDER BY id_stazione
-    // Serve alla Home, con "ATTIVA". È anche l'ISOLAMENTO tra utenti:
-    // filtrando per id_utente, Mario non riceve mai le stazioni di Luigi.
+    // le stazioni di un utente che sono in un certo stato di registrazione, in ordine di id
+    // (quindi la più vecchia per prima)
+    //   SELECT * FROM stazioni WHERE id_utente = ? AND stato_registrazione = ? ORDER BY id_stazione
+    // lo usa la Home passando "ATTIVA". Il filtro su id_utente è anche quello che separa gli utenti,
+    // così Mario non riceve mai le stazioni di Luigi
     List<Stazione> findByIdUtenteAndStatoRegistrazioneOrderByIdStazione(Long idUtente, String statoRegistrazione);
 
-    // UNA stazione, ma solo se appartiene a quell'utente.
-    // SELECT * FROM stazioni WHERE id_stazione = ? AND id_utente = ?
-    // Serve alla pagina della stazione: se Mario scrive nell'indirizzo l'id di una stazione di Luigi,
-    // la scatola resta vuota e il service risponde 404, come se la stazione non esistesse.
+    // una stazione sola, ma solo se è di quell'utente
+    //   SELECT * FROM stazioni WHERE id_stazione = ? AND id_utente = ?
+    // serve alla pagina della stazione. Se Mario prova a scrivere nell'indirizzo l'id di una stazione
+    // di Luigi, l'Optional torna vuoto e il service risponde 404, come se la stazione non ci fosse proprio
     Optional<Stazione> findByIdStazioneAndIdUtente(Long idStazione, Long idUtente);
 
-    // Quante stazioni stanno in quel campo (di qualsiasi stato: attive o in pausa).
-    // SELECT COUNT(*) FROM stazioni WHERE id_campo = ?
-    // Serve alla pagina dei campi ("3 stazioni") e a impedire di eliminare un campo non vuoto.
+    // quante stazioni ci sono in quel campo, in qualsiasi stato (attive o in pausa)
+    //   SELECT COUNT(*) FROM stazioni WHERE id_campo = ?
+    // serve alla pagina dei campi per scrivere "3 stazioni", e per non far eliminare un campo che non è vuoto
     long countByIdCampo(Long idCampo);
 
-    // Quante stazioni dell'utente sono già state attivate (cioè NON sono in attesa).
-    // SELECT COUNT(*) FROM stazioni WHERE id_utente = ? AND stato_registrazione <> ?
-    // Serve al limite del piano (max_stazioni). Le IN_ATTESA non contano: si registrano da sole
-    // dalla scheda e non si possono impedire; il limite si controlla quando l'utente ne ATTIVA una.
+    // quante stazioni dell'utente sono già state attivate, cioè tutte quelle che non sono in attesa
+    //   SELECT COUNT(*) FROM stazioni WHERE id_utente = ? AND stato_registrazione <> ?
+    // ci serve per il limite del piano (max_stazioni). Quelle IN_ATTESA non le contiamo perché si
+    // registrano da sole appena accendi la scheda e non possiamo bloccarle, quindi il limite
+    // lo controlliamo quando l'utente ne attiva una
     long countByIdUtenteAndStatoRegistrazioneNot(Long idUtente, String statoRegistrazione);
 }

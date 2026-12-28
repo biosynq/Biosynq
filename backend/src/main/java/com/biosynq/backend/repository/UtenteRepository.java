@@ -12,11 +12,14 @@ public interface UtenteRepository extends JpaRepository<Utente, Long> {
     // SELECT * FROM utenti WHERE chiave_utente_stazioni = ?
     Optional<Utente> findByChiaveUtenteStazioni(String chiaveUtenteStazioni);
 
-    // C'è già un utente con questa email? (diventa: SELECT COUNT(*) > 0 FROM utenti WHERE email = ?).
-    // Serve alla registrazione: due account con la stessa email non sono ammessi (UNIQUE nel database).
+    // c'è già qualcuno registrato con questa email? risponde true o false
+    //   SELECT COUNT(*) > 0 FROM utenti WHERE email = ?
+    // lo usiamo nella registrazione, perché due account con la stessa email non si possono avere
+    // (nel database la colonna è UNIQUE)
     boolean existsByEmail(String email);
 
-    // Cerca l'utente per email (diventa: SELECT * FROM utenti WHERE email = ?).
-    // Serve al login (trovare il password_hash da confrontare) e al profilo ("chi sono io").
+    // cerca l'utente dalla sua email
+    //   SELECT * FROM utenti WHERE email = ?
+    // serve al login, per prendere il password_hash da confrontare, e al profilo per sapere chi è l'utente collegato
     Optional<Utente> findByEmail(String email);
 }
