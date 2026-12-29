@@ -3,8 +3,8 @@ package com.biosynq.backend.service;
 import com.biosynq.backend.dto.RispostaComandiDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;   // Legge un valore da application.properties.
-import org.springframework.core.io.ClassPathResource;        // Un file dentro il programma (cartella src/main/resources).
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,19 +17,19 @@ import java.util.HexFormat;
 import java.util.Properties;
 
 // Aggiornamento a distanza delle stazioni.
-// Il file da distribuire lo prepara lo script firmware/pubblica.mjs, che crea due file in resources/firmware:
+// I file in resources/firmware sono generati dallo script firmware/pubblica.mjs:
 //   stazione.bin         il programma per l'ESP32
-//   stazione.properties  numero di versione, dimensione, impronta e firma
-// Questa classe decide a quali stazioni proporlo e lo consegna. NON può crearne uno falso:
-// la firma si fa con una chiave privata che non sta sul server, e la stazione la controlla prima di scaricare.
+//   stazione.properties  numero di build, hash e firma
+// Questa classe decide a quali stazioni proporre l'aggiornamento e lo consegna. La firma si crea con una chiave
+// privata che non si trova sul server, e viene verificata dalla stazione prima del download.
 @Service
 public class FirmwareService {
 
     private static final Logger log = LoggerFactory.getLogger(FirmwareService.class);
 
-    private final String stazioniAbilitate;   // "", "tutte" oppure un elenco di id: "12,15"
+    private final String stazioniAbilitate;   // "" (nessuna), "tutte" oppure un elenco di id, es. "12,15"
 
-    // Contenuto dei due file, letto una volta sola all'avvio. build = 0 → nessun aggiornamento disponibile.
+    // Contenuto dei due file, letto una sola volta all'avvio. build = 0: nessun aggiornamento disponibile
     private byte[] file;
     private int build = 0;
     private String sha256;
@@ -40,15 +40,13 @@ public class FirmwareService {
         carica();
     }
 
-    // Legge i due file. Se mancano o sono rovinati il server parte lo stesso, semplicemente senza aggiornamenti:
-    // un problema qui non deve mai fermare il sito.
+    // Carica i due file. Se mancano o non sono validi il server si avvia comunque, senza aggiornamenti da proporre.
     private void carica() {
         ClassPathResource descrizione = new ClassPathResource("firmware/stazione.properties");
         ClassPathResource programma = new ClassPathResource("firmware/stazione.bin");
         if (!descrizione.exists() || !programma.exists()) {
-            return;   // non è mai stato pubblicato nessun aggiornamento
+            return;   // nessun aggiornamento pubblicato
         }
-        // try con le parentesi: i due file si chiudono da soli alla fine, anche in caso di errore.
         try (InputStream d = descrizione.getInputStream(); InputStream p = programma.getInputStream()) {
             Properties dati = new Properties();
             dati.load(d);
@@ -61,7 +59,7 @@ public class FirmwareService {
             this.file = letto;
             this.sha256 = impronta;
             this.firma = dati.getProperty("firma");
-            this.build = Integer.parseInt(dati.getProperty("build"));   // per ultimo: "acceso" solo se il resto è a posto
+            this.build = Integer.parseInt(dati.getProperty("build"));   // impostato per ultimo: attiva l'aggiornamento solo se il resto è valido
             log.info("Firmware {} disponibile ({} byte) per le stazioni: {}", build, file.length,
                     stazioniAbilitate.isEmpty() ? "nessuna" : stazioniAbilitate);
         } catch (IOException | NoSuchAlgorithmException | NumberFormatException e) {
@@ -69,11 +67,11 @@ public class FirmwareService {
         }
     }
 
-    // Aggiunge alla risposta la proposta di aggiornamento, se per questa stazione ce n'è una.
-    // versione è quella dichiarata dalla stazione, es. "1.0.0+3": conta il numero dopo il "+".
+    // Aggiunge alla risposta i dati dell'aggiornamento, se disponibile per questa stazione.
+    // La versione dichiarata è del tipo "1.0.0+3": conta il numero di build dopo il "+".
     public void proponi(Long idStazione, String versione, RispostaComandiDto risposta) {
         int installato = numeroBuild(versione);
-        // installato == 0: firmware vecchio, che non sa aggiornarsi da solo → va aggiornato col cavo USB.
+        // Build 0: firmware senza aggiornamento a distanza, da aggiornare via USB
         if (installato == 0 || installato >= build || !abilitata(idStazione)) {
             return;
         }
@@ -83,7 +81,7 @@ public class FirmwareService {
         risposta.setAggFirma(firma);
     }
 
-    // Il file da scaricare; 404 se per questa stazione non c'è niente.
+    // Restituisce il file da scaricare, 404 se non c'è un aggiornamento per questa stazione.
     public byte[] file(Long idStazione) {
         if (build == 0 || !abilitata(idStazione)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "nessun aggiornamento");
@@ -91,7 +89,7 @@ public class FirmwareService {
         return file;
     }
 
-    // "1.0.0+3" → 3    "1.0.0", null o testo strano → 0
+    // Estrae il numero di build: "1.0.0+3" → 3, 0 se manca o il formato non è valido
     private int numeroBuild(String versione) {
         if (versione == null || !versione.matches("[0-9.]+\\+[0-9]{1,9}")) {
             return 0;

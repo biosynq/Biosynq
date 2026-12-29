@@ -1,18 +1,16 @@
-// =====================================================================
-// BIOSYNQ - Prepara un aggiornamento del firmware da distribuire a distanza
+// Prepara un aggiornamento del firmware da distribuire a distanza.
 //
-// Uso (dalla cartella del progetto):   node firmware/pubblica.mjs
-//   con --calibrazione prepara la versione di prova che manda la sonda alla pagina web ogni secondo
-// Prima: aumentare di 1 FW_BUILD in firmware/espfw/espfw.ino e provare la versione sulla scheda col cavo USB.
+// Uso, dalla cartella del progetto:   node firmware/pubblica.mjs
+//   con --calibrazione prepara la versione che invia le letture della sonda a una pagina web
+// Prima bisogna aumentare di 1 FW_BUILD in espfw.ino e provare la versione sulla scheda con il cavo USB.
 //
-// Cosa fa: compila SENZA la password del portale, controlla, firma e scrive due file in
-// backend/src/main/resources/firmware. Le stazioni li ricevono solo dopo commit, push e
-// dopo aver impostato FIRMWARE_STAZIONI su Render.
+// Compila senza la password del portale, controlla, firma e scrive due file in
+// backend/src/main/resources/firmware. Le stazioni li ricevono dopo il deploy, solo se
+// abilitate nella variabile FIRMWARE_STAZIONI di Render.
 //
-// Impostazioni facoltative (variabili d'ambiente):
-//   CHIAVE_FIRMWARE  percorso della chiave privata (predefinito: ../chiave-firmware/firma_privata.pem, FUORI dal progetto)
+// Variabili d'ambiente facoltative:
+//   CHIAVE_FIRMWARE  percorso della chiave privata (predefinito: ../chiave-firmware/firma_privata.pem, fuori dal progetto)
 //   ARDUINO_CLI      percorso di arduino-cli (predefinito: quello dentro Arduino IDE)
-// =====================================================================
 import { execFileSync } from 'node:child_process'
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -20,19 +18,19 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const FIRMWARE = dirname(fileURLToPath(import.meta.url))      // la cartella di questo script
+const FIRMWARE = dirname(fileURLToPath(import.meta.url))
 const PROGETTO = dirname(FIRMWARE)
 const SKETCH   = join(FIRMWARE, 'espfw')
-const CALIBRAZIONE = process.argv.includes('--calibrazione')   // true = versione di prova, NON per l'uso normale
+const CALIBRAZIONE = process.argv.includes('--calibrazione')
 const USCITA   = join(PROGETTO, 'backend', 'src', 'main', 'resources', 'firmware')
 
-// Si ferma con un messaggio chiaro: finché tutto non è a posto non viene scritto nessun file.
+// Si ferma con un messaggio: i file si scrivono solo se tutti i controlli sono riusciti
 function errore(testo) {
   console.error('\nERRORE: ' + testo)
   process.exit(1)
 }
 
-// --- 1. Numero di versione: deve essere più alto dell'ultimo pubblicato ---
+// --- 1. Numero di build: deve essere più alto dell'ultimo pubblicato ---
 const sorgente = readFileSync(join(SKETCH, 'espfw.ino'), 'utf8')
 const build = Number(sorgente.match(/^#define FW_BUILD\s+(\d+)/m)?.[1])
 if (!build) errore('FW_BUILD non trovato in espfw.ino')
@@ -42,7 +40,7 @@ if (existsSync(fileDescrizione)) {
   if (build <= pubblicato) errore(`FW_BUILD è ${build}, ma la versione ${pubblicato} è già pubblicata: aumentalo di 1`)
 }
 
-// --- 2. Chiave privata: deve essere la compagna di quella pubblica scritta nel firmware ---
+// --- 2. Chiave privata: deve corrispondere a quella pubblica scritta nel firmware ---
 const fileChiave = process.env.CHIAVE_FIRMWARE ?? join(PROGETTO, '..', 'chiave-firmware', 'firma_privata.pem')
 if (!existsSync(fileChiave)) errore('chiave privata non trovata: ' + fileChiave)
 const privata = createPrivateKey(readFileSync(fileChiave))
@@ -66,17 +64,17 @@ const cartella = mkdtempSync(join(tmpdir(), 'biosynq-fw-'))
 let programma
 try {
   execFileSync(arduino, ['compile', '--fqbn', 'esp32:esp32:esp32s3', '--build-path', cartella,
-    // RILASCIO_OTA: il .ino non include segreti.h, quindi la password non può finire nel file
+    // Con RILASCIO_OTA il firmware non include segreti.h, quindi la password non finisce nel file
     '--build-property', 'compiler.cpp.extra_flags=-DRILASCIO_OTA' + (CALIBRAZIONE ? ' -DCALIBRAZIONE' : ''), SKETCH], { stdio: ['ignore', 'ignore', 'inherit'] })
   programma = readFileSync(join(cartella, 'espfw.ino.bin'))
 } catch {
   errore('la compilazione non è riuscita (vedi i messaggi qui sopra)')
 } finally {
-  rmSync(cartella, { recursive: true, force: true })          // solo la cartella temporanea creata qui
+  rmSync(cartella, { recursive: true, force: true })
 }
 
 // --- 4. Controlli sul file ---
-// Ogni programma per ESP32 comincia col byte E9; il byte 12 dice per quale chip è (9 = ESP32-S3).
+// Un programma per ESP32 comincia con il byte E9; il byte 12 indica il chip (9 = ESP32-S3)
 if (programma[0] !== 0xE9 || programma[12] !== 9) errore('il file compilato non è un programma per ESP32-S3')
 const spazio = Number(readFileSync(join(SKETCH, 'partitions.csv'), 'utf8').match(/^app1,.*,\s*(0x[0-9A-Fa-f]+)\s*$/m)?.[1])
 if (!(programma.length <= spazio)) errore(`il programma (${programma.length} byte) non sta nello spazio disponibile (${spazio})`)
@@ -84,7 +82,7 @@ const fileSegreti = join(SKETCH, 'segreti.h')
 const password = existsSync(fileSegreti) && readFileSync(fileSegreti, 'utf8').match(/AP_PASS_DEFAULT\s+"([^"]+)"/)?.[1]
 if (password && programma.includes(password)) errore('la password del portale è finita nel file: non lo pubblico')
 
-// --- 5. Impronta e firma. Il testo firmato deve essere identico a quello di firmaValida() nel firmware ---
+// --- 5. Hash e firma. Il testo firmato deve essere identico a quello di firmaValida() nel firmware ---
 const sha256 = createHash('sha256').update(programma).digest('hex')
 const testo = Buffer.from(`biosynq|${build}|${programma.length}|${sha256}`)
 const firma = sign('sha256', testo, privata)

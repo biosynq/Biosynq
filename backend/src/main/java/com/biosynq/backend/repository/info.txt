@@ -1,1 +1,0 @@
-Le 9 interfacce JPA per leggere/scrivere su Supabase senza scrivere SQL a mano.

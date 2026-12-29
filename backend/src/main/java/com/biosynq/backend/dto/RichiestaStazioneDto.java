@@ -1,123 +1,111 @@
 package com.biosynq.backend.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;  // Permette di dire "questo campo Java corrisponde a questa chiave del JSON".
-import lombok.Data;                                     // Genera getter e setter: Jackson li usa per riempire l'oggetto.
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
 
-import java.math.BigDecimal;                            // Numero decimale preciso, come nella colonna mm_per_scatto della tabella stazioni.
+import java.math.BigDecimal;
 
-// Il "modulo" in cui Spring copia il JSON che l'ESP32 manda a POST /api/v1/station.
-// L'ESP32 usa UN SOLO indirizzo per tutti i pacchetti (registrazione, heartbeat, dati),
-// quindi questa classe contiene i campi di tutti e tre: quelli che in un pacchetto
-// non ci sono restano semplicemente null.
-// Per ora ci sono solo i campi comuni e quelli della registrazione.
+// Pacchetto JSON inviato dall'ESP32 a POST /api/v1/station.
+// L'indirizzo è unico per tutti i tipi di pacchetto: i campi non previsti da quel tipo restano null.
 @Data
 public class RichiestaStazioneDto {
 
-    // ===== Campi presenti in TUTTI i pacchetti =====
+    // ===== Campi comuni a tutti i pacchetti =====
 
-    // "registrazione", "heartbeat" o "dati": dice al server come trattare il pacchetto.
+    // "registrazione", "heartbeat", "dati" o "firmware" (download di un aggiornamento)
     private String tipo;
 
-    // MAC della scheda, es. "B2:A1:33:44:55:66". Non cambia mai: identifica la scheda fisica.
+    // Indirizzo MAC della scheda, es. "B2:A1:33:44:55:66"
     private String mac;
 
-    // Versione del firmware. Nel JSON si chiama "fw", in Java usiamo un nome più chiaro.
     @JsonProperty("fw")
     private String firmwareVersion;
 
-    // Secondi dall'ultima accensione: se scende rispetto al pacchetto prima, la stazione si è riavviata.
+    // Secondi dall'ultima accensione
     @JsonProperty("uptime_s")
     private Long uptimeS;
 
-    // Ora della stazione in secondi Unix. Può mancare (se la stazione non ha sincronizzato l'orologio):
-    // per questo è Long e non long, così può valere null.
+    // Ora della stazione in secondi Unix, null se l'orologio non è ancora sincronizzato
     private Long ts;
 
-    // Potenza del segnale Wi-Fi in dBm (es. -33 ottimo, sotto -80 scarso).
+    // Potenza del segnale Wi-Fi in dBm
     private Integer rssi;
 
-    // ===== Campi presenti SOLO nell'heartbeat (dal firmware 1.0.0+1): finiscono nel log del server =====
+    // ===== Solo heartbeat: dati di diagnostica, scritti nel log del server =====
 
-    // Perché la scheda si è riavviata l'ultima volta: "corrente", "programmato", "watchdog", "errore", "tensione", "altro".
+    // "corrente", "programmato", "watchdog", "errore", "tensione" o "altro"
     @JsonProperty("causa_riavvio")
     private String causaRiavvio;
 
-    // Il minimo di memoria RAM libera toccato dall'accensione (byte): se scende sempre, il programma ha una perdita.
+    // Minimo di RAM libera dall'accensione, in byte: se cala di continuo indica una perdita di memoria
     @JsonProperty("memoria_minima")
     private Long memoriaMinima;
 
-    // Quante misure la stazione ha da parte perché non è ancora riuscita a consegnarle.
+    // Misure salvate sulla stazione e non ancora consegnate
     @JsonProperty("misure_in_attesa")
     private Integer misureInAttesa;
 
-    // ===== Campi presenti SOLO nella registrazione =====
+    // ===== Solo registrazione =====
 
-    // La chiave dell'utente inserita nel portale della stazione (= utenti.chiave_utente_stazioni).
+    // Chiave dell'utente inserita nel portale della stazione (utenti.chiave_utente_stazioni)
     @JsonProperty("api_key")
     private String apiKey;
 
-    // Taratura del pluviometro: quanti mm di pioggia vale ogni scatto (0.2794 di fabbrica).
+    // Taratura del pluviometro: mm di pioggia per ogni scatto
     @JsonProperty("mm_per_scatto")
     private BigDecimal mmPerScatto;
 
-    // ===== Campi presenti in HEARTBEAT e DATI (dopo la registrazione) =====
+    // ===== Heartbeat, dati e firmware: credenziali ricevute con la registrazione =====
 
-    // L'ID che il server ha assegnato alla stazione durante la registrazione.
     @JsonProperty("id_stazione")
     private Long idStazione;
 
-    // Il token segreto che il server ha consegnato alla stazione durante la registrazione.
-    // Insieme a mac e idStazione dimostra che il pacchetto arriva da una stazione autorizzata.
     private String token;
 
-    // ===== Campi presenti SOLO nei DATI =====
-    // Ognuno può arrivare null se il sensore è guasto: per questo usiamo tutti i tipi wrapper.
+    // ===== Solo dati: un valore null indica un sensore guasto =====
 
-    // Ora in cui la misura è stata FATTA (secondi Unix), sull'orologio che le abbiamo dato noi con "ora".
-    // È diversa dall'ora di arrivo quando la stazione era senza Internet e consegna in ritardo.
-    // null = firmware vecchio, oppure la stazione non conosce ancora l'ora.
+    // Ora in cui è stata fatta la misura (secondi Unix), diversa da quella di arrivo se la stazione era senza rete.
+    // null se la stazione non conosce l'ora
     @JsonProperty("ts_misura")
     private Long tsMisura;
 
-    // DHT11: temperatura (°C) e umidità (%) dell'aria.
+    // Aria (DHT11): temperatura in °C e umidità in %
     @JsonProperty("temp_aria")
     private Double tempAria;
 
     @JsonProperty("umid_aria")
     private Double umidAria;
 
-    // Sonda 7-in-1: temperatura (°C, anche negativa) e umidità (%) del suolo.
+    // Suolo (sonda 7 in 1): temperatura in °C e umidità in %
     @JsonProperty("temp_suolo")
     private Double tempSuolo;
 
     @JsonProperty("umid_suolo")
     private Double umidSuolo;
 
-    // Conducibilità elettrica del suolo in µS/cm (numero intero).
+    // Conducibilità elettrica in µS/cm
     @JsonProperty("ec_suolo")
     private Integer ecSuolo;
 
-    // pH del suolo: null anche se la sonda funziona ma il terreno è troppo secco (< 15%).
+    // null anche con la sonda funzionante, se il terreno è troppo secco (umidità sotto il 15%)
     @JsonProperty("ph_suolo")
     private Double phSuolo;
 
-    // Azoto, fosforo, potassio in mg/kg (interi, solo indicativi).
+    // Azoto, fosforo e potassio in mg/kg, valori solo indicativi
     private Integer azoto;
     private Integer fosforo;
     private Integer potassio;
 
-    // Scatti del pluviometro dall'ultimo invio confermato (un incremento, non un totale). Mai null.
+    // Scatti del pluviometro dall'ultimo invio confermato
     private Integer scatti;
 
+    // Esito della lettura dei due sensori
     @JsonProperty("dht_ok")
     private Boolean dhtOk;
 
     @JsonProperty("npk_ok")
     private Boolean npkOk;
 
-    // true se questa lettura è stata chiesta dall'utente con "Misura ora" (comando forza_lettura),
-    // false se è una lettura normale a intervallo. Serve a contare le letture forzate (limite del piano).
-    // Boolean e non boolean: il firmware 1.0.0 non manda questo campo → arriva null → il service lo tratta come false.
-    // Il nome Java e la chiave JSON coincidono ("forzata"), quindi non serve @JsonProperty.
+    // true se la misura è stata richiesta dall'utente con "Misura ora"
     private Boolean forzata;
 }

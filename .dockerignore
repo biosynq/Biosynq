@@ -1,38 +1,28 @@
-# =====================================================================
-# BIOSYNQ - File che Docker NON deve ricevere quando costruisce l'immagine
-# All'inizio della build Docker impacchetta la cartella del progetto (il "contesto")
-# e la passa al costruttore: tutto quello che è scritto qui resta fuori.
-# Sintassi come .gitignore; "**/" = in qualsiasi sottocartella.
-# =====================================================================
+# File e cartelle da non passare a Docker durante la build.
+# Stessa sintassi di .gitignore: "**/" vale per qualsiasi sottocartella.
 
-# --- Segreti: non devono MAI finire in un'immagine (su Render si usano le variabili d'ambiente) ---
+# --- Segreti (su Render si usano le variabili d'ambiente) ---
 **/.env
 **/.env.*
-# ...ma il modello senza valori può passare (non contiene segreti)
+# Il modello senza valori può passare
 !**/.env.example
 # Password del portale Wi-Fi del firmware
 **/segreti.h
-# Richieste di prova (stazione.http contiene la password dell'utente di prova)
+# Richieste di prova, con le credenziali dell'utente di prova
 backend/prove
 
-# --- Cose che la build ricrea da sola: copiarle sarebbe inutile o dannoso ---
-# Librerie npm installate su Windows: alcune hanno parti native per Windows che su Linux non funzionano.
-# La fase 1 del Dockerfile le reinstalla con "npm ci".
+# --- File ricreati dalla build ---
+# Le librerie installate su Windows possono non funzionare su Linux
 **/node_modules
-# Sito già compilato sul PC: la fase 1 lo ricompila
 frontend/dist
-# Jar e classi compilate dall'IDE: la fase 2 li ricompila
 backend/target
 
-# --- Cose che al server non servono ---
-# Storia di git (pesante, e non c'entra con il programma)
+# --- File che non servono al server ---
 .git
-# Firmware ESP32 e script SQL: non fanno parte del server
 firmware
 database
-# Appunti personali (esclusi anche da git)
+# Appunti personali
 docs
-CLAUDE.md
 # Impostazioni degli editor
 **/.vscode
 **/.idea

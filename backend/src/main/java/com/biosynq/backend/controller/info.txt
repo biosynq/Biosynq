@@ -1,1 +1,0 @@
-La porta d'ingresso HTTP (POST /api/v1/station per l'ESP32 e le API GET/POST per il sito web).

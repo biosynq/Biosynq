@@ -1,9 +1,10 @@
 package com.biosynq.backend.entity;
 
-import jakarta.persistence.*;       // Importa tutte le annotazioni e le classi di Jakarta Persistence (JPA), utilizzate per collegare le classi Java al database.
-import lombok.Data;                 // Importa @Data di Lombok, che genera automaticamente getter, setter, equals(), hashCode() e toString().
-import java.time.OffsetDateTime;    // Importa OffsetDateTime, classe utilizzata per gestire date e orari con informazioni sul fuso orario (UTC offset).
+import jakarta.persistence.*;
+import lombok.Data;
+import java.time.OffsetDateTime;
 
+// Misura inviata da una stazione (tabella "misure"). Un valore null indica un sensore guasto o un dato non valido
 @Data
 @Entity
 @Table(name = "misure")
@@ -18,26 +19,27 @@ public class Misura {
     private Long idStazione;
 
     @Column(name = "data_ricezione", nullable = false)
-    private OffsetDateTime dataRicezione = OffsetDateTime.now();
+    private OffsetDateTime dataRicezione = OffsetDateTime.now();   // ora della misura, o di arrivo se la stazione non la comunica
 
     @Column(name = "temperatura_aria")
-    private Double temperaturaAria;
+    private Double temperaturaAria;                         // °C
 
     @Column(name = "umidita_aria")
-    private Double umiditaAria;
+    private Double umiditaAria;                             // %
 
     @Column(name = "temperatura_suolo")
-    private Double temperaturaSuolo;
+    private Double temperaturaSuolo;                        // °C
 
     @Column(name = "umidita_suolo")
-    private Double umiditaSuolo;
+    private Double umiditaSuolo;                            // %
 
     @Column(name = "ec_suolo")
-    private Integer ecSuolo;
+    private Integer ecSuolo;                                // conducibilità elettrica in µS/cm
 
     @Column(name = "ph_suolo")
     private Double phSuolo;
 
+    // Azoto, fosforo e potassio in mg/kg, valori solo indicativi
     @Column(name = "azoto")
     private Integer azoto;
 
@@ -48,20 +50,20 @@ public class Misura {
     private Integer potassio;
 
     @Column(name = "scatti", nullable = false)
-    private Integer scatti = 0;
+    private Integer scatti = 0;                             // scatti del pluviometro dalla misura precedente
 
     @Column(name = "dht_ok", nullable = false)
-    private Boolean dhtOk;
+    private Boolean dhtOk;                                  // false se il sensore dell'aria non risponde
 
     @Column(name = "npk_ok", nullable = false)
-    private Boolean npkOk;
+    private Boolean npkOk;                                  // false se la sonda del suolo non risponde
 
     @Column(name = "rssi")
-    private Integer rssi;
+    private Integer rssi;                                   // segnale Wi-Fi in dBm
 
     @Column(name = "uptime_s")
-    private Long uptimeS;
+    private Long uptimeS;                                   // secondi dall'accensione della scheda
 
     @Column(name = "forzata", nullable = false)
-    private Boolean forzata = false;
+    private Boolean forzata = false;                        // true se richiesta con "Misura ora"
 }

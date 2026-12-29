@@ -1,6 +1,6 @@
-# Mappa della memoria flash (4 MB). L IDE Arduino la usa da solo perche sta accanto allo sketch.
-# NON si puo cambiare a distanza: solo caricando via USB. nvs resta dove era, quindi Wi-Fi e chiave non si perdono.
-# app0 e app1 = i due spazi per il programma (1,75 MB ciascuno). spiffs = disco per le misure in attesa (384 KB).
+# Mappa della memoria flash (4 MB). Arduino la usa automaticamente perche' sta accanto allo sketch.
+# Si puo' cambiare solo caricando il firmware via USB, non a distanza.
+# app0 e app1: i due spazi per il programma (1,75 MB ciascuno). spiffs: misure in attesa (384 KB).
 # Name,   Type, SubType,  Offset,   Size
 nvs,      data, nvs,      0x9000,   0x5000
 otadata,  data, ota,      0xe000,   0x2000

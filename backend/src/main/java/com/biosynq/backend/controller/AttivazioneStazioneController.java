@@ -14,37 +14,28 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 import java.util.List;
 
-// Indirizzi del SITO per la procedura "Aggiungi stazione" (trovare e attivare una stazione appena registrata).
-// Sotto /api/** → serve il login (SicurezzaConfig di Francesco): senza cookie di sessione Spring risponde 401
-// e questo metodo non viene nemmeno chiamato.
-// Il controller smista e basta: la logica sta in AttivazioneStazioneService (come per StazioneController).
+// Indirizzi usati dal sito per la procedura "Aggiungi stazione".
+// Richiedono il login: senza una sessione valida Spring Security risponde 401.
 @RestController
 public class AttivazioneStazioneController {
 
     private final AttivazioneStazioneService attivazioneStazioneService;
 
-    // Spring passa il service all'avvio (iniezione dal costruttore).
     public AttivazioneStazioneController(AttivazioneStazioneService attivazioneStazioneService) {
         this.attivazioneStazioneService = attivazioneStazioneService;
     }
 
-    // GET /api/v1/stazioni/in-attesa → le stazioni dell'utente registrate dall'ESP32 ma non ancora attivate.
-    // La pagina "Aggiungi stazione" lo chiama ogni pochi secondi (polling): [] = non è arrivata ancora nessuna.
-    // Non va in conflitto con GET /api/v1/stazioni/{id} (Francesco): Spring preferisce sempre il percorso
-    // scritto per intero ("in-attesa") a quello con il "buco" {id}.
-    // Principal = l'utente loggato ricavato dal cookie: getName() restituisce la sua email.
+    // Stazioni dell'utente registrate ma non ancora attivate. Il sito lo richiama ogni pochi secondi.
+    // Non va in conflitto con /api/v1/stazioni/{id}: Spring preferisce il percorso scritto per intero.
+    // Principal è l'utente loggato: getName() restituisce la sua email.
     @GetMapping("/api/v1/stazioni/in-attesa")
     public List<StazioneInAttesaDto> inAttesa(Principal principal) {
         return attivazioneStazioneService.inAttesa(principal.getName());
     }
 
-    // POST /api/v1/stazioni/9/attiva → la stazione 9 (IN_ATTESA) diventa ATTIVA con nome, campo e colture scelti.
-    // POST e non GET: CAMBIA il database. Non PUT: non "sostituiamo" la stazione, eseguiamo un'azione su di essa.
-    // {id} = il "buco" nell'indirizzo, @PathVariable lo mette in "id" (testo "9" → Long 9; "abc" → 400 da solo).
-    // @Valid + @RequestBody: Jackson trasforma il JSON in ModificaStazioneDto e Spring ne controlla le annotazioni
-    // (@NotBlank nome, @NotNull idCampo, @NotEmpty idColture, coordinate nei limiti): se una non va → 400
-    // e il service non viene nemmeno chiamato.
-    // Risposte: 200 + pagina della stazione | 400 dati non validi | 404 non è tua | 409 non è IN_ATTESA.
+    // Attiva la stazione con nome, campo, colture e posizione scelti dall'utente.
+    // @Valid controlla i dati prima di chiamare il service: se non sono validi la risposta è 400.
+    // Altri errori: 403 limite del piano, 404 stazione non trovata, 409 stazione non in attesa.
     @PostMapping("/api/v1/stazioni/{id}/attiva")
     public DettaglioStazioneDto attiva(@PathVariable Long id, @Valid @RequestBody ModificaStazioneDto dati,
                                        Principal principal) {

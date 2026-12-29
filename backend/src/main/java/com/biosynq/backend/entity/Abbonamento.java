@@ -1,9 +1,10 @@
 package com.biosynq.backend.entity;
 
-import jakarta.persistence.*;       // Importa tutte le annotazioni e le classi di Jakarta Persistence (JPA), utilizzate per collegare le classi Java al database.
-import lombok.Data;                 // Importa @Data di Lombok, che genera automaticamente getter, setter, equals(), hashCode() e toString().
-import java.time.OffsetDateTime;    // Importa OffsetDateTime, classe utilizzata per gestire date e orari con informazioni sul fuso orario (UTC offset).
+import jakarta.persistence.*;
+import lombok.Data;
+import java.time.OffsetDateTime;
 
+// Abbonamento di un utente a un piano (tabella "abbonamenti")
 @Data
 @Entity
 @Table(name = "abbonamenti")
@@ -21,11 +22,11 @@ public class Abbonamento {
     private Long idUtente;
 
     @Column(name = "data_sottoscrizione", nullable = false)
-    private OffsetDateTime dataSottoscrizione = OffsetDateTime.now();       //quando viene creato il record viene settata la data odierna come data di sottoscrizione
+    private OffsetDateTime dataSottoscrizione = OffsetDateTime.now();       // di default il momento della creazione
 
     @Column(name = "data_scadenza")
-    private OffsetDateTime dataScadenza;    // null = nessuna scadenza (piano base)
+    private OffsetDateTime dataScadenza;    // null = nessuna scadenza
 
     @Column(name = "stato", nullable = false)
-    private String stato = "ATTIVO";        // ATTIVO, SCADUTO, ANNULLATO
+    private String stato = "ATTIVO";        // ATTIVO, SCADUTO o ANNULLATO
 }

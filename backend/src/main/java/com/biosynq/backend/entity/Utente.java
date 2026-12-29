@@ -1,18 +1,18 @@
 package com.biosynq.backend.entity;
 
-import jakarta.persistence.*;       // Importa tutte le annotazioni e le classi di Jakarta Persistence (JPA), utilizzate per collegare le classi Java al database.
-import lombok.Data;                 // Importa @Data di Lombok, che genera automaticamente getter, setter, equals(), hashCode() e toString().
-import java.time.OffsetDateTime;    // Importa OffsetDateTime, classe utilizzata per gestire date e orari con informazioni sul fuso orario (UTC offset).
+import jakarta.persistence.*;
+import lombok.Data;
+import java.time.OffsetDateTime;
 
-
-@Data                       // Lombok genera automaticamente getter, setter, toString(), equals() e hashCode().
-@Entity                     // Indica che la classe Java rappresenta un'entità da salvare e gestire nel database tramite JPA.
-@Table(name = "utenti")     // Specifica che l'entità sarà associata alla tabella "utenti" del database.
+// Utente registrato sulla piattaforma (tabella "utenti")
+@Data                       // getter, setter, equals, hashCode e toString generati da Lombok
+@Entity
+@Table(name = "utenti")
 public class Utente {
-    
-    @Id                                                     // Indica che questo campo rappresenta la chiave primaria (Primary Key) della tabella.
-    @GeneratedValue(strategy = GenerationType.IDENTITY)     // Il valore viene generato automaticamente dal database, tramite AUTO_INCREMENT.
-    @Column(name = "id_utente")                             // Specifica che il campo Java corrisponde alla colonna "id_utente" nella tabella.
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)     // id generato dal database
+    @Column(name = "id_utente")
     private Long idUtente;
 
     @Column(name = "nome_utente", nullable = false)
@@ -22,18 +22,19 @@ public class Utente {
     private String email;
 
     @Column(name = "password_hash", nullable = false)
-    private String passwordHash;
+    private String passwordHash;                            // hash BCrypt, mai la password in chiaro
 
     @Column(name = "ruolo", nullable = false)
-    private String ruolo = "AGRICOLTORE";                   //forzare ad Agricoltore per ora (Admin o altro per sviluppi futuri)
+    private String ruolo = "AGRICOLTORE";                   // unico ruolo per ora, altri (es. admin) in sviluppi futuri
 
     @Column(name = "data_creazione", nullable = false)
     private OffsetDateTime dataCreazione = OffsetDateTime.now();
 
+    // Chiave da inserire nel portale della stazione per associarla all'utente
     @Column(name = "chiave_utente_stazioni", nullable = false, unique = true)
     private String chiaveUtenteStazioni;
 
     @Column(name = "confermato", nullable = false)
-    private Boolean confermato = true;                      // false = non ha ancora cliccato il link dell'email (login bloccato). Aggiunto da Francesco il 18/12
+    private Boolean confermato = true;                      // false = email non ancora confermata, login bloccato
 
 }

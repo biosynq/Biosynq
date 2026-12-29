@@ -1,23 +1,24 @@
 package com.biosynq.backend.entity;
 
-import jakarta.persistence.*;       // Importa le annotazioni JPA per gestire il collegamento tra la classe Java e il database.
-import lombok.AllArgsConstructor;  // Importa @AllArgsConstructor, che genera un costruttore con tutti gli attributi.
-import lombok.Data;                // Importa @Data, che genera getter, setter, toString(), equals() e hashCode().
-import lombok.NoArgsConstructor;   // Importa @NoArgsConstructor, che genera un costruttore senza parametri.
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
+// Associazione tra stazioni e colture (tabella "stazioni_colture"): una riga per ogni coltura di una stazione
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@IdClass(StazioneColturaId.class) // Specifica che la chiave primaria è composta da più campi, utilizzando la classe StazioneColturaId.
+@IdClass(StazioneColturaId.class)      // chiave primaria formata da id_stazione + id_coltura
 @Table(name = "stazioni_colture")
 public class StazioneColtura {
 
-    @Id // Indica che questo campo è una delle parti della chiave primaria composta.
+    @Id
     @Column(name = "id_stazione")
     private Long idStazione;
 
-    @Id // Indica che anche questo campo fa parte della chiave primaria composta.
+    @Id
     @Column(name = "id_coltura")
     private Long idColtura;
 }
