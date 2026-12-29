@@ -1,15 +1,15 @@
-// CONTATTA IL TEAM VENDITE (/contatta?tipo=pro oppure ?tipo=stazione).
-// Per ora passare al piano Pro o acquistare una stazione non si fa sul sito: questa pagina spiega
-// che bisogna contattare il team vendite e mostra l'indirizzo. Niente email aperta in automatico:
-// prima l'utente legge cosa succede, poi scrive lui.
+// Contatta il team vendite (/contatta?tipo=pro oppure ?tipo=stazione).
+// Per adesso passare al Pro o comprare una stazione non si fa sul sito: questa pagina spiega
+// che bisogna scrivere al team vendite e fa vedere l'indirizzo. Non apriamo l'email in automatico,
+// prima l'utente legge cosa succede e poi scrive lui
 import { Link, useSearchParams } from 'react-router'
 import { IconaIndietro, IconaPosta, IconaStella, IconaStazione } from '../components/Icone.jsx'
 import './PianiAcquisti.css'
 
-// L'indirizzo del team vendite: la Gmail del progetto BIOSYNQ
+// l'indirizzo del team vendite, cioè la Gmail del progetto BIOSYNQ
 const EMAIL_VENDITE = 'biosynqunpc@gmail.com'
 
-// I testi per ogni richiesta. La chiave è il valore di ?tipo= nell'indirizzo.
+// i testi per ogni richiesta, la chiave è quello che c'è dopo ?tipo= nell'indirizzo
 const richieste = {
   pro: {
     Icona: IconaStella,
@@ -25,11 +25,11 @@ const richieste = {
   },
 }
 
-// utente = il profilo di chi è entrato: la sua email va scritta nel messaggio al team
+// la prop utente è il profilo di chi è entrato, la sua email va scritta nel messaggio al team
 function ContattaVendite({ utente }) {
-  // useSearchParams = legge la parte dopo il "?" (es. ?tipo=pro), come useParams legge :id
+  // useSearchParams legge la parte dopo il ? (tipo ?tipo=pro), come useParams legge :id
   const [parametri] = useSearchParams()
-  // ?? = se tipo manca o non è tra quelli previsti, si usa la richiesta "pro"
+  // con ?? se tipo manca o non è uno di quelli previsti usiamo la richiesta "pro"
   const richiesta = richieste[parametri.get('tipo')] ?? richieste.pro
   const { Icona } = richiesta
 
@@ -51,7 +51,7 @@ function ContattaVendite({ utente }) {
         <span className="icona-tondo"><Icona dimensione={20} /></span>
         <div className="contatta-corpo">
           <h2>Come fare</h2>
-          {/* <ol> = elenco numerato: il browser scrive 1, 2, 3 da solo */}
+          {/* <ol> è un elenco numerato, l'1, 2, 3 lo scrive il browser da solo */}
           <ol>
             <li>Scrivi al team vendite all'indirizzo qui sotto.</li>
             <li>Indica l'email del tuo account: <strong>{utente.email}</strong></li>
@@ -62,7 +62,7 @@ function ContattaVendite({ utente }) {
             <IconaPosta dimensione={20} />
             <div>
               <span>Team vendite BIOSYNQ</span>
-              {/* user-select: all (nel CSS) = un tocco seleziona tutto l'indirizzo, comodo da copiare */}
+              {/* con user-select: all (nel CSS) basta un tocco per selezionare tutto l'indirizzo, comodo da copiare */}
               <strong className="selezionabile">{EMAIL_VENDITE}</strong>
             </div>
           </div>

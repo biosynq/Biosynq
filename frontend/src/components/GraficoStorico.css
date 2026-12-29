@@ -124,12 +124,12 @@
   border-radius: 999px;
 }
 
-/* Avviso "il grafico a 30 giorni è incluso nel piano Pro", dopo un tocco sul bottone bloccato */
+/* l'avviso "il grafico a 30 giorni è incluso nel piano Pro", compare dopo un tocco sul bottone bloccato */
 .grafico-avviso-pro {
   margin: 0 0 12px;
 }
 
-/* Frase sotto le schede che spiega come leggere il grafico (pioggia, conducibilità) */
+/* la frase sotto le schede che spiega come leggere il grafico (pioggia, conducibilità) */
 .grafico-spiegazione {
   margin: -6px 0 10px;
   font-size: 0.85rem;
@@ -137,7 +137,7 @@
   color: var(--testo-3);
 }
 
-/* Pioggia: i tre riquadri del riepilogo (totale, giorni od ore di pioggia, ora più forte) */
+/* per la pioggia, i tre riquadri del riepilogo (totale, giorni o ore di pioggia, ora più forte) */
 .pioggia-riepilogo {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -171,7 +171,7 @@
   color: var(--testo-3);
 }
 
-/* Pioggia: legenda dei colori della forza */
+/* per la pioggia, la legenda dei colori della forza */
 .pioggia-legenda {
   display: flex;
   flex-wrap: wrap;
@@ -196,7 +196,7 @@
   border-radius: 3px;
 }
 
-/* Pioggia: il riquadro che compare toccando una barra */
+/* per la pioggia, il riquadro che compare quando si tocca una barra */
 .tooltip-pioggia {
   display: flex;
   flex-direction: column;
@@ -218,7 +218,7 @@
   font-size: 12px;
 }
 
-/* Telefono: i tre riquadri uno sotto l'altro */
+/* sul telefono i tre riquadri vanno uno sotto l'altro */
 @media (max-width: 520px) {
   .pioggia-riepilogo {
     grid-template-columns: 1fr;

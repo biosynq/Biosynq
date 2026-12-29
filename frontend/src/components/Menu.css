@@ -7,9 +7,9 @@
   position: sticky;
   top: 0;
   z-index: 1200;
-  /* 100vh = "alto quanto lo schermo", ma su iPad/iPhone Safari ci conta anche lo spazio sotto le sue barre:
-     il fondo del menu (con "Esci") finiva nascosto. 100dvh (d = dinamico) è l'altezza DAVVERO visibile.
-     La prima riga resta per i browser vecchi che non conoscono dvh: leggono 100vh e ignorano la seconda. */
+  /* 100vh vuol dire "alto quanto lo schermo", ma su iPad e iPhone Safari ci conta anche lo spazio sotto le sue barre
+     e il fondo del menu (con "Esci") finiva nascosto. 100dvh (d sta per dinamico) è l'altezza che si vede davvero.
+     la prima riga la lasciamo per i browser vecchi che non conoscono dvh: leggono 100vh e ignorano la seconda */
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -218,8 +218,8 @@ button.barra-esci:hover:not(:disabled) {
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  /* L'ombra solo a menu APERTO: da chiuso la barra è fuori dallo schermo, ma la sua ombra è così larga
-     che si vedrebbe lo stesso sul bordo sinistro della pagina. */
+  /* l'ombra solo quando il menu è aperto: da chiuso la barra è fuori dallo schermo, ma l'ombra è così larga
+     che si vedrebbe lo stesso sul bordo sinistro della pagina */
   .barra-laterale.aperta {
     transform: none;
     box-shadow: 20px 0 60px rgba(4, 37, 26, 0.35);

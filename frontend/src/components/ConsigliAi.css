@@ -195,7 +195,7 @@
   color: var(--testo-3);
 }
 
-/* ----- Consigli precedenti (ultimi 7 giorni) ----- */
+/* i consigli di prima (ultimi 7 giorni) */
 .consigli-precedenti {
   margin-top: 18px;
   padding-top: 14px;
@@ -252,7 +252,7 @@
   transition: transform 0.2s;
 }
 
-/* [open] = il <details> è aperto: la freccia punta in basso */
+/* [open] vuol dire che il <details> è aperto, e la freccia punta in basso */
 .precedente[open] summary > svg {
   transform: rotate(90deg);
 }

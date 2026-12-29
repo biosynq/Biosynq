@@ -1,9 +1,10 @@
-// PIANI E ACQUISTI (/piani): confronto tra i piani Free e Pro e richiesta di una stazione.
-// Per ora non si paga nulla sul sito: i bottoni portano alla pagina "Contatta il team vendite"
-// (/contatta), che spiega come fare.
+// Piani e acquisti (/piani): il confronto tra Free e Pro e la richiesta di una stazione.
+// Per adesso sul sito non si paga niente, i bottoni portano alla pagina "Contatta il team vendite" (/contatta)
+// che spiega come fare.
 //
-// I numeri dei piani sono scritti qui: dal backend arriva solo il piano DELL'UTENTE (dentro il profilo),
-// non l'elenco di tutti i piani. Devono restare uguali alla tabella "piani" (database/02_dati_iniziali.sql).
+// I numeri dei piani li abbiamo scritti qui, perché dal backend arriva solo il piano dell'utente
+// (dentro il profilo) e non l'elenco di tutti i piani. Devono restare uguali alla tabella piani
+// (database/02_dati_iniziali.sql)
 import { Link } from 'react-router'
 import { IconaOk, IconaStazione, IconaStella, IconaFreccia } from '../components/Icone.jsx'
 import './PianiAcquisti.css'
@@ -21,9 +22,9 @@ const piani = [
   },
 ]
 
-// utente = il profilo di chi è entrato: serve a sapere qual è il suo piano attuale
+// la prop utente è il profilo di chi è entrato, ci serve per sapere che piano ha adesso
 function PianiAcquisti({ utente }) {
-  // ?. = se il piano non c'è (non dovrebbe succedere) vale undefined invece di dare errore
+  // con ?. se il piano non c'è (non dovrebbe succedere) viene undefined invece di dare errore
   const attuale = utente.piano?.nome
 
   return (
@@ -36,7 +37,7 @@ function PianiAcquisti({ utente }) {
         </div>
       </div>
 
-      {/* Le due carte dei piani, una accanto all'altra (una sotto l'altra sul telefono) */}
+      {/* le due carte dei piani, una accanto all'altra (sul telefono una sotto l'altra) */}
       <div className="piani-griglia">
         {piani.map((p) => (
           <section key={p.nome} className={`pannello piano-carta ${p.nome === 'Pro' ? 'piano-pro' : ''} ${p.nome === attuale ? 'piano-attuale' : ''}`}>
@@ -48,7 +49,7 @@ function PianiAcquisti({ utente }) {
             <ul>
               {p.voci.map((v) => <li key={v}><IconaOk dimensione={16} /> {v}</li>)}
             </ul>
-            {/* Il bottone c'è solo sulla carta Pro, e solo se l'utente non è già Pro */}
+            {/* il bottone c'è solo sulla carta Pro, e solo se l'utente non è già Pro */}
             {p.nome === 'Pro' && attuale !== 'Pro' && (
               <Link to="/contatta?tipo=pro" className="piano-bottone">
                 Passa al piano Pro <IconaFreccia dimensione={16} />
@@ -58,7 +59,7 @@ function PianiAcquisti({ utente }) {
         ))}
       </div>
 
-      {/* Acquisto di una stazione: nessun prezzo, si contatta il team vendite */}
+      {/* comprare una stazione: niente prezzo, si contatta il team vendite */}
       <section className="pannello piano-stazione">
         <span className="icona-tondo"><IconaStazione dimensione={20} /></span>
         <div>

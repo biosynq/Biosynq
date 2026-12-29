@@ -133,7 +133,7 @@
   margin-bottom: 20px;
 }
 
-/* ----- Testa della pagina: benvenuto (verde) a sinistra, anello (bianco) a destra ----- */
+/* la testa della pagina: il benvenuto (verde) a sinistra, l'anello (bianco) a destra */
 .home-testa {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;   /* il benvenuto prende lo spazio che resta */
@@ -147,7 +147,7 @@
   margin: 0;
 }
 
-/* Riquadro bianco con anello e legenda */
+/* il riquadro bianco con l'anello e la legenda */
 .home-salute {
   display: flex;
   align-items: center;
@@ -167,7 +167,7 @@
   height: 100%;
 }
 
-/* Animazione all'apertura: ogni pezzo "si disegna" partendo da zero */
+/* l'animazione quando si apre: ogni pezzo "si disegna" partendo da zero */
 .anello-pezzo {
   animation: disegna 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
@@ -197,7 +197,7 @@
   color: var(--testo-3);
 }
 
-/* Legenda: pallino colorato, nome dello stato e numero allineato a destra */
+/* la legenda: pallino colorato, nome dello stato e numero tutto a destra */
 .legenda {
   list-style: none;
   margin: 0;
@@ -227,7 +227,7 @@
   border-radius: 50%;
 }
 
-/* ----- iPad in verticale e telefono: il riquadro dell'anello va sotto il benvenuto ----- */
+/* iPad in verticale e telefono: il riquadro dell'anello va sotto il benvenuto */
 @media (max-width: 900px) {
   .home-testa {
     grid-template-columns: minmax(0, 1fr);
@@ -262,13 +262,13 @@
   }
 }
 
-/* ----- Richiedono attenzione (compare solo se c'è qualcosa) ----- */
+/* "Richiedono attenzione" (compare solo se c'è qualcosa) */
 .home-attenzione {
   margin-bottom: 22px;
 }
 
-/* min-width: 0 = la riga può stringersi quanto lo schermo: le cause lunghe (che non vanno a capo)
-   vengono tagliate con "…" invece di allargare la pagina e farla scorrere di lato sul telefono. */
+/* con min-width: 0 la riga si può stringere quanto lo schermo, così le cause lunghe (che non vanno a capo)
+   vengono tagliate con "…" invece di allargare la pagina e farla scorrere di lato sul telefono */
 .lista-avvisi li {
   min-width: 0;
 }
@@ -386,7 +386,7 @@
   box-shadow: var(--ombra-1);
 }
 
-/* Bottoni-filtro per stato ("Tutte 3", "In salute 1"...): sostituiscono i vecchi riquadri in alto */
+/* i bottoni per filtrare per stato ("Tutte 3", "In salute 1"...), al posto dei vecchi riquadri in alto */
 .stati {
   display: flex;
   flex-wrap: wrap;          /* sul telefono vanno a capo invece di uscire dallo schermo */
@@ -394,7 +394,7 @@
   margin-bottom: 14px;
 }
 
-/* Il colore di ogni stato: lo usano il pallino e il bordo quando il bottone è scelto */
+/* il colore di ogni stato, lo usano il pallino e il bordo quando il bottone è scelto */
 .stato-tutte       { --tono: var(--bosco-800); }
 .stato-verde       { --tono: #10b981; }
 .stato-giallo      { --tono: #f59e0b; }
@@ -402,7 +402,7 @@
 .stato-offline     { --tono: #64748b; }
 .stato-sconosciuto { --tono: #94a3b8; }
 
-/* button[type='button'] come in .interruttore: così vince sullo stile generale dei bottoni (index.css) */
+/* button[type='button'] come in .interruttore, così vince sullo stile generale dei bottoni (index.css) */
 .stati button[type='button'].stato-filtro {
   display: inline-flex;
   align-items: center;
@@ -413,7 +413,7 @@
   color: var(--testo-2);
   background: var(--superficie);
   border: 1px solid var(--linea);
-  border-radius: 999px;     /* forma a "pillola" */
+  border-radius: 999px;     /* forma a pillola */
   box-shadow: none;
 }
 
@@ -442,7 +442,7 @@
   background: var(--tono);
 }
 
-/* Bottone scelto: bordo e numero del colore dello stato, così si capisce subito quale filtro è attivo */
+/* il bottone scelto ha bordo e numero del colore dello stato, così si capisce subito quale filtro è attivo */
 .stati button[type='button'].stato-filtro.scelto {
   color: var(--testo);
   border-color: var(--tono);

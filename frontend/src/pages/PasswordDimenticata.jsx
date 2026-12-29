@@ -1,5 +1,5 @@
-// Pagina "Password dimenticata": l'utente scrive la sua email e riceve un link (valido 30 minuti)
-// per sceglierne una nuova. Stesso schema di RimandaEmail.
+// La pagina "Password dimenticata": l'utente scrive la sua email e riceve un link (vale 30 minuti)
+// per sceglierne una nuova. Funziona come RimandaEmail
 import { useState } from 'react'
 import CornicePubblica from '../components/CornicePubblica.jsx'
 import Logo from '../components/Logo.jsx'
@@ -9,14 +9,14 @@ import { passwordDimenticata } from '../api.js'
 
 function PasswordDimenticata() {
   const [email, setEmail] = useState('')
-  // 'pronto' → 'invio' → 'inviata' oppure 'errore' (come in RimandaEmail)
+  // da 'pronto' a 'invio' e poi 'inviata' o 'errore', come in RimandaEmail
   const [stato, setStato] = useState('pronto')
 
   async function invia(evento) {
     evento.preventDefault()
     setStato('invio')
     try {
-      // Il backend manda l'email con il link; se non ci riesce finiamo nel catch
+      // il backend manda l'email col link, se non ci riesce finiamo nel catch
       await passwordDimenticata(email)
       setStato('inviata')
     } catch {
@@ -24,8 +24,8 @@ function PasswordDimenticata() {
     }
   }
 
-  // Stessa frase sia se l'email esiste sia se non esiste: il backend risponde 204 in tutti e due i casi,
-  // così nessuno può usare questa pagina per scoprire chi è registrato.
+  // la frase è la stessa sia se l'email esiste sia se no, il backend risponde 204 in tutti e due i casi,
+  // così nessuno può usare questa pagina per scoprire chi è registrato
   if (stato === 'inviata') {
     return (
       <CornicePubblica>

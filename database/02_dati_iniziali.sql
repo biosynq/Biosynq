@@ -1,18 +1,14 @@
--- =====================================================================
--- BIOSYNQ - Dati iniziali
--- Da eseguire DOPO 01_tabelle.sql, nel SQL Editor di Supabase.
--- =====================================================================
+-- BIOSYNQ, i dati iniziali.
+-- Va lanciato dopo 01_tabelle.sql, nel SQL Editor di Supabase
 
--- ---------------------------------------------------------------------
--- COLTURE: le 5 colture iniziali con le loro soglie.
--- ATTENZIONE: valori PROVVISORI (ricerca del 14/11/2026), da confermare.
--- L'umidità del suolo è una stima nostra: va calibrata sul terreno reale.
--- temp_gelo = temperatura del SUOLO sotto cui c'è rischio gelo
--- (si usa la sonda e non il DHT11, che sotto 0 °C non è affidabile).
--- Il suolo di notte è più caldo dell'aria: per questo temp_gelo è
--- 2 °C più alta della temperatura a cui la pianta subisce danni.
--- id_coltura non si scrive: lo genera il database (IDENTITY).
--- ---------------------------------------------------------------------
+-- Le colture: le 5 iniziali con le loro soglie.
+-- occhio che sono valori provvisori, presi dalla nostra ricerca e ancora da confermare.
+-- l'umidità del suolo è una stima nostra e andrebbe tarata sul terreno vero.
+-- temp_gelo è la temperatura del suolo sotto la quale c'è rischio gelo
+-- (usiamo la sonda e non il DHT11, che sotto 0 °C non è affidabile).
+-- di notte il suolo è più caldo dell'aria, per questo temp_gelo è 2 °C più alta
+-- della temperatura a cui la pianta si rovina.
+-- id_coltura non lo scriviamo perché lo crea il database (IDENTITY)
 BEGIN;
 
 INSERT INTO colture
@@ -27,17 +23,15 @@ VALUES
 
 COMMIT;
 
--- Controllo: deve restituire 5 righe
+-- per controllare, deve dare 5 righe
 -- SELECT * FROM colture ORDER BY id_coltura;
 
--- ---------------------------------------------------------------------
--- PIANI: Free e Pro (decisi il 15/12/2026).
--- max_analisi_ai = consigli AI manuali al giorno, per stazione.
--- max_letture_forzate = quante volte al giorno si può usare "Misura ora" su ogni stazione.
--- max_campi 999 = in pratica illimitati.
--- costo = solo informativo, nessun pagamento vero.
--- durata_mesi NULL = il piano non scade.
--- ---------------------------------------------------------------------
+-- I piani, Free e Pro.
+-- max_analisi_ai sono i consigli AI chiesti a mano al giorno, per ogni stazione.
+-- max_letture_forzate è quante volte al giorno si può usare "Misura ora" su ogni stazione.
+-- max_campi a 999 vuol dire praticamente senza limite.
+-- costo è solo per informazione, non si paga niente davvero.
+-- durata_mesi NULL vuol dire che il piano non scade
 BEGIN;
 
 INSERT INTO piani
@@ -49,5 +43,5 @@ VALUES
 
 COMMIT;
 
--- Controllo: deve restituire 2 righe
+-- per controllare, deve dare 2 righe
 -- SELECT * FROM piani ORDER BY id_piano;

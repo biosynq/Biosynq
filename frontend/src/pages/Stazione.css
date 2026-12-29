@@ -116,9 +116,9 @@
   min-width: 0;
 }
 
-/* La colonna dell'AI scorre insieme alla pagina. Prima era "appiccicosa" (position: sticky): restava
-   ferma mentre scorreva la colonna di sinistra e, quando era più alta dello schermo, lo scorrimento
-   sembrava a scatti (prima una colonna, poi l'altra). */
+/* la colonna dell'AI scorre insieme alla pagina. Prima era "appiccicosa" (position: sticky): stava
+   ferma mentre scorreva quella di sinistra e, quando era più alta dello schermo, lo scorrimento
+   sembrava a scatti (prima una colonna e poi l'altra) */
 
 @media (max-width: 1100px) {
   .stazione-griglia {
@@ -373,7 +373,7 @@
 .scheda-tecnica .ko { color: #b91c1c; }
 .scheda-tecnica .tenue { color: var(--testo-3); font-weight: 500; }
 
-/* ----- Bottone "Misura ora", accanto a "Modifica" ----- */
+/* il bottone "Misura ora", vicino a "Modifica" */
 .stazione-testa .pagina-azioni {
   align-items: flex-start;      /* se sotto "Misura ora" compare la nota, "Modifica" resta in alto */
 }
@@ -395,7 +395,7 @@
   border-top-color: var(--smeraldo-600);
 }
 
-/* ----- Targhetta Online / Offline, accanto allo stato della stazione ----- */
+/* la targhetta Online / Offline, vicino allo stato della stazione */
 .connessione {
   display: inline-flex;
   align-items: center;

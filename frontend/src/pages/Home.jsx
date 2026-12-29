@@ -1,7 +1,7 @@
 // PANORAMICA (Home): il cruscotto dell'azienda agricola.
 // Tutto quello che si vede è calcolato nel browser a partire da UNA sola chiamata
 // al backend (GET /api/v1/stazioni): anello della salute, avvisi, filtri e carte delle stazioni.
-// Ordine della pagina (25/12, più semplice): benvenuto con anello → cosa richiede attenzione → le stazioni.
+// La pagina va in quest'ordine: benvenuto con l'anello, poi le cose che richiedono attenzione, poi le stazioni.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { caricaStazioni } from '../api.js'
@@ -21,32 +21,32 @@ const coloriStato = {
   sconosciuto: '#cbd5e1',
 }
 
-// --- Anello della salute delle stazioni (SVG disegnato a mano), nel riquadro bianco accanto al benvenuto ---
+// L'anello della salute delle stazioni (un SVG disegnato a mano), nel riquadro bianco vicino al benvenuto
 // Ogni stato è un pezzo di circonferenza: stroke-dasharray = "lunghezza del pezzo, resto vuoto",
 // stroke-dashoffset = da dove parte (subito dopo il pezzo precedente).
-// Es. 2 verdi e 2 gialle su 4 → ognuno occupa metà della circonferenza.
-// conteggi = quante stazioni per ogni stato, totale = quante in tutto.
+// per esempio con 2 verdi e 2 gialle su 4, ogni colore prende metà del cerchio.
+// conteggi è quante stazioni ci sono per ogni stato, totale quante in tutto
 function Anello({ conteggi, totale }) {
   const raggio = 62
-  // Lunghezza di un cerchio = 2 × π × raggio
+  // la lunghezza di un cerchio è 2 × π × raggio
   const circonferenza = 2 * Math.PI * raggio
-  // Quanta circonferenza è già occupata dai pezzi disegnati prima
+  // quanto cerchio è già occupato dai pezzi disegnati prima
   let giaDisegnato = 0
-  // Con zero stazioni la divisione per zero darebbe NaN: in quel caso scriviamo 0
+  // con zero stazioni si dividerebbe per zero e verrebbe NaN, allora scriviamo 0
   const percentuale = totale === 0 ? 0 : Math.round((conteggi.verde / totale) * 100)
 
   return (
     <div className="anello">
       <svg viewBox="0 0 160 160">
-        {/* Il cerchio di fondo, grigio chiaro: si vede dove non ci sono pezzi colorati */}
+        {/* il cerchio di fondo grigio chiaro, si vede dove non ci sono pezzi colorati */}
         <circle cx="80" cy="80" r={raggio} fill="none" stroke="#eef3f0" strokeWidth="16" />
         {Object.keys(coloriStato).map((stato) => {
           const quanti = conteggi[stato]
-          // Nessuna stazione in questo stato: niente da disegnare
+          // nessuna stazione in questo stato, non c'è niente da disegnare
           if (!quanti) return null
           const lunghezza = (quanti / totale) * circonferenza
-          // - 3 = un piccolo spazio vuoto tra un pezzo e l'altro.
-          // rotate(-90) = si parte dall'alto, come in un orologio, invece che da destra.
+          // il - 3 lascia un piccolo spazio vuoto tra un pezzo e l'altro.
+          // con rotate(-90) si parte dall'alto come in un orologio, invece che da destra
           const pezzo = (
             <circle
               key={stato}
@@ -75,8 +75,8 @@ function Anello({ conteggi, totale }) {
   )
 }
 
-// I bottoni-filtro per stato, sopra le carte: valore del filtro → testo del bottone.
-// '' = "Tutte" (nessun filtro). L'ordine è quello in cui compaiono.
+// i bottoni per filtrare per stato, sopra le carte: a sinistra il valore del filtro, a destra il testo del bottone.
+// '' vuol dire "Tutte", cioè nessun filtro. L'ordine è quello in cui compaiono
 const filtriStato = [
   ['', 'Tutte'],
   ['verde', etichette.verde],
@@ -86,14 +86,14 @@ const filtriStato = [
   ['sconosciuto', 'Senza dati'],
 ]
 
-// utente = il profilo di chi è entrato (serve per il saluto)
+// la prop utente è il profilo di chi è entrato, ci serve per il saluto
 function Home({ utente }) {
-  // Le carte ricevute dal backend. null = "non sono ancora arrivate" (diverso da [] = "nessuna stazione").
+  // le carte che arrivano dal backend. null vuol dire che non sono ancora arrivate, che è diverso da [] (nessuna stazione)
   const [carte, setCarte] = useState(null)
   const [errore, setErrore] = useState('')
 
-  // Filtri e ricerca (FE-3). '' = nessun filtro su quella voce.
-  // Il campo si salva come testo perché <select> lavora sempre con testi.
+  // i filtri e la ricerca (FE-3), '' vuol dire nessun filtro su quella voce.
+  // il campo lo salviamo come testo perché <select> lavora sempre con i testi
   const [cerca, setCerca] = useState('')
   const [filtroCampo, setFiltroCampo] = useState('')
   const [filtroColtura, setFiltroColtura] = useState('')
@@ -102,15 +102,15 @@ function Home({ utente }) {
 
   const vaiA = useNavigate()
 
-  // Chiediamo le stazioni DOPO che la pagina è stata disegnata, una volta sola quando la Home compare.
-  // Senza useEffect la richiesta partirebbe a ogni ridisegno, e ogni risposta ne causerebbe un altro: all'infinito.
+  // chiediamo le stazioni dopo che la pagina è stata disegnata, una volta sola quando la Home compare.
+  // senza useEffect la richiesta partirebbe a ogni ridisegno, e ogni risposta ne farebbe partire un altro, all'infinito
   useEffect(() => {
     async function carica() {
       try {
         setCarte(await caricaStazioni())
       } catch (e) {
         if (e.stato === 401) {
-          // 401 = sessione scaduta (es. dopo un riavvio del server) → al login
+          // 401 vuol dire sessione scaduta (magari il server si è riavviato), quindi al login
           vaiA('/login')
         } else {
           setErrore(e.message)
@@ -120,25 +120,26 @@ function Home({ utente }) {
     carica()
   }, [vaiA])
 
-  // I numeri del cruscotto.
-  // useMemo = "ricorda il risultato e ricalcolalo solo se cambia [carte]". La pagina si ridisegna a ogni
-  // lettera scritta nella ricerca: i numeri però dipendono solo dalle carte, e rifare i conti sarebbe inutile.
+  // i numeri del cruscotto.
+  // useMemo si ricorda il risultato e lo ricalcola solo se cambia quello tra le [], qui carte.
+  // la pagina si ridisegna a ogni lettera scritta nella ricerca, ma i numeri dipendono solo dalle carte
+  // e rifare i conti ogni volta sarebbe inutile
   const riepilogo = useMemo(() => {
     if (!carte) return null
-    // Per ogni carta, +1 al contatore del suo stato (es. conteggi['verde']++)
+    // per ogni carta aggiungiamo 1 al contatore del suo stato (tipo conteggi['verde']++)
     const conteggi = { verde: 0, giallo: 0, rosso: 0, sconosciuto: 0, offline: 0 }
     for (const c of carte) conteggi[statoDi(c)]++
 
     // Le stazioni da guardare per prime: pericolo, poi attenzione, poi offline
     const ordine = { rosso: 0, giallo: 1, offline: 2 }
-    // "in" = la chiave esiste nell'oggetto? Verde e sconosciuto non ci sono, quindi vengono scartati.
-    // sort mette prima il numero più basso: rosso (0), giallo (1), offline (2).
+    // in controlla se la chiave c'è nell'oggetto. Verde e sconosciuto non ci sono, quindi vengono scartati.
+    // sort mette prima il numero più basso: rosso (0), giallo (1), offline (2)
     const daGuardare = carte
       .filter((c) => statoDi(c) in ordine)
       .sort((a, b) => ordine[statoDi(a)] - ordine[statoDi(b)])
 
-    // Voci delle tendine: solo i campi e le colture che l'utente ha DAVVERO nelle sue stazioni.
-    // Due stazioni nello stesso campo non devono creare due voci uguali: .some() e .includes() evitano i doppioni.
+    // le voci delle tendine: solo i campi e le colture che l'utente ha davvero nelle sue stazioni.
+    // due stazioni nello stesso campo non devono fare due voci uguali, .some() e .includes() servono a evitare i doppioni
     const campi = []
     const colture = []
     for (const c of carte) {
@@ -152,7 +153,7 @@ function Home({ utente }) {
     return { conteggi, daGuardare, campi, colture }
   }, [carte])
 
-  // ----- Stati della pagina: errore, caricamento, dati pronti. Il primo che vale esce subito con return -----
+  // la pagina può essere in errore, in caricamento o pronta: il primo caso che vale esce subito con return
   if (errore) {
     return (
       <>
@@ -162,7 +163,7 @@ function Home({ utente }) {
     )
   }
 
-  // Mentre aspettiamo i dati mostriamo dei rettangoli grigi ("scheletro") al posto di benvenuto e carte
+  // mentre aspettiamo i dati facciamo vedere dei rettangoli grigi (lo "scheletro") al posto del benvenuto e delle carte
   if (carte === null) {
     return (
       <div className="caricamento-pagina">
@@ -173,19 +174,19 @@ function Home({ utente }) {
   }
 
   const totale = carte.length
-  // Tiriamo fuori dal riepilogo i pezzi che servono, per scrivere meno nel JSX
+  // tiriamo fuori dal riepilogo i pezzi che servono, così nel JSX scriviamo meno
   const { conteggi, daGuardare, campi, colture } = riepilogo
 
-  // Le carte da mostrare. Il filtro avviene tutto nel browser: le carte le abbiamo già.
-  // Una carta passa se supera TUTTI i controlli; un filtro vuoto ('') fa passare tutto.
-  // toLowerCase su tutti e due i testi: cercando "nord" si trova anche "Uliveto Nord".
+  // le carte da far vedere. Il filtro lo fa tutto il browser, tanto le carte le abbiamo già.
+  // una carta passa se supera tutti i controlli, e un filtro vuoto ('') fa passare tutto.
+  // toLowerCase su tutti e due i testi, così cercando "nord" si trova anche "Uliveto Nord"
   const carteFiltrate = carte.filter((c) =>
     (cerca === '' || c.nome.toLowerCase().includes(cerca.toLowerCase())) &&
     (filtroCampo === '' || String(c.idCampo) === filtroCampo) &&
     (filtroColtura === '' || c.colture.includes(filtroColtura)) &&
     (filtroStato === '' || statoDi(c) === filtroStato)
   )
-  // Almeno un filtro scelto? Un testo vuoto vale "falso", uno pieno vale "vero". Serve a mostrare "Azzera".
+  // c'è almeno un filtro scelto? un testo vuoto conta come falso, uno pieno come vero. Serve per far vedere "Azzera"
   const filtriAttivi = cerca || filtroCampo || filtroColtura || filtroStato
 
   function azzeraFiltri() {
@@ -197,23 +198,23 @@ function Home({ utente }) {
 
   return (
     <>
-      {/* ===== TESTA: benvenuto (verde) + riquadro bianco con l'anello, uno accanto all'altro ===== */}
+      {/* la testa della pagina: il benvenuto (verde) e il riquadro bianco con l'anello, uno vicino all'altro */}
       <div className="home-testa">
         <section className="home-hero">
           <div className="home-hero-testo">
             <h1>{saluto()}, {utente.nomeUtente}</h1>
-            {/* Il riepilogo delle stazioni lo fa l'anello qui accanto; la frase serve solo se non ce ne sono */}
+            {/* il riepilogo delle stazioni lo fa l'anello qui vicino, la frase serve solo se non ce ne sono */}
             {totale === 0 && <p>Collega la prima stazione per iniziare a monitorare i tuoi campi.</p>}
             <div className="pagina-azioni">
               <button onClick={() => vaiA('/aggiungi-stazione')}><IconaPiu dimensione={18} /> Aggiungi stazione</button>
-              {/* La mappa c'è solo con almeno 2 stazioni (regola del PDF) */}
+              {/* la mappa c'è solo con almeno 2 stazioni, come avevamo scritto nel PDF */}
               {totale > 1 && (
                 <button type="button" onClick={() => vaiA('/mappa')}><IconaMappa dimensione={18} /> Apri mappa</button>
               )}
             </div>
           </div>
-          {/* Senza stazioni non c'è l'anello: resta la decorazione di prima (onde e foglia).
-              aria-hidden = i lettori di schermo la saltano */}
+          {/* senza stazioni l'anello non c'è e resta la decorazione di prima (onde e foglia).
+              con aria-hidden i lettori di schermo la saltano */}
           {totale === 0 && (
             <div className="home-hero-arte" aria-hidden="true">
               <span className="onda o1" />
@@ -224,8 +225,8 @@ function Home({ utente }) {
           )}
         </section>
 
-        {/* Anello della salute + legenda, in un riquadro bianco: sul bianco i colori si distinguono bene
-            (sul verde del benvenuto il verde "In salute" si confondeva). "Senza dati" solo se serve. */}
+        {/* l'anello della salute con la legenda, in un riquadro bianco perché sul bianco i colori si distinguono bene
+            (sul verde del benvenuto il verde "In salute" si confondeva). "Senza dati" c'è solo se serve */}
         {totale > 0 && (
           <section className="pannello home-salute">
             <Anello conteggi={conteggi} totale={totale} />
@@ -245,7 +246,7 @@ function Home({ utente }) {
       </div>
 
       {totale === 0 ? (
-        /* Nessuna stazione: un solo invito chiaro */
+        /* nessuna stazione: un invito solo, chiaro */
         <div className="pannello vuoto">
           <span className="icona-grande"><IconaStazione dimensione={34} /></span>
           <h3>Nessuna stazione attiva</h3>
@@ -255,7 +256,7 @@ function Home({ utente }) {
         </div>
       ) : (
         <>
-          {/* ===== RICHIEDONO ATTENZIONE: compare solo se c'è qualcosa da guardare ===== */}
+          {/* "Richiedono attenzione", compare solo se c'è qualcosa da guardare */}
           {daGuardare.length > 0 && (
             <section className="pannello home-attenzione">
               <div className="pannello-testa">
@@ -267,7 +268,7 @@ function Home({ utente }) {
                   const s = statoDi(c)
                   return (
                     <li key={c.idStazione}>
-                      {/* Tutta la riga è un link alla stazione: un clic e ci sei */}
+                      {/* tutta la riga è un link alla stazione, un clic e ci sei */}
                       <Link to={`/stazione/${c.idStazione}`} className={`avviso-riga avviso-riga-${s}`}>
                         <span className="avviso-riga-segno" />
                         <span className="avviso-riga-testo">
@@ -283,7 +284,7 @@ function Home({ utente }) {
             </section>
           )}
 
-          {/* ===== LE TUE STAZIONI ===== */}
+          {/* le tue stazioni */}
           <section className="pannello home-stazioni">
             <div className="pannello-testa">
               <div>
@@ -296,10 +297,10 @@ function Home({ utente }) {
               </div>
             </div>
 
-            {/* Bottoni-filtro per stato, con il numero dentro: sostituiscono i vecchi riquadri in alto.
-                Stanno SOPRA le carte, così cliccandoli si vede subito il risultato.
+            {/* i bottoni per filtrare per stato, col numero dentro (hanno preso il posto dei vecchi riquadri in alto).
+                stanno sopra le carte, così cliccandoli si vede subito il risultato.
                 "Senza dati" compare solo se c'è almeno una stazione senza dati.
-                aria-pressed = dice ai lettori di schermo se il bottone è "acceso". */}
+                aria-pressed dice ai lettori di schermo se il bottone è acceso */}
             <div className="stati" role="group" aria-label="Filtra per stato">
               {filtriStato
                 .filter(([s]) => s !== 'sconosciuto' || conteggi.sconosciuto > 0)
@@ -318,7 +319,7 @@ function Home({ utente }) {
                 ))}
             </div>
 
-            {/* Ricerca e tendine (campo, coltura) */}
+            {/* la ricerca e le tendine (campo e coltura) */}
             <div className="filtri">
               <label className="filtro-cerca">
                 <IconaCerca dimensione={18} />
@@ -343,7 +344,7 @@ function Home({ utente }) {
               )}
             </div>
 
-            {/* Le carte (o la tabella), oppure "nessun risultato" se i filtri escludono tutto */}
+            {/* le carte (o la tabella), oppure "nessun risultato" se i filtri tolgono tutto */}
             {carteFiltrate.length === 0 ? (
               <div className="vuoto">
                 <span className="icona-grande"><IconaCerca dimensione={30} /></span>
@@ -374,7 +375,7 @@ function Home({ utente }) {
                       const s = statoDi(c)
                       const m = c.ultimaMisura
                       return (
-                        // Tutta la riga è cliccabile e apre la pagina della stazione
+                        // tutta la riga si può cliccare e apre la pagina della stazione
                         <tr key={c.idStazione} onClick={() => vaiA(`/stazione/${c.idStazione}`)}>
                           <td>
                             <strong>{c.nome}</strong>

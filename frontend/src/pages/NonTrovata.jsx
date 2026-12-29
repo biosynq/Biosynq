@@ -1,4 +1,4 @@
-// Pagina 404: compare quando l'indirizzo non corrisponde a nessuna Route di App.jsx.
+// La pagina 404, compare quando l'indirizzo non corrisponde a nessuna Route di App.jsx
 import { useNavigate } from 'react-router'
 import { IconaFoglia } from '../components/Icone.jsx'
 

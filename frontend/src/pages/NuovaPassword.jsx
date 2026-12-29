@@ -1,5 +1,5 @@
-// Pagina aperta dal link dell'email "Nuova password": /nuova-password?codice=kQ8x...
-// A differenza di Conferma.jsx NON parte da sola: prima l'utente sceglie la password, poi preme Salva.
+// La pagina che si apre col link dell'email "Nuova password": /nuova-password?codice=xxx...
+// Diversamente da Conferma.jsx non parte da sola: prima l'utente sceglie la password e poi preme Salva
 import { useState } from 'react'
 import CornicePubblica from '../components/CornicePubblica.jsx'
 import Logo from '../components/Logo.jsx'
@@ -8,23 +8,23 @@ import { Link, useSearchParams } from 'react-router'
 import { nuovaPassword } from '../api.js'
 
 function NuovaPassword() {
-  // Il codice segreto sta nell'indirizzo, dopo ?codice= (useSearchParams legge quella parte)
+  // il codice segreto sta nell'indirizzo dopo ?codice=, e useSearchParams legge proprio quella parte
   const [parametri] = useSearchParams()
   const codice = parametri.get('codice')
 
-  // Le due caselle, il messaggio di errore e inInvio (bottone spento mentre aspettiamo il backend)
+  // le due caselle, il messaggio di errore e inInvio (il bottone è spento mentre aspettiamo il backend)
   const [password, setPassword] = useState('')
   const [ripeti, setRipeti] = useState('')
   const [errore, setErrore] = useState('')
   const [inInvio, setInInvio] = useState(false)
-  // 'modulo' → 'ok' oppure 'scaduto'
+  // parte da 'modulo' e poi diventa 'ok' oppure 'scaduto'
   const [esito, setEsito] = useState('modulo')
 
   async function salva(evento) {
     evento.preventDefault()
     setErrore('')
 
-    // Controllo solo del sito: il backend riceve UNA password, il "ripeti" serve a evitare errori di battitura.
+    // questo controllo lo fa solo il sito: al backend arriva una password sola, il "ripeti" serve solo contro gli errori di battitura
     if (password !== ripeti) {
       setErrore('Le due password non coincidono')
       return
@@ -35,8 +35,8 @@ function NuovaPassword() {
       await nuovaPassword(codice, password)
       setEsito('ok')
     } catch (e) {
-      // 410 = scaduto o già usato, 400 = link sbagliato (la password la controlla già il browser con minLength):
-      // in tutti e due i casi serve un link nuovo.
+      // 410 se è scaduto o già usato, 400 se il link è sbagliato (la password la controlla già il browser con minLength).
+      // in tutti e due i casi serve un link nuovo
       if (e.stato === 410 || e.stato === 400) {
         setEsito('scaduto')
       } else {
@@ -47,7 +47,7 @@ function NuovaPassword() {
     }
   }
 
-  // Link senza codice (tagliato) = come un link scaduto.
+  // un link senza codice (tagliato) lo trattiamo come un link scaduto
   if (!codice || esito === 'scaduto') {
     return (
       <CornicePubblica>

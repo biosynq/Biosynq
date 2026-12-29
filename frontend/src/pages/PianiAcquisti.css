@@ -1,8 +1,6 @@
-/* =====================================================================
-   PIANI E ACQUISTI + CONTATTA IL TEAM VENDITE
-   ===================================================================== */
+/* Piani e acquisti, e la pagina "Contatta il team vendite" */
 
-/* Le due carte dei piani affiancate; sotto i 760 px una sotto l'altra */
+/* le due carte dei piani una accanto all'altra, sotto i 760 px una sotto l'altra */
 .piani-griglia {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -20,7 +18,7 @@
   gap: 14px;
 }
 
-/* Il piano dell'utente: bordo verde, così si riconosce a colpo d'occhio */
+/* il piano dell'utente ha il bordo verde, così si riconosce subito */
 .piano-carta.piano-attuale {
   border-color: var(--smeraldo-600);
   box-shadow: 0 0 0 3px var(--menta-100), var(--ombra-1);
@@ -83,7 +81,7 @@
   color: var(--smeraldo-600);
 }
 
-/* Link con l'aspetto di un bottone (porta a un'altra pagina, quindi è un <Link> e non un <button>) */
+/* un link che sembra un bottone (porta a un'altra pagina, per questo è un <Link> e non un <button>) */
 .piano-bottone {
   display: inline-flex;
   align-items: center;
@@ -105,7 +103,7 @@
   box-shadow: var(--ombra-2);
 }
 
-/* Riquadro "Acquista una stazione": icona, testo, bottone in riga (in colonna sul telefono) */
+/* il riquadro "Acquista una stazione": icona, testo e bottone in riga (sul telefono in colonna) */
 .piano-stazione {
   display: flex;
   align-items: center;
@@ -135,7 +133,7 @@
   }
 }
 
-/* ----- Pagina "Contatta il team vendite" ----- */
+/* la pagina "Contatta il team vendite" */
 .contatta {
   display: flex;
   align-items: flex-start;
@@ -186,7 +184,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Un tocco seleziona tutto l'indirizzo: comodo per copiarlo */
+/* con un tocco si seleziona tutto l'indirizzo, comodo da copiare */
 .selezionabile {
   user-select: all;
   -webkit-user-select: all;

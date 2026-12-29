@@ -1,5 +1,5 @@
-// Pagina aperta dal link dell'email di conferma: /conferma?codice=kQ8x...
-// Appena compare, manda il codice al backend (POST /api/v1/auth/conferma) e mostra com'è andata.
+// La pagina che si apre col link dell'email di conferma: /conferma?codice=xxx...
+// Appena compare manda il codice al backend (POST /api/v1/auth/conferma) e fa vedere com'è andata
 import { useEffect, useState } from 'react'
 import CornicePubblica from '../components/CornicePubblica.jsx'
 import Logo from '../components/Logo.jsx'
@@ -9,36 +9,36 @@ import { confermaEmail } from '../api.js'
 import RimandaEmail from '../components/RimandaEmail.jsx'
 
 function Conferma() {
-  // useSearchParams legge la parte dopo il "?" dell'indirizzo (la "query string").
-  // Con /conferma?codice=abc → parametri.get('codice') = 'abc' (null se manca).
+  // useSearchParams legge la parte dopo il ? nell'indirizzo (si chiama query string).
+  // con /conferma?codice=abc, parametri.get('codice') dà 'abc' (null se manca)
   const [parametri] = useSearchParams()
   const codice = parametri.get('codice')
 
-  // 'attesa' → 'ok' | 'scaduto' | 'errore'
+  // parte da 'attesa' e poi diventa 'ok', 'scaduto' o 'errore'
   const [esito, setEsito] = useState('attesa')
 
-  // Una volta sola quando la pagina compare (e se cambia il codice).
-  // In sviluppo React esegue gli useEffect DUE volte (StrictMode): la seconda richiesta
-  // trova l'account già confermato e il backend risponde comunque 204, quindi va bene.
+  // parte una volta quando la pagina compare (e se cambia il codice).
+  // in sviluppo React fa partire gli useEffect due volte (per lo StrictMode), ma la seconda richiesta
+  // trova l'account già confermato e il backend risponde 204 lo stesso, quindi va bene
   useEffect(() => {
     async function conferma() {
       if (!codice) {
-        setEsito('errore')   // indirizzo senza codice (link tagliato)
+        setEsito('errore')   // nell'indirizzo non c'è il codice (link tagliato)
         return
       }
       try {
         await confermaEmail(codice)
         setEsito('ok')
       } catch (e) {
-        // 410 = scaduto o già usato; 400 = codice sbagliato: in tutti e due i casi serve un link nuovo.
-        // Altri errori (server spento) → messaggio generico.
+        // 410 se è scaduto o già usato, 400 se il codice è sbagliato: in tutti e due i casi serve un link nuovo.
+        // per gli altri errori (server spento) un messaggio generico
         setEsito(e.stato === 410 || e.stato === 400 ? 'scaduto' : 'errore')
       }
     }
     conferma()
   }, [codice])
 
-  // Una faccia della pagina per ogni esito: attesa, ok, scaduto, errore
+  // la pagina cambia faccia per ogni esito: attesa, ok, scaduto, errore
   if (esito === 'attesa') {
     return (
       <CornicePubblica>
@@ -66,7 +66,7 @@ function Conferma() {
         <div className="pubblica-logo-mobile"><Logo /></div>
         <div className="esito-icona errore"><IconaAllarme dimensione={28} /></div>
         <h2>Link scaduto o non valido</h2>
-        {/* Qui non sappiamo l'email dell'utente: RimandaEmail senza "email" mostra la casella per scriverla. */}
+        {/* qui l'email dell'utente non la sappiamo, e RimandaEmail senza email fa vedere la casella per scriverla */}
         <p className="sottotitolo">Scrivi la tua email e ti mandiamo un link nuovo.</p>
         <RimandaEmail />
       </CornicePubblica>
@@ -81,7 +81,7 @@ function Conferma() {
       <p className="messaggio-errore">
         Non è stato possibile confermare l'account. Controlla di aver aperto il link completo, o riprova più tardi.
       </p>
-      {/* Una via d'uscita: senza questo bottone l'utente resterebbe bloccato su questa pagina */}
+      {/* una via d'uscita, sennò l'utente resterebbe bloccato su questa pagina */}
       <Link to="/login" className="bottone-link">Torna ad Accedi</Link>
     </CornicePubblica>
   )

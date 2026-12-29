@@ -1,5 +1,5 @@
-// DETTAGLIO di UNA stazione (es. /stazione/2): la "scheda clinica" di un punto di misura.
-// I dati arrivano dal backend: GET /api/v1/stazioni/{id} (vedi DettaglioStazioneDto).
+// Il dettaglio di una stazione (tipo /stazione/2), una specie di "cartella clinica" del punto di misura.
+// I dati arrivano dal backend con GET /api/v1/stazioni/{id} (vedi DettaglioStazioneDto)
 // In alto chi è e come sta; a sinistra parametri, storico, nutrienti e colture;
 // a destra consigli dell'AI e scheda tecnica (sensori, segnale, posizione).
 import { useEffect, useState } from 'react'
@@ -19,8 +19,8 @@ import {
 } from '../components/Icone.jsx'
 import './Stazione.css'
 
-// Qualità del segnale Wi-Fi a partire dai dBm: sono numeri negativi, più vicini a 0 = segnale migliore
-// (-50 ottimo, -85 debole). I return sono in ordine: vale il primo che corrisponde.
+// la qualità del segnale Wi-Fi a partire dai dBm. Sono numeri negativi e più sono vicini a 0 più il segnale è buono
+// (-50 ottimo, -85 debole). I return sono in ordine, vale il primo che corrisponde
 function qualitaSegnale(rssi) {
   if (rssi === null || rssi === undefined) return null
   if (rssi >= -60) return 'Ottimo'
@@ -29,25 +29,25 @@ function qualitaSegnale(rssi) {
   return 'Debole'
 }
 
-// utente = il profilo che arriva da App (serve solo a passare il piano ai grafici)
+// la prop utente è il profilo che arriva da App, ci serve solo per passare il piano ai grafici
 function Stazione({ utente }) {
-  // useParams legge le parti variabili dell'indirizzo: per /stazione/2 → { id: '2' }
+  // useParams legge le parti che cambiano nell'indirizzo, per /stazione/2 dà { id: '2' }
   const { id } = useParams()
-  // Il JSON ricevuto: { carta, colture }. null = non è ancora arrivato.
+  // il JSON che arriva, { carta, colture }. null finché non arriva
   const [dettaglio, setDettaglio] = useState(null)
   // true se il backend ha risposto 404 (stazione inesistente o di un altro utente)
   const [nonTrovata, setNonTrovata] = useState(false)
   const [errore, setErrore] = useState('')
   const vaiA = useNavigate()
 
-  // Tra le dipendenze c'è anche id: passando da /stazione/2 a /stazione/3 la richiesta riparte.
+  // tra le dipendenze c'è anche id, così passando da /stazione/2 a /stazione/3 la richiesta riparte
   useEffect(() => {
     async function carica() {
       try {
         setDettaglio(await caricaDettaglio(id))
       } catch (e) {
         if (e.stato === 401) vaiA('/login')
-        // 404 = non esiste o non è tua; 400 = l'id non è un numero (es. /stazione/abc): per l'utente è uguale
+        // 404 se non esiste o non è tua, 400 se l'id non è un numero (tipo /stazione/abc). Per l'utente è uguale
         else if (e.stato === 404 || e.stato === 400) setNonTrovata(true)
         else setErrore(e.message)
       }
@@ -55,7 +55,7 @@ function Stazione({ utente }) {
     carica()
   }, [id, vaiA])
 
-  // Return anticipati, uno per situazione: non trovata, errore, caricamento
+  // dei return anticipati, uno per ogni situazione: non trovata, errore, caricamento
   if (nonTrovata) {
     return (
       <div className="pannello vuoto">
@@ -88,15 +88,15 @@ function Stazione({ utente }) {
     )
   }
 
-  // Da qui in poi i dati ci sono. Variabili di comodo per scrivere meno nel JSX.
+  // da qui in poi i dati ci sono. Queste variabili servono solo a scrivere meno nel JSX
   const carta = dettaglio.carta
   // null se la stazione non ha ancora mandato misure
   const misura = carta.ultimaMisura
   const stato = statoDi(carta)
   const colture = dettaglio.colture
 
-  // I 3 parametri con tachimetro: sono gli unici con un minimo e un massimo nelle colture.
-  // sogliaComune = la zona che va bene per TUTTE le colture della stazione (la stessa dei grafici).
+  // i 3 parametri col tachimetro, sono gli unici che hanno un minimo e un massimo nelle colture.
+  // sogliaComune dà la zona che va bene per tutte le colture della stazione (la stessa dei grafici)
   const tachimetri = misura === null ? [] : [
     { nome: 'Umidità suolo', valore: misura.umiditaSuolo, unita: '%', Icona: IconaGoccia,
       soglia: sogliaComune(colture, (c) => [c.umidSuoloMin, c.umidSuoloMax]) },
@@ -115,18 +115,18 @@ function Stazione({ utente }) {
       nota: carta.staPiovendo ? 'Sta piovendo' : null },
   ]
 
-  // Nutrienti: sono valori INDICATIVI, la sonda li stima dalla conducibilità e non li misura davvero.
-  // Barre orizzontali: la più lunga è quella del valore più alto, le altre in proporzione.
+  // i nutrienti sono valori indicativi, la sonda li stima dalla conducibilità e non li misura davvero.
+  // nelle barre orizzontali la più lunga è quella del valore più alto, le altre in proporzione
   const nutrienti = misura === null ? [] : [
     { nome: 'Azoto', sigla: 'N', v: misura.azoto, classe: 'n' },
     { nome: 'Fosforo', sigla: 'P', v: misura.fosforo, classe: 'p' },
     { nome: 'Potassio', sigla: 'K', v: misura.potassio, classe: 'k' },
   ]
-  // × 1.15 lascia un po' di spazio vuoto in fondo alla barra più lunga; il 1 iniziale evita di dividere per zero
+  // il × 1.15 lascia un po' di spazio in fondo alla barra più lunga, l'1 all'inizio evita di dividere per zero
   const scalaNutrienti = Math.max(1, ...nutrienti.map((n) => n.v ?? 0)) * 1.15
 
-  // Avvisi sotto l'intestazione: offline, motivo del colore, sensori guasti (FE-10).
-  // === false e non !misura.dhtOk: se l'informazione manca (null) non vogliamo dire "guasto".
+  // gli avvisi sotto l'intestazione: offline, il motivo del colore, i sensori guasti (FE-10).
+  // usiamo === false e non !misura.dhtOk perché se l'informazione manca (null) non vogliamo dire "guasto"
   const avvisi = []
   if (carta.offline) avvisi.push({ tono: 'grigio', Icona: IconaOffline, testo: testoOffline(carta.ultimoContatto) })
   else if (carta.causaStato) avvisi.push({ tono: stato === 'rosso' ? 'rosso' : 'giallo', Icona: IconaAllarme, testo: carta.causaStato })
@@ -151,7 +151,7 @@ function Stazione({ utente }) {
             <div className="stazione-nome">
               <h1>{carta.nome}</h1>
               <span className={`badge badge-${stato}`}>{etichette[stato]}</span>
-              {/* Collegata adesso? Se i dati sono vecchi di ore, l'etichetta qui sopra dice già "offline" */}
+              {/* è collegata adesso? se i dati sono vecchi di ore l'etichetta qui sopra dice già "offline" */}
               {!carta.offline && <StatoConnessione idStazione={id} />}
             </div>
             <div className="stazione-meta">
@@ -165,7 +165,7 @@ function Stazione({ utente }) {
           </div>
         </div>
         <div className="pagina-azioni">
-          {/* alArrivo={setDettaglio}: quando arriva la misura nuova, la pagina mostra i valori aggiornati */}
+          {/* con alArrivo={setDettaglio}, quando arriva la misura nuova la pagina fa vedere i valori aggiornati */}
           <MisuraOra idStazione={id} offline={carta.offline}
                      ultimaRicezione={misura?.dataRicezione} alArrivo={setDettaglio} />
           <button type="button" onClick={() => vaiA(`/stazione/${id}/modifica`)}>
@@ -200,7 +200,7 @@ function Stazione({ utente }) {
                 </div>
               </div>
               <div className="stazione-tachimetri">
-                {/* {...t} passa in una volta nome, valore, unita, soglia e Icona. spento = stazione offline → tutto grigio */}
+                {/* {...t} passa in un colpo nome, valore, unita, soglia e Icona. spento è true se la stazione è offline, e allora è tutto grigio */}
                 {tachimetri.map((t) => (
                   <Tachimetro key={t.nome} {...t} spento={carta.offline} />
                 ))}
@@ -221,9 +221,9 @@ function Stazione({ utente }) {
             </section>
           )}
 
-          {/* Il grafico chiede da solo le misure al backend. Le colture gli servono per la zona ideale,
-              giorniStorico per bloccare i periodi non inclusi nel piano, ultimaRicezione per aggiornarsi dopo "Misura ora".
-              ?. = se utente o piano non ci sono, vale undefined invece di dare errore. */}
+          {/* il grafico le misure se le chiede da solo. Le colture gli servono per la zona ideale,
+              giorniStorico per bloccare i periodi che il piano non ha, ultimaRicezione per aggiornarsi dopo "Misura ora".
+              con ?. se utente o piano non ci sono viene undefined invece di dare errore */}
           <GraficoStorico
             idStazione={id}
             nomeStazione={carta.nome}
@@ -269,7 +269,7 @@ function Stazione({ utente }) {
               </div>
               <ul className="colture">
                 {colture.map((c) => {
-                  // Ogni coltura ha il suo stato, calcolato dal backend sull'ultima misura
+                  // ogni coltura ha il suo stato, che il backend calcola sull'ultima misura
                   const s = c.stato.toLowerCase()
                   return (
                     <li key={c.coltura.idColtura} className={`coltura coltura-${s}`}>
@@ -293,7 +293,7 @@ function Stazione({ utente }) {
 
         {/* ===== COLONNA LATERALE ===== */}
         <aside className="stazione-lato">
-          {/* Anche i consigli li chiede da solo. Con la stazione offline il bottone per chiederne uno è spento */}
+          {/* anche i consigli se li chiede da solo. Con la stazione offline il bottone per chiederne uno è spento */}
           <ConsigliAi idStazione={id} offline={carta.offline} />
 
           <section className="pannello scheda-tecnica">
@@ -302,11 +302,11 @@ function Stazione({ utente }) {
             </div>
             <dl>
               <div><dt>ID stazione</dt><dd>#{carta.idStazione}</dd></div>
-              {/* Versione del programma della stazione: la manda lei quando si registra (trattino se non è nota) */}
+              {/* la versione del programma della stazione, la manda lei quando si registra (trattino se non si sa) */}
               <div><dt>Firmware</dt><dd>{dettaglio.firmwareVersion ? `v${dettaglio.firmwareVersion}` : '—'}</dd></div>
               <div><dt>Ultimo contatto</dt><dd>{carta.ultimoContatto ? orarioItaliano(carta.ultimoContatto) : '—'}</dd></div>
               <div>
-                {/* Tre casi: nessuna misura ancora (trattino, non lo sappiamo), guasto, operativo */}
+                {/* tre casi: ancora nessuna misura (trattino, non lo sappiamo), guasto, funziona */}
                 <dt>Sensore aria</dt>
                 <dd>{misura === null ? '—' : misura.dhtOk === false
                   ? <span className="ko"><IconaAllarme dimensione={14} /> Guasto</span>
