@@ -42,19 +42,18 @@ public class GeminiLlmClient implements LlmClient {
             @Value("${gemini.model:gemini-3.5-flash-lite}") String model) {
         this.apiKey = apiKey != null ? apiKey.trim() : "";
         this.model = model != null ? model.trim() : "gemini-3.5-flash-lite";
-        // CORREZIONE (Francesco, 25/11) - TEMPI MASSIMI DI ATTESA (timeout).
-        // Prima c'era "RestClient.create()", che NON ha nessun tempo massimo: se i server di Google
-        // ricevono la richiesta ma non rispondono (succede quando sono sovraccarichi), il backend
-        // resterebbe fermo ad aspettare per sempre. Il problema è che i metodi @Scheduled di Spring
-        // (il controllo periodico dell'AI) di default girano tutti su UN SOLO "operaio" (thread):
-        // se quell'operaio resta bloccato qui, si fermano anche tutti gli altri timer del backend,
-        // senza nessun errore visibile nei log. Con i timeout, invece, dopo il tempo stabilito
-        // la chiamata lancia un'eccezione, e il servizio AI può fare il fallback (Requisito AI-4):
-        // salta l'analisi e riprova al giro successivo.
-        //  - connectTimeout = quanto aspettare per COLLEGARSI ai server di Google (10 secondi bastano:
-        //    se in 10 secondi non riesce nemmeno a collegarsi, la rete o Google hanno un problema);
-        //  - readTimeout = quanto aspettare la RISPOSTA una volta collegati (60 secondi: Gemini deve
-        //    "pensare" e scrivere il testo, di solito ci mette pochi secondi, 60 è un margine ampio).
+        // Correzione mia (Francesco): i tempi massimi di attesa, cioè i timeout.
+        // Prima c'era RestClient.create(), che non ha nessun tempo massimo. Se i server di Google ricevono
+        // la richiesta ma non rispondono (capita quando sono sovraccarichi) il backend starebbe fermo ad aspettare
+        // per sempre. E il guaio è che i metodi @Scheduled di Spring (il controllo periodico dell'AI) di default
+        // girano tutti su un solo thread, cioè un solo "operaio": se resta bloccato qui si fermano anche
+        // tutti gli altri timer del backend, e nei log non si vede nessun errore.
+        // Con i timeout invece, passato il tempo, la chiamata lancia un'eccezione e il servizio AI fa il
+        // fallback (requisito AI-4): salta l'analisi e riprova al giro dopo.
+        // connectTimeout è quanto aspettare per collegarsi a Google: 10 secondi bastano, se in 10 secondi
+        // non riesce neanche a collegarsi c'è un problema di rete o di Google.
+        // readTimeout è quanto aspettare la risposta una volta collegati: 60 secondi, perché Gemini deve
+        // "pensare" e scrivere il testo. Di solito ci mette pochi secondi, quindi 60 è un margine largo
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(60));
@@ -80,15 +79,15 @@ public class GeminiLlmClient implements LlmClient {
         // 2) Costruiamo l'URL completo della chiamata POST, es.:
         //    https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
         //
-        // CORREZIONE (Francesco, 25/11) - LA CHIAVE NON STA PIÙ NELL'INDIRIZZO.
-        // Prima l'indirizzo finiva con "?key=AIza...", cioè la chiave segreta era scritta dentro l'URL.
-        // Il problema: quando la connessione cade, Spring scrive nei log un errore del tipo
+        // Correzione mia (Francesco): la chiave non sta più nell'indirizzo.
+        // Prima l'indirizzo finiva con "?key=AIza...", quindi la chiave segreta stava dentro l'URL.
+        // Il problema è che quando la connessione cade Spring scrive nel log un errore tipo
         //   I/O error on POST request for "https://...:generateContent?key=AIza...": ...
-        // cioè stampa l'indirizzo COMPLETO, chiave compresa. Quei log si vedono nel terminale e,
-        // una volta online, nel pannello di Render: chiunque li legga (o a cui li giriamo per chiedere
-        // aiuto) potrebbe copiarsi la chiave e consumare il nostro limite gratuito (errore 429 per noi).
-        // Avevamo deciso "mai chiavi o token nei log". Google accetta la chiave anche in un HEADER
-        // (un campo "nascosto" della richiesta, che Spring non stampa negli errori): vedi il punto 4.
+        // e quindi stampa l'indirizzo intero, chiave compresa. Quei log si vedono nel terminale e, online,
+        // nel pannello di Render: chiunque li legga (anche qualcuno a cui li giriamo per farci aiutare)
+        // potrebbe copiarsi la chiave e finirci il limite gratuito (e a noi arriverebbe il 429).
+        // Avevamo deciso di non mettere mai chiavi o token nei log. Per fortuna Google accetta la chiave
+        // anche in un header, che è un campo della richiesta che Spring negli errori non stampa (vedi il punto 4)
         String url = GEMINI_BASE_URL + model + ":generateContent";
 
         // 3) Costruiamo lo schema JSON rigido ("responseSchema") che obbliga il motore di Gemini a:
@@ -106,7 +105,7 @@ public class GeminiLlmClient implements LlmClient {
         ));
         propertiesSchema.put("testo", Map.of(
                 "type", "STRING",
-                // 28/12: la parte (1) è brevissima e senza numeri (l'utente li vede già), la (3) è la più importante
+                // la parte (1) è cortissima e senza numeri perché l'utente li vede già, la (3) è quella che conta di più
                 "description", "Consiglio operativo in 3 parti (totale 60-90 parole): (1) BREVISSIMA, una sola frase di massimo 12 parole che nomina il problema principale, senza ripetere i valori; (2) MEDIA, una o due frasi sull'effetto dei parametri rilevanti in questo momento (umidità e temperatura del suolo e dell'aria, pH, EC, pioggia recente) sull'assorbimento dei nutrienti e sullo stato della pianta, ignorando quelli nella norma (ricordando che i valori NPK della sonda sono solo stimati); (3) LA PARTE PIÙ IMPORTANTE E PIÙ LUNGA: le azioni concrete da fare su irrigazione, concimazione, protezione di foglie e frutti e lavori in campo, con quando farle ed eventuale concime/ammendante specifico con formulazione indicativa (solo se realmente necessario e MAI basandosi solo sull'NPK; se i parametri sono ottimali indicare che non serve concimazione)."
         ));
 
@@ -142,8 +141,8 @@ public class GeminiLlmClient implements LlmClient {
         requestBody.put("generationConfig", generationConfig);
 
         // 4) Eseguiamo la chiamata HTTP POST verso Google Gemini e riceviamo la risposta grezza come Stringa JSON.
-        //    La chiave viaggia nell'header "x-goog-api-key" (nome stabilito da Google), non nell'URL:
-        //    vedi la correzione al punto 2.
+        //    La chiave va nell'header "x-goog-api-key" (il nome l'ha deciso Google) e non nell'URL,
+        //    per il motivo spiegato al punto 2.
         String rawResponse = restClient.post()
                 .uri(url)
                 .header("x-goog-api-key", apiKey)
@@ -172,9 +171,9 @@ public class GeminiLlmClient implements LlmClient {
                     .path(0)
                     .path("text");
 
-            // Nota (Francesco, 25/11): in Jackson 3 (quello di Spring Boot 4) il metodo per leggere il testo
-            // di un nodo si chiama asString(); il vecchio asText() esiste ancora ma è il nome di Jackson 2,
-            // tenuto solo per compatibilità. Fanno la stessa cosa.
+            // nota mia (Francesco): in Jackson 3, quello di Spring Boot 4, il metodo per leggere il testo di un nodo
+            // si chiama asString(). Il vecchio asText() c'è ancora ma è il nome di Jackson 2, l'hanno lasciato
+            // solo per compatibilità. Fanno la stessa cosa
             if (textNode.isMissingNode() || textNode.asString().isBlank()) {
                 throw new IllegalStateException("Risposta di Gemini vuota o in formato inatteso");
             }
@@ -194,16 +193,15 @@ public class GeminiLlmClient implements LlmClient {
             // Jackson converte la stringa JSON direttamente in un oggetto RispostaAiDto!
             RispostaAiDto dto = objectMapper.readValue(jsonConsiglio, RispostaAiDto.class);
 
-            // CORREZIONE (Francesco, 25/11) - CONTROLLO DI TITOLO E TESTO.
-            // Gli LLM ogni tanto rispondono con un JSON incompleto, ad esempio senza "titolo":
+            // Correzione mia (Francesco): il controllo su titolo e testo.
+            // Gli LLM ogni tanto rispondono con un JSON a metà, per esempio senza titolo:
             //   {"urgenza": "INFO", "testo": "..."}
-            // In quel caso Jackson lascia dto.getTitolo() = null. Senza questo controllo l'errore
-            // salterebbe fuori solo DOPO, al momento di salvare il Suggerimento: nella tabella
-            // "suggerimenti" le colonne titolo e testo sono obbligatorie (NOT NULL / nullable = false),
-            // quindi il database rifiuterebbe la riga con un errore lungo e poco chiaro, che non fa
-            // capire che la colpa è della risposta di Gemini. Controllando qui, l'errore ha un messaggio
-            // chiaro e arriva subito al servizio AI, che fa il fallback (Requisito AI-4).
-            // isBlank() scarta anche le stringhe vuote "" o fatte solo di spazi "   ".
+            // e allora Jackson lascia dto.getTitolo() a null. Senza questo controllo l'errore verrebbe fuori
+            // solo dopo, quando si salva il Suggerimento: nella tabella suggerimenti titolo e testo sono
+            // obbligatori (NOT NULL), quindi il database rifiuterebbe la riga con un errore lungo che non fa
+            // capire che la colpa è della risposta di Gemini. Controllando qui il messaggio è chiaro
+            // e arriva subito al servizio AI, che fa il fallback (requisito AI-4).
+            // isBlank() scarta anche le stringhe vuote "" o fatte solo di spazi
             if (dto.getTitolo() == null || dto.getTitolo().isBlank()
                     || dto.getTesto() == null || dto.getTesto().isBlank()) {
                 throw new IllegalStateException("Gemini ha risposto senza titolo o senza testo");

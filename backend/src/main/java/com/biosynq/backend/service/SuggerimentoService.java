@@ -207,7 +207,7 @@ public class SuggerimentoService {
     private Suggerimento eseguiAnalisiAi(Stazione stazione, Misura misura, List<Coltura> colture, String tipoAnalisi) {
 
         RisultatoStato risultatoStato = statoService.statoStazione(misura, colture);
-        PioggiaRecente pioggia = pioggiaRecente(stazione);   // calcolata una volta, usata nel prompt e nei dati salvati
+        PioggiaRecente pioggia = pioggiaRecente(stazione);   // la calcoliamo una volta sola e la usiamo sia nel prompt sia nei dati salvati
         String jsonParametri = costruisciJsonParametri(misura, colture, risultatoStato, pioggia);
         String systemInstruction = getSystemInstruction();
         String promptDati = costruisciPromptDati(stazione, misura, colture, risultatoStato, tipoAnalisi, pioggia);
@@ -240,7 +240,7 @@ public class SuggerimentoService {
         } catch (Exception e) {
             // 4) FALLBACK (Requisito AI-4): se Gemini non risponde (es. 503 sovraccarico, timeout, token esauriti),
             //    non facciamo crashare l'applicazione ma restituiamo l'ultimo consiglio salvato per questa stazione.
-            //    Prima però scriviamo il motivo nel log (su Render: pannello → Logs), altrimenti il guasto resta invisibile.
+            //    Prima però scriviamo il motivo nel log (su Render si legge alla voce Logs), sennò il guasto non lo vede nessuno.
             org.slf4j.LoggerFactory.getLogger(SuggerimentoService.class).warn("Gemini non disponibile (stazione {}, analisi {}): {}", stazione.getIdStazione(), tipoAnalisi, e.getMessage());
             return suggerimentoRepository
                     .findFirstByIdStazioneOrderByDataCreazioneDesc(stazione.getIdStazione())
@@ -250,7 +250,8 @@ public class SuggerimentoService {
 
     // Istruzioni fisse di sistema ("system_instruction"): definiscono il ruolo di agronomo senior,
     // lo stile tecnico privo di preamboli, l'analisi dei parametri e della pioggia e i vincoli sull'uso dell'NPK stimato.
-    // 28/12: niente riepilogo dei valori (l'utente li vede già nella pagina), pioggia e consigli presentati come indicativi (PDF §6.3).
+    // Ho tolto il riepilogo dei valori perché l'utente li vede già nella pagina, e la pioggia e i consigli
+    // vengono presentati come indicativi, come avevamo scritto nel PDF (§6.3)
     private String getSystemInstruction() {
         return """
                 Sei un agronomo senior specializzato in agricoltura di precisione e chimica del suolo per il sistema Biosynq.
@@ -288,7 +289,7 @@ public class SuggerimentoService {
           .append("P=").append(misura.getFosforo()).append(" mg/kg, ")
           .append("K=").append(misura.getPotassio()).append(" mg/kg\n\n");
 
-        // Pioggia recente (28/12): serve all'AI per dilavamento dei nutrienti, ristagno e danni a foglie e frutti.
+        // la pioggia recente serve all'AI per ragionare su nutrienti dilavati, ristagni e danni a foglie e frutti
         sb.append("PIOGGIA RECENTE:\n");
         if (pioggia.mm24h() > 0) {
             sb.append("- Ultime 24 ore: ").append(pioggia.mm24h()).append(" mm, caduti in ")
@@ -316,16 +317,15 @@ public class SuggerimentoService {
         return sb.toString();
     }
 
-    // ---------------------------------------------------------------
-    // PIOGGIA RECENTE (28/12): i dati di pioggia da passare all'AI
-    // ---------------------------------------------------------------
+    // Pioggia recente: i dati sulla pioggia da passare all'AI (questa parte l'ho aggiunta io)
 
-    // mm24h = pioggia delle ultime 24 ore; ore24h = in quante misure (≈ ore) è caduta;
-    // forzaMax24h = l'ora più forte in mm/h; mm7g = pioggia degli ultimi 7 giorni (per il dilavamento).
+    // mm24h è la pioggia delle ultime 24 ore, ore24h in quante misure è caduta (più o meno le ore),
+    // forzaMax24h l'ora in cui ha piovuto più forte in mm/h, mm7g la pioggia degli ultimi 7 giorni (per il dilavamento)
     private record PioggiaRecente(double mm24h, int ore24h, double forzaMax24h, double mm7g) {}
 
-    // Stessa logica del grafico della pioggia nel sito (StazioneWebService):
-    // forza di una misura = i suoi mm divisi per le ore passate dalla misura precedente.
+    // funziona come il grafico della pioggia del sito (in StazioneWebService):
+    // la forza di una misura sono i suoi mm divisi per le ore passate dalla misura di prima.
+    // se la stazione non ha mm per scatto o intervallo usiamo quelli normali (0.2794 mm e 1 ora)
     private PioggiaRecente pioggiaRecente(Stazione stazione) {
         double mmPerScatto = stazione.getMmPerScatto() != null ? stazione.getMmPerScatto().doubleValue() : 0.2794;
         double oreIntervallo = stazione.getIntervalloMisurazioneMs() != null
@@ -360,7 +360,7 @@ public class SuggerimentoService {
         return new PioggiaRecente(unDecimale(mm24h), ore24h, unDecimale(forzaMax), unDecimale(mm7g));
     }
 
-    // Le stesse classi del grafico del sito (GraficoStorico.jsx): se cambiano lì, vanno cambiate anche qui.
+    // le stesse fasce del grafico del sito (GraficoStorico.jsx), se si cambiano lì vanno cambiate anche qui
     private String classeForza(double mmOra) {
         if (mmOra < 4) return "debole";
         if (mmOra < 10) return "moderata";
@@ -388,7 +388,7 @@ public class SuggerimentoService {
         dati.put("azoto", misura.getAzoto());
         dati.put("fosforo", misura.getFosforo());
         dati.put("potassio", misura.getPotassio());
-        // la pioggia passata all'AI: il sito la mostra tra i "dati usati" sotto il consiglio
+        // la pioggia che abbiamo passato all'AI, il sito la fa vedere tra i "dati usati" sotto il consiglio
         dati.put("pioggia24hMm", pioggia.mm24h());
         dati.put("pioggiaForzaMax", pioggia.forzaMax24h());
         dati.put("pioggia7gMm", pioggia.mm7g());

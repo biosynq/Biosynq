@@ -6,23 +6,24 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-// Logica sulle colture. Per ora passa solo la richiesta al repository:
-// non c'è nulla da calcolare, ma il controller non deve mai parlare
-// direttamente col repository.
+// Il service è dove sta la logica, cioè i ragionamenti. Il controller riceve la richiesta,
+// il service decide cosa fare, il repository parla col database.
+// Per le colture non c'è niente da calcolare e questo passa solo la richiesta al repository,
+// però lo teniamo lo stesso perché il controller non deve mai parlare direttamente col repository.
+// Service dice a Spring di creare lui questo oggetto e di passarlo a chi lo chiede
 @Service
 public class ColturaService {
 
-    // Il repository che legge la tabella "colture".
-    // final = assegnato una volta sola, nel costruttore.
+    // il repository della tabella colture. final perché si assegna una volta sola, nel costruttore
     private final ColturaRepository colturaRepository;
 
-    // Non scriviamo mai "new ColturaService(...)": all'avvio Spring crea
-    // lui il repository e lo passa a questo costruttore (iniezione delle dipendenze).
+    // non scriviamo mai new ColturaService(...): quando parte il backend Spring crea
+    // il repository e lo passa lui a questo costruttore (si chiama iniezione delle dipendenze)
     public ColturaService(ColturaRepository colturaRepository) {
         this.colturaRepository = colturaRepository;
     }
 
-    // Tutte le colture (diventa: SELECT * FROM colture).
+    // tutte le colture, findAll ce lo dà già JpaRepository (SELECT * FROM colture)
     public List<Coltura> trovaTutte() {
         return colturaRepository.findAll();
     }

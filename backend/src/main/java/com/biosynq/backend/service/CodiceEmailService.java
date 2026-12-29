@@ -15,28 +15,31 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.OffsetDateTime;
 import java.util.Map;
 
-// I link mandati per email: CONFERMA della registrazione e PASSWORD dimenticata.
-// Il giro: crea un codice casuale → salva la sua IMPRONTA nel database → manda il link col codice in chiaro.
-// Quando l'utente apre il link, rifacciamo l'impronta del codice ricevuto e la cerchiamo nel database.
-// Stessa idea dei token delle stazioni: chi legge il database vede solo impronte, inutili per confermare.
+// I link che mandiamo per email, cioè la conferma della registrazione e la password dimenticata.
+// Come funziona: creiamo un codice a caso, nel database salviamo solo la sua impronta (hash),
+// e nell'email mandiamo il link col codice vero.
+// Quando l'utente apre il link rifacciamo l'impronta del codice che arriva e la cerchiamo nel database.
+// È la stessa idea dei token delle stazioni: chi riesce a leggere il database vede solo impronte,
+// e con quelle non può confermare niente
 @Service
 public class CodiceEmailService {
 
     private static final String TIPO_CONFERMA = "CONFERMA";
     private static final int ORE_VALIDITA_CONFERMA = 24;
     private static final String TIPO_PASSWORD = "PASSWORD";
-    // LIMITE SULLE EMAIL: "Rimanda l'email" e "Password dimenticata" si possono chiamare senza login.
-    // Brevo gratuito manda 300 email al giorno: uno script potrebbe finirle e bloccare le email di tutti.
+    // il limite sulle email. "Rimanda l'email" e "Password dimenticata" si possono chiamare senza login,
+    // e Brevo gratis manda 300 email al giorno: uno script potrebbe finirle e bloccare le email per tutti
     private static final int MINUTI_TRA_DUE_EMAIL = 1;
-    private static final int MAX_EMAIL_AL_GIORNO = 5;   // per utente e per tipo (conferma, password)
-    private static final int MINUTI_VALIDITA_PASSWORD = 30;   // più breve: chi ha il link può cambiare la password
+    private static final int MAX_EMAIL_AL_GIORNO = 5;   // per ogni utente e per ogni tipo (conferma o password)
+    private static final int MINUTI_VALIDITA_PASSWORD = 30;   // dura meno perché con questo link si cambia la password
 
     private final CodiceEmailRepository codiceEmailRepository;
     private final UtenteRepository utenteRepository;
     private final EmailService emailService;
-    private final PasswordEncoder passwordEncoder;   // BCrypt, per salvare la password nuova (come la registrazione)
-    private final String indirizzoSito;   // es. http://localhost:5173 (da application.properties)
-    private final long modelloConferma;   // i numeri dei due modelli su Brevo (da application.properties)
+    private final PasswordEncoder passwordEncoder;   // è BCrypt, serve per salvare la password nuova (come nella registrazione)
+    // questi tre arrivano da application.properties con Value (guarda il costruttore)
+    private final String indirizzoSito;   // tipo http://localhost:5173 in locale
+    private final long modelloConferma;   // i numeri dei due modelli di email su Brevo
     private final long modelloPassword;
 
     public CodiceEmailService(CodiceEmailRepository codiceEmailRepository,
@@ -55,40 +58,42 @@ public class CodiceEmailService {
         this.modelloPassword = modelloPassword;
     }
 
-    // ---------- CONFERMA DELLA REGISTRAZIONE ----------
+    // Conferma della registrazione
 
-    // Crea un link di conferma per l'utente e glielo manda.
-    // Se l'email non parte, EmailService lancia un'eccezione: decide chi chiama cosa fare.
+    // crea un link di conferma per l'utente e glielo manda.
+    // se l'email non parte EmailService lancia un'eccezione, e cosa fare lo decide chi ha chiamato
     public void inviaConferma(Utente utente) {
         String codice = creaCodice(utente, TIPO_CONFERMA, OffsetDateTime.now().plusHours(ORE_VALIDITA_CONFERMA));
 
-        // Il link porta a una pagina del SITO (React), non al backend: sarà la pagina a chiamare conferma().
+        // il link porta a una pagina del sito (React) e non al backend, poi è la pagina che chiama conferma()
         String link = indirizzoSito + "/conferma?codice=" + codice;
 
-        // I nomi (nome, link, ore) sono gli stessi scritti nel modello di Brevo: {{ params.nome }}, ...
+        // nome, link e ore devono chiamarsi uguale a come li abbiamo scritti nel modello su Brevo ({{ params.nome }} ecc.)
         emailService.invia(utente.getEmail(), modelloConferma, Map.of(
                 "nome", nomePerEmail(utente),
                 "link", link,
                 "ore", ORE_VALIDITA_CONFERMA));
     }
 
-    // L'utente ha aperto il link: se il codice è valido, l'account diventa confermato.
-    // @Transactional: si aggiornano DUE righe (utente e codice), tutto o niente.
+    // l'utente ha aperto il link: se il codice va bene l'account diventa confermato.
+    // Transactional perché qui cambiamo due righe (utente e codice): o si salvano tutte e due o nessuna,
+    // se qualcosa va storto a metà il database torna com'era
     @Transactional
     public void conferma(String codice) {
-        // 400 = "la richiesta non va bene": codice inventato, di un altro tipo o cancellato.
+        // cerchiamo l'impronta del codice. Se non c'è rispondiamo 400 (richiesta sbagliata):
+        // il codice è inventato, è di un altro tipo, oppure è stato cancellato
         CodiceEmail riga = codiceEmailRepository.findByCodiceAndTipo(TokenUtil.hash(codice), TIPO_CONFERMA)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "link non valido"));
 
         Utente utente = utenteRepository.findById(riga.getIdUtente())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "link non valido"));
 
-        // Già confermato (es. ha cliccato il link due volte): va bene così, nessun errore.
+        // se è già confermato (magari ha cliccato il link due volte) va bene così, niente errore
         if (utente.getConfermato()) {
             return;
         }
 
-        // 410 Gone = "c'era, ma non vale più". Diverso dal 400, così il sito può proporre "Rimanda l'email".
+        // 410 (Gone) vuol dire "c'era ma non vale più". È diverso dal 400, così il sito sa che può proporre "Rimanda l'email"
         if (riga.getUsato() || riga.getScadenza().isBefore(OffsetDateTime.now())) {
             throw new ResponseStatusException(HttpStatus.GONE, "link scaduto");
         }
@@ -99,19 +104,20 @@ public class CodiceEmailService {
         codiceEmailRepository.save(riga);
     }
 
-    // "Rimanda l'email": un link nuovo, ma SOLO se l'email esiste e non è ancora confermata.
-    // In tutti gli altri casi non fa niente, e il controller risponde comunque "ok":
-    // così nessuno può usare questo indirizzo per scoprire quali email sono registrate.
+    // "Rimanda l'email": manda un link nuovo, però solo se l'email esiste e non è ancora confermata.
+    // Negli altri casi non fa niente e il controller risponde ok lo stesso,
+    // così nessuno può usare questo indirizzo per scoprire quali email sono registrate
     public void rimandaConferma(String email) {
         utenteRepository.findByEmail(email.trim().toLowerCase())
-                .filter(utente -> !utente.getConfermato())    // filter: tiene l'utente solo se la condizione è vera
+                .filter(utente -> !utente.getConfermato())    // filter tiene l'utente solo se la condizione è vera
                 .filter(utente -> !troppeEmail(utente, TIPO_CONFERMA))
-                .ifPresent(this::inviaConferma);              // ifPresent: chiama inviaConferma solo se è rimasto qualcuno
+                .ifPresent(this::inviaConferma);              // se dopo i filtri è rimasto qualcuno chiama inviaConferma
     }
 
-    // ---------- PASSWORD DIMENTICATA ----------
+    // Password dimenticata
 
-    // "Mandami il link": come rimandaConferma, non fa niente (e non lo dice) se l'email non esiste.
+    // manda il link per la nuova password. Come rimandaConferma, se l'email non esiste
+    // non fa niente e non lo dice
     public void inviaRecuperoPassword(String email) {
         utenteRepository.findByEmail(email.trim().toLowerCase())
                 .filter(utente -> !troppeEmail(utente, TIPO_PASSWORD))
@@ -127,8 +133,8 @@ public class CodiceEmailService {
         });
     }
 
-    // La pagina "Nuova password" manda il codice del link e la password scelta.
-    // 400 = link non valido; 410 = scaduto o già usato.
+    // la pagina "Nuova password" manda il codice del link e la password scelta.
+    // 400 se il link non è valido, 410 se è scaduto o già usato. Transactional come in conferma()
     @Transactional
     public void cambiaPassword(String codice, String nuovaPassword) {
         CodiceEmail riga = codiceEmailRepository.findByCodiceAndTipo(TokenUtil.hash(codice), TIPO_PASSWORD)
@@ -141,35 +147,37 @@ public class CodiceEmailService {
         Utente utente = utenteRepository.findById(riga.getIdUtente())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "link non valido"));
 
-        utente.setPasswordHash(passwordEncoder.encode(nuovaPassword));   // mai in chiaro, come alla registrazione
+        utente.setPasswordHash(passwordEncoder.encode(nuovaPassword));   // salviamo l'hash e mai la password vera, come nella registrazione
 
-        // Account MAI confermato: potrebbe averlo creato qualcun altro con l'email di questa persona,
-        // e chi lo ha creato ha visto la chiave delle stazioni. La cambiamo, così quella vecchia non vale più.
-        // Se invece l'account era già confermato la chiave NON si tocca: le stazioni vere l'hanno salvata
-        // dentro e, se dovessero registrarsi di nuovo, verrebbero rifiutate.
+        // Se l'account non era mai stato confermato, può darsi che l'abbia creato qualcun altro usando
+        // l'email di questa persona, e quel qualcuno ha visto la chiave delle stazioni.
+        // Allora la cambiamo e quella vecchia non vale più.
+        // Se invece l'account era già confermato la chiave non la tocchiamo, perché le stazioni vere
+        // ce l'hanno salvata dentro e se si dovessero registrare di nuovo verrebbero rifiutate
         if (!utente.getConfermato()) {
             utente.setChiaveUtenteStazioni(TokenUtil.generaToken());
         }
 
-        // Ha aperto un link arrivato a quella casella: l'email è sua, quindi vale anche come conferma.
+        // ha aperto un link arrivato a quella casella email, quindi l'email è sua e vale anche come conferma
         utente.setConfermato(true);
         riga.setUsato(true);
         utenteRepository.save(utente);
         codiceEmailRepository.save(riga);
     }
 
-    // ---------- PEZZI IN COMUNE ----------
+    // Pezzi usati dai metodi sopra
 
-    // Il nome da scrivere nell'email, senza < e >. L'email è una pagina HTML e il nome lo sceglie chi si registra:
-    // senza questo controllo qualcuno potrebbe mettere un link falso al posto del nome e mandarlo a un'altra persona.
+    // il nome da scrivere nell'email, ma senza < e >. L'email è una pagina HTML e il nome lo sceglie chi si registra,
+    // quindi senza questo qualcuno potrebbe mettere un link falso al posto del nome e mandarlo a un'altra persona.
+    // replaceAll("[<>]", "") sostituisce ogni < o > con niente
     private String nomePerEmail(Utente utente) {
         return utente.getNomeUtente().replaceAll("[<>]", "");
     }
 
-    // true se a questo utente abbiamo già mandato troppe email di questo tipo:
-    // una nell'ultimo minuto, oppure 5 nelle ultime 24 ore.
-    // In quel caso non mandiamo niente, e il controller risponde comunque "ok": chi chiede non scopre
-    // né che l'email è registrata né che c'è un limite.
+    // dà true se a questo utente abbiamo già mandato troppe email di questo tipo,
+    // cioè una nell'ultimo minuto oppure 5 nelle ultime 24 ore.
+    // In quel caso non mandiamo niente ma il controller risponde ok lo stesso, così chi chiede
+    // non scopre né che l'email è registrata né che c'è un limite
     private boolean troppeEmail(Utente utente, String tipo) {
         OffsetDateTime adesso = OffsetDateTime.now();
         long nellUltimoMinuto = codiceEmailRepository.countByIdUtenteAndTipoAndDataCreazioneAfter(
@@ -179,14 +187,14 @@ public class CodiceEmailService {
         return nellUltimoMinuto > 0 || nelleUltime24Ore >= MAX_EMAIL_AL_GIORNO;
     }
 
-    // Crea un codice casuale, salva nel database la sua IMPRONTA (con tipo e scadenza)
-    // e restituisce il codice IN CHIARO, da mettere nel link. Il codice in chiaro non viene salvato da nessuna parte.
+    // crea un codice a caso, salva nel database la sua impronta (con tipo e scadenza)
+    // e restituisce il codice vero da mettere nel link. Il codice vero non lo salviamo da nessuna parte
     private String creaCodice(Utente utente, String tipo, OffsetDateTime scadenza) {
-        String codice = TokenUtil.generaToken();   // 32 caratteri casuali, già "sicuri" dentro un indirizzo web
+        String codice = TokenUtil.generaToken();   // 32 caratteri a caso, che si possono mettere in un indirizzo web senza problemi
 
         CodiceEmail riga = new CodiceEmail();
         riga.setIdUtente(utente.getIdUtente());
-        riga.setCodice(TokenUtil.hash(codice));   // nel database SOLO l'impronta
+        riga.setCodice(TokenUtil.hash(codice));   // nel database va solo l'impronta
         riga.setTipo(tipo);
         riga.setScadenza(scadenza);
         codiceEmailRepository.save(riga);

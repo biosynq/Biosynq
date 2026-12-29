@@ -10,23 +10,24 @@ import com.biosynq.backend.repository.UtenteRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;       // un pezzo di un albero JSON già letto (per navigarci dentro)
-import tools.jackson.databind.ObjectMapper;   // il convertitore JSON di Spring (lo usa anche Mirko)
+import tools.jackson.databind.JsonNode;       // un pezzo di JSON già letto, ci si può navigare dentro
+import tools.jackson.databind.ObjectMapper;   // quello che converte da e verso JSON in Spring (lo usa anche Mirko)
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// Gestione dei campi (appezzamenti) dal sito: elenco, crea, rinomina, elimina (FE-7).
-// Ogni metodo riceve l'email dell'utente loggato (dal Principal) e lavora SOLO sui suoi campi.
+// Tutto quello che si fa sui campi dal sito: elenco, creare, rinominare, eliminare, disegnare il perimetro (FE-7).
+// Ogni metodo riceve l'email di chi ha fatto il login (arriva dal Principal nel controller)
+// e lavora solo sui campi di quell'utente
 @Service
 public class CampoService {
 
     private final CampoRepository campoRepository;
     private final StazioneRepository stazioneRepository;
     private final UtenteRepository utenteRepository;
-    private final PianoService pianoService;   // per il limite dei campi del piano
-    private final ObjectMapper objectMapper;   // per scrivere e leggere il GeoJSON del perimetro
+    private final PianoService pianoService;   // ci serve per sapere quanti campi permette il piano
+    private final ObjectMapper objectMapper;   // per scrivere e rileggere il GeoJSON del perimetro
 
     public CampoService(CampoRepository campoRepository, StazioneRepository stazioneRepository,
                         UtenteRepository utenteRepository, PianoService pianoService,
@@ -38,7 +39,8 @@ public class CampoService {
         this.objectMapper = objectMapper;
     }
 
-    // Tutti i campi dell'utente, in ordine alfabetico, ognuno con il numero delle sue stazioni.
+    // tutti i campi dell'utente in ordine alfabetico, ognuno col numero delle sue stazioni.
+    // il for scorre le righe trovate e le trasforma una a una in CampoDto
     public List<CampoDto> elenco(String email) {
         Utente utente = utenteDaEmail(email);
         List<CampoDto> risultato = new ArrayList<>();
@@ -48,15 +50,15 @@ public class CampoService {
         return risultato;
     }
 
-    // Crea un campo nuovo. 403 se il piano non ne permette altri, 409 se ha già un campo con quel nome.
+    // crea un campo nuovo. Risponde 403 se il piano non ne permette altri, 409 se c'è già un campo con quel nome
     public CampoDto crea(String email, String nome) {
         Utente utente = utenteDaEmail(email);
-        String nomePulito = nome.trim();   // "  Vigneto " → "Vigneto"
+        String nomePulito = nome.trim();   // trim toglie gli spazi all'inizio e alla fine
 
-        // LIMITE DEL PIANO (C11): Free = 1 campo, Pro = 999 (in pratica illimitati).
-        // ">=" e non ">": con 1 campo già creato e limite 1, il nuovo sarebbe il 2° → rifiuta.
-        // 403 Forbidden = "sei entrato, ma questo non ti è permesso" (diverso dal 409 del nome doppione,
-        // così il sito può mostrare due messaggi diversi).
+        // il limite del piano: col Free si può avere 1 campo, col Pro 999 (praticamente senza limite).
+        // usiamo >= e non > perché se ne ha già 1 e il limite è 1, quello nuovo sarebbe il secondo e va rifiutato.
+        // 403 (Forbidden) vuol dire "sei entrato, ma questa cosa non puoi farla". È diverso dal 409 del nome
+        // doppione, così il sito può far vedere due messaggi diversi
         int maxCampi = pianoService.pianoAttivo(utente.getIdUtente()).getMaxCampi();
         if (campoRepository.countByIdUtente(utente.getIdUtente()) >= maxCampi) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "limite di campi del piano raggiunto");
@@ -69,11 +71,11 @@ public class CampoService {
         Campo campo = new Campo();
         campo.setIdUtente(utente.getIdUtente());
         campo.setNomeCampo(nomePulito);
-        // save su un oggetto SENZA id = INSERT; il database genera id_campo e ce lo restituisce.
+        // save su un oggetto che non ha ancora l'id fa una INSERT. L'id_campo lo crea il database e ce lo restituisce
         return creaDto(campoRepository.save(campo));
     }
 
-    // Cambia il nome di un campo. 404 se il campo non è suo, 409 se il nome è già usato da un altro suo campo.
+    // cambia il nome di un campo. 404 se il campo non è dell'utente, 409 se il nome ce l'ha già un altro suo campo
     public CampoDto rinomina(String email, Long idCampo, String nome) {
         Utente utente = utenteDaEmail(email);
         Campo campo = campoDellUtente(utente, idCampo);
@@ -85,13 +87,13 @@ public class CampoService {
         }
 
         campo.setNomeCampo(nomePulito);
-        // save su un oggetto CON id = UPDATE (come per la chiave rigenerata).
+        // stavolta l'oggetto ha già l'id, quindi save fa una UPDATE e non una INSERT
         return creaDto(campoRepository.save(campo));
     }
 
-    // Elimina un campo. 404 se non è suo, 409 se dentro ci sono ancora stazioni.
-    // Il controllo lo farebbe anche il database (le stazioni puntano al campo), ma darebbe un errore 500
-    // poco chiaro: controllando prima possiamo rispondere con un messaggio comprensibile.
+    // elimina un campo. 404 se non è dell'utente, 409 se dentro ci sono ancora delle stazioni.
+    // Il controllo delle stazioni lo farebbe pure il database (le stazioni puntano al campo), però darebbe
+    // un errore 500 che non si capisce. Controllando prima noi possiamo dare un messaggio chiaro
     public void elimina(String email, Long idCampo) {
         Utente utente = utenteDaEmail(email);
         Campo campo = campoDellUtente(utente, idCampo);
@@ -104,69 +106,71 @@ public class CampoService {
         campoRepository.delete(campo);
     }
 
-    // Salva (o sostituisce) il perimetro disegnato sulla mappa. 404 se il campo non è suo.
-    // I controlli sui punti (da 3 a 100, lat/lng validi) li ha già fatti @Valid nel controller.
+    // salva il perimetro disegnato sulla mappa, o lo sostituisce se ce n'era già uno. 404 se il campo non è suo.
+    // i controlli sui punti (da 3 a 100, lat e lng giusti) li ha già fatti Valid nel controller
     public CampoDto salvaPerimetro(String email, Long idCampo, List<PerimetroDto.Punto> punti) {
         Utente utente = utenteDaEmail(email);
         Campo campo = campoDellUtente(utente, idCampo);
 
         campo.setPerimetro(aGeoJson(punti));
-        return creaDto(campoRepository.save(campo));   // CON id → UPDATE
+        return creaDto(campoRepository.save(campo));   // ha l'id, quindi UPDATE
     }
 
-    // ---- pezzi in comune ----
+    // da qui in giù i pezzi usati dai metodi sopra (private: si usano solo dentro questa classe)
 
-    // Trasforma la riga del database nel JSON per il sito, contando le stazioni del campo.
+    // trasforma la riga del database nel DTO da mandare al sito, e intanto conta le stazioni del campo
     private CampoDto creaDto(Campo campo) {
         long numeroStazioni = stazioneRepository.countByIdCampo(campo.getIdCampo());
         return new CampoDto(campo.getIdCampo(), campo.getNomeCampo(), numeroStazioni,
                 daGeoJson(campo.getPerimetro()));
     }
 
-    // Dagli angoli del sito al testo GeoJSON da salvare nella colonna perimetro. Esempio con 3 angoli A, B, C:
+    // Prende gli angoli arrivati dal sito e li trasforma nel testo GeoJSON che salviamo nella colonna perimetro.
+    // Con 3 angoli A, B, C viene fuori così:
     //   {"type":"Polygon","coordinates":[[ [lngA,latA], [lngB,latB], [lngC,latC], [lngA,latA] ]]}
-    // Due regole del GeoJSON da ricordare:
-    //   1) ogni punto è [longitudine, latitudine]: AL CONTRARIO rispetto a Leaflet;
-    //   2) il contorno è "chiuso": l'ultimo punto ripete il primo.
-    // Le parentesi doppie [[ ]] ci sono perché un poligono può avere anche dei "buchi" (altri contorni): noi ne usiamo uno solo.
+    // Due cose del GeoJSON da ricordarsi. Ogni punto è [longitudine, latitudine], cioè al contrario di Leaflet.
+    // E il contorno deve essere chiuso, quindi l'ultimo punto è uguale al primo.
+    // Le parentesi sono doppie [[ ]] perché un poligono potrebbe avere anche dei buchi (altri contorni),
+    // ma noi ne usiamo sempre uno solo
     private String aGeoJson(List<PerimetroDto.Punto> punti) {
         List<List<Double>> contorno = new ArrayList<>();
         for (PerimetroDto.Punto p : punti) {
             contorno.add(List.of(p.lng(), p.lat()));
         }
-        contorno.add(contorno.get(0));   // chiude il contorno
+        contorno.add(contorno.get(0));   // rimettiamo il primo punto in fondo per chiudere il contorno
 
         Map<String, Object> geoJson = Map.of(
                 "type", "Polygon",
                 "coordinates", List.of(contorno));
-        return objectMapper.writeValueAsString(geoJson);   // da oggetti Java a testo JSON
+        return objectMapper.writeValueAsString(geoJson);   // trasforma la mappa Java in testo JSON
     }
 
-    // Il contrario: dal testo GeoJSON del database agli angoli per il sito (null se il campo non ha perimetro).
+    // il contrario di quello sopra: dal GeoJSON del database tira fuori gli angoli per il sito.
+    // se il campo non ha ancora un perimetro restituisce null
     private List<PerimetroDto.Punto> daGeoJson(String testo) {
         if (testo == null) {
             return null;
         }
-        // readTree legge il testo come un albero: .get("coordinates").get(0) = il primo (e unico) contorno.
+        // readTree legge il testo come un albero, e con .get("coordinates").get(0) prendiamo il primo contorno (l'unico)
         JsonNode contorno = objectMapper.readTree(testo).get("coordinates").get(0);
         List<PerimetroDto.Punto> punti = new ArrayList<>();
-        // size() - 1: saltiamo l'ultimo punto, che è la copia del primo (al sito non serve).
+        // ci fermiamo a size() - 1 per saltare l'ultimo punto, che è la copia del primo e al sito non serve
         for (int i = 0; i < contorno.size() - 1; i++) {
             JsonNode punto = contorno.get(i);
-            // get(1) = latitudine, get(0) = longitudine (ordine GeoJSON).
+            // in GeoJSON la latitudine è in posizione 1 e la longitudine in posizione 0
             punti.add(new PerimetroDto.Punto(punto.get(1).asDouble(), punto.get(0).asDouble()));
         }
         return punti;
     }
 
-    // Il campo con quell'id, ma solo se è dell'utente: altrimenti 404
-    // (non 403: chi prova id a caso non deve nemmeno sapere che il campo esiste).
+    // il campo con quell'id, ma solo se è dell'utente, sennò 404.
+    // Non 403, perché chi prova id a caso non deve neanche capire che quel campo esiste
     private Campo campoDellUtente(Utente utente, Long idCampo) {
         return campoRepository.findByIdCampoAndIdUtente(idCampo, utente.getIdUtente())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "campo non trovato"));
     }
 
-    // Stesso pezzo di StazioneWebService: dall'email (Principal) all'utente.
+    // dall'email (quella del Principal) troviamo l'utente. C'è uguale anche in StazioneWebService
     private Utente utenteDaEmail(String email) {
         return utenteRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "utente non trovato"));
