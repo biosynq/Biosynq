@@ -1,5 +1,5 @@
-// Barra in alto (sopra ogni pagina della piattaforma): dove sono, che giorno è
-// e chi è entrato. Sul telefono ha anche il bottone del menu.
+// La barra in alto, sopra ogni pagina della piattaforma: dice dove sei, che giorno è
+// e chi è entrato. Sul telefono c'è anche il bottone del menu
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { iniziali } from '../logica/testi.js'
@@ -7,9 +7,9 @@ import { SimboloLogo } from './Logo.jsx'
 import { IconaMenu, IconaCalendario } from './Icone.jsx'
 import './BarraAlta.css'
 
-// Nome della sezione a partire dall'indirizzo, es. "/campi" → "Campi".
-// startsWith = "comincia con", endsWith = "finisce con". L'ordine conta: "/stazione/2/modifica" comincia
-// anche con "/stazione", quindi i casi più precisi vanno controllati prima di quello generico.
+// il nome della sezione preso dall'indirizzo, tipo "/campi" diventa "Campi".
+// startsWith vuol dire "comincia con", endsWith "finisce con". L'ordine conta, perché "/stazione/2/modifica"
+// comincia anche con "/stazione", quindi i casi più precisi vanno controllati prima di quello generico
 function sezioneDi(percorso) {
   if (percorso === '/') return 'Panoramica'
   if (percorso.startsWith('/mappa')) return 'Mappa'
@@ -24,21 +24,21 @@ function sezioneDi(percorso) {
   return 'BIOSYNQ'
 }
 
-// utente = chi è entrato (per le iniziali); apriMenu = funzione di App che apre la barra laterale
+// le props: utente è chi è entrato (ci servono le iniziali), apriMenu è la funzione di App che apre la barra laterale
 function BarraAlta({ utente, apriMenu }) {
-  // useLocation = l'indirizzo attuale; quando si cambia pagina questo componente si ridisegna da solo.
+  // useLocation dà l'indirizzo di adesso, e quando si cambia pagina il componente si ridisegna da solo
   const { pathname } = useLocation()
 
-  // Orologio: ogni 30 secondi mettiamo nello stato l'ora attuale, e React ridisegna la barra.
-  // useState(() => new Date()) = la data iniziale si calcola una volta sola, non a ogni ridisegno.
-  // clearInterval nella pulizia: se la barra sparisce, il timer si ferma.
+  // l'orologio: ogni 30 secondi mettiamo nello stato l'ora di adesso e React ridisegna la barra.
+  // con useState(() => new Date()) la data iniziale si calcola una volta sola, non a ogni ridisegno.
+  // clearInterval nella pulizia ferma il timer se la barra sparisce
   const [adesso, setAdesso] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setAdesso(new Date()), 30000)
     return () => clearInterval(timer)
   }, [])
 
-  // "domenica 20 dicembre" e "13:50", sempre in ora italiana anche se il computer ha un altro fuso
+  // tipo "domenica 20 dicembre" e "13:50", sempre in ora italiana anche se il computer ha un altro fuso
   const data = adesso.toLocaleDateString('it-IT', {
     timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long',
   })
@@ -48,13 +48,13 @@ function BarraAlta({ utente, apriMenu }) {
 
   return (
     <header className="barra-alta">
-      {/* Le tre lineette: si vedono solo sul telefono (BarraAlta.css). aria-label = nome del bottone per i lettori di schermo */}
+      {/* le tre lineette si vedono solo sul telefono (BarraAlta.css). aria-label è il nome del bottone per chi usa un lettore di schermo */}
       <button type="button" className="barra-alta-menu" aria-label="Apri il menu" onClick={apriMenu}>
         <IconaMenu />
       </button>
       <span className="barra-alta-logo-mobile"><SimboloLogo dimensione={30} /></span>
 
-      {/* Solo il nome della pagina: niente "Piattaforma /" (non era cliccabile e non diceva niente) */}
+      {/* solo il nome della pagina, abbiamo tolto "Piattaforma /" perché non si cliccava e non diceva niente */}
       <div className="barra-alta-sezione">
         <strong>{sezioneDi(pathname)}</strong>
       </div>

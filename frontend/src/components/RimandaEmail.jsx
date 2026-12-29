@@ -1,38 +1,42 @@
-// Bottone "Rimanda l'email" con il link di conferma. Usato in 3 posti:
-// dopo la registrazione, nel Login (account non confermato) e nella pagina /conferma (link scaduto).
-// email = l'indirizzo a cui rimandare. Se non lo conosciamo (pagina /conferma), mostra una casella per scriverlo.
+// Il bottone "Rimanda l'email" per rimandare il link di conferma. Lo usiamo in 3 posti:
+// dopo la registrazione, nel Login (quando l'account non è confermato) e nella pagina /conferma (link scaduto).
+// La prop email è l'indirizzo a cui rimandarla. Se non lo sappiamo (nella pagina /conferma)
+// facciamo vedere una casella dove scriverlo
 import { useState } from 'react'
 import { rimandaConferma } from '../api.js'
 import { IconaAllarme } from './Icone.jsx'
 
 function RimandaEmail({ email }) {
-  // Se la pagina ci passa l'email usiamo quella; altrimenti la scrive l'utente nella casella.
+  // se la pagina ci ha passato l'email usiamo quella, sennò quella scritta nella casella.
+  // ?? vuol dire "se quello a sinistra è null o undefined, usa quello a destra"
   const [emailScritta, setEmailScritta] = useState('')
   const destinatario = email ?? emailScritta
 
-  // 'pronto' → 'invio' → 'inviata' oppure 'errore'. Una sola variabile al posto di tre true/false.
+  // lo stato va da 'pronto' a 'invio' e poi a 'inviata' o 'errore'.
+  // una variabile sola invece di tre true/false
   const [stato, setStato] = useState('pronto')
 
   async function rimanda(evento) {
-    evento.preventDefault()
+    evento.preventDefault()   // sennò il form ricaricherebbe la pagina
     setStato('invio')
     try {
       await rimandaConferma(destinatario)
       setStato('inviata')
     } catch {
-      setStato('errore')   // 503 (Brevo non risponde) o server spento
+      setStato('errore')   // 503 (Brevo non risponde) oppure server spento
     }
   }
 
-  // Dopo l'invio il bottone sparisce: niente raffiche di email (il piano Free di Brevo ne ha 300 al giorno).
+  // dopo l'invio il bottone sparisce, così niente raffiche di email (Brevo gratis ne manda 300 al giorno)
   if (stato === 'inviata') {
     return <p className="messaggio-ok">Email inviata: controlla la casella (anche lo spam).</p>
   }
 
   return (
-    // È un <form> anche se a volte c'è solo il bottone: così Invio nella casella funziona.
+    // è un <form> anche quando c'è solo il bottone, così premendo Invio nella casella funziona
     <form onSubmit={rimanda} className="modulo-login">
-      {/* La casella compare solo se la pagina non ci ha passato l'email (email == null) */}
+      {/* la casella compare solo se la pagina non ci ha passato l'email.
+          condizione && <...> disegna la parte dopo solo se la condizione è vera, <> </> raggruppa senza aggiungere tag */}
       {email == null && (
         <>
           <label htmlFor="email-rimanda">La tua email</label>

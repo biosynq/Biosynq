@@ -1,7 +1,7 @@
-// Targhetta Online / Offline nella pagina della stazione: dice se la stazione è collegata ADESSO.
-// Lo decide il backend guardando l'ultimo heartbeat (il segnale "sono viva" che manda ogni 60 secondi):
-// se ne mancano 2 di fila è offline, appena ne arriva uno torna online.
-// Qui lo chiediamo di nuovo ogni 15 secondi, così la targhetta cambia senza ricaricare la pagina.
+// La targhetta Online / Offline nella pagina della stazione, dice se la stazione è collegata in questo momento.
+// Lo decide il backend guardando l'ultimo heartbeat, cioè il segnale "sono viva" che la stazione manda ogni 60 secondi:
+// se ne saltano 2 di fila è offline, appena ne arriva uno torna online.
+// Qui lo richiediamo ogni 15 secondi, così la targhetta cambia da sola senza ricaricare la pagina
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { caricaConnessione } from '../api.js'
@@ -10,12 +10,17 @@ import { IconaOffline, IconaSegnale } from './Icone.jsx'
 
 const OGNI_MS = 15000
 
+// { idStazione } prende la prop idStazione che passa la pagina (è come scrivere props.idStazione)
 function StatoConnessione({ idStazione }) {
-  const [connessione, setConnessione] = useState(null)   // { online, ultimoContatto }; null = non lo sappiamo
+  // useState crea una variabile che, quando cambia con setConnessione, fa ridisegnare il componente.
+  // dentro ci va { online, ultimoContatto }, all'inizio null perché ancora non lo sappiamo
+  const [connessione, setConnessione] = useState(null)
   const vaiA = useNavigate()
 
-  // Stesso schema di "Aggiungi stazione": subito la prima volta, poi a ripetizione,
-  // e la pulizia ferma il timer quando si esce dalla pagina.
+  // useEffect fa partire del codice dopo che il componente è stato disegnato, e lo rifà quando cambia
+  // qualcosa tra le [] in fondo. Qui chiediamo lo stato subito una volta e poi ogni 15 secondi con setInterval.
+  // la funzione nel return è la "pulizia": parte quando si esce dalla pagina e ferma il timer.
+  // fermata serve a non aggiornare più niente se la risposta arriva dopo che siamo usciti
   useEffect(() => {
     let fermata = false
     async function controlla() {
@@ -25,8 +30,8 @@ function StatoConnessione({ idStazione }) {
       } catch (e) {
         if (fermata) return
         if (e.stato === 401) vaiA('/login')
-        // Il NOSTRO internet o il server non vanno: della stazione non sappiamo niente,
-        // quindi nascondiamo la targhetta invece di lasciare scritta una cosa vecchia.
+        // se arriviamo qui è il nostro internet o il server che non va, e della stazione non sappiamo niente.
+        // allora nascondiamo la targhetta invece di lasciarci scritto una cosa vecchia
         else setConnessione(null)
       }
     }
@@ -38,13 +43,14 @@ function StatoConnessione({ idStazione }) {
     }
   }, [idStazione, vaiA])
 
+  // finché non lo sappiamo non disegniamo niente (return null in React vuol dire "niente")
   if (connessione === null) {
     return null
   }
 
   const { online, ultimoContatto } = connessione
   return (
-    // title = la scritta che compare fermando il mouse sopra la targhetta
+    // title è la scritta che compare quando ci si ferma col mouse sopra la targhetta
     <span className={online ? 'connessione connessione-online' : 'connessione'}
           title={ultimoContatto ? `Ultimo segnale: ${tempoFa(ultimoContatto)}` : 'Nessun segnale ricevuto'}>
       {online ? <IconaSegnale dimensione={14} /> : <IconaOffline dimensione={14} />}

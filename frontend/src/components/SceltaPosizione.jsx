@@ -1,21 +1,21 @@
-// Mappa piccola per scegliere DOVE si trova una stazione (FE-4): clic sulla mappa = il punto si sposta lì.
-// Non salva niente da sola: avvisa la pagina che la usa (ModificaStazione), che manderà il punto
-// al backend solo quando l'utente preme "Salva".
+// La mappa piccola per scegliere dove sta una stazione (FE-4): clicchi sulla mappa e il punto si sposta lì.
+// Da sola non salva niente, avvisa solo la pagina che la usa (ModificaStazione),
+// che poi manda il punto al backend quando l'utente preme "Salva"
 import { MapContainer, TileLayer, CircleMarker, Polygon, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import './SceltaPosizione.css'
 
-// Dove si apre la mappa se la stazione non ha ancora una posizione: la zona di Bari, vista dall'alto.
+// dove si apre la mappa se la stazione non ha ancora una posizione: la zona di Bari vista dall'alto
 const CENTRO_INIZIALE = [41.11, 16.87]
 
-// Stesso azzurro dei campi nella pagina Mappa e in DisegnoPerimetro.
+// lo stesso azzurro dei campi della pagina Mappa e di DisegnoPerimetro
 const COLORE_CAMPO = '#0284c7'
 
-// Componente "invisibile": non disegna niente, ascolta solo i clic sulla mappa.
-// useMapEvents funziona solo DENTRO <MapContainer>: per questo è un componente a parte e non sta in SceltaPosizione.
+// Un componente "invisibile": non disegna niente, ascolta solo i clic sulla mappa.
+// useMapEvents funziona solo dentro <MapContainer>, per questo l'abbiamo messo in un componente a parte
 function AscoltaClic({ alClic }) {
   useMapEvents({
-    // e.latlng = il punto del mondo sotto il mouse, già tradotto da Leaflet in { lat, lng }
+    // e.latlng è il punto sotto il mouse, che Leaflet ci dà già come { lat, lng }
     click(e) {
       alClic(e.latlng.lat, e.latlng.lng)
     },
@@ -23,43 +23,47 @@ function AscoltaClic({ alClic }) {
   return null
 }
 
-// latitudine, longitudine = il punto attuale (null = non ancora scelto)
-// alCambio = funzione della pagina da chiamare con il punto nuovo
-// campi   = tutti i campi dell'utente: quelli con un perimetro si vedono come forme azzurre
-// idCampo = il campo scelto nella tendina (testo, '' = nessuno): la sua forma è più evidente
+// Le props: latitudine e longitudine sono il punto di adesso (null se non è ancora stato scelto),
+// alCambio è la funzione della pagina da chiamare col punto nuovo, campi sono tutti i campi dell'utente
+// (quelli col perimetro si vedono come forme azzurre), idCampo è il campo scelto nella tendina,
+// come testo ('' se nessuno), e la sua forma si vede di più
 function SceltaPosizione({ latitudine, longitudine, alCambio, campi, idCampo }) {
   const haPosizione = latitudine != null && longitudine != null
 
-  // Solo i campi disegnati diventano una forma (perimetro null = mai disegnato).
+  // diventano una forma solo i campi disegnati (se perimetro è null non è mai stato disegnato).
+  // filter tiene solo gli elementi per cui la condizione è vera, find restituisce il primo che la rispetta
   const disegnati = campi.filter((c) => c.perimetro != null)
-  const scelto = disegnati.find((c) => String(c.idCampo) === idCampo)   // undefined se non è disegnato
+  const scelto = disegnati.find((c) => String(c.idCampo) === idCampo)   // undefined se il campo scelto non è disegnato
 
-  // Cosa inquadrare all'apertura, dal caso migliore al peggiore:
+  // cosa far vedere quando si apre la mappa, dal caso migliore al peggiore
   let inquadratura
   if (scelto) {
-    // 1) il campo scelto, più il punto della stazione se c'è: così si vede subito se è fuori dal campo
+    // se c'è il campo scelto inquadriamo quello, più il punto della stazione se c'è,
+    // così si vede subito se la stazione è fuori dal campo. bounds vuol dire "fai stare dentro tutti questi punti"
     const punti = scelto.perimetro.map((p) => [p.lat, p.lng])
     if (haPosizione) {
       punti.push([latitudine, longitudine])
     }
     inquadratura = { bounds: punti, boundsOptions: { padding: [30, 30] } }
   } else if (haPosizione) {
-    // 2) il campo non è disegnato, ma la stazione ha già un punto: partiamo da lì, da vicino
+    // il campo non è disegnato ma la stazione ha già un punto: partiamo da lì, zoomati
     inquadratura = { center: [latitudine, longitudine], zoom: 15 }
   } else if (disegnati.length > 0) {
-    // 3) nessun punto: tutti i campi disegnati
+    // nessun punto: inquadriamo tutti i campi disegnati.
+    // flatMap mette tutti i punti di tutti i campi in un array solo
     const punti = disegnati.flatMap((c) => c.perimetro.map((p) => [p.lat, p.lng]))
     inquadratura = { bounds: punti, boundsOptions: { padding: [30, 30] } }
   } else {
-    // 4) non sappiamo niente: la zona di Bari, da lontano
+    // non sappiamo niente, allora la zona di Bari vista da lontano
     inquadratura = { center: CENTRO_INIZIALE, zoom: 9 }
   }
 
   return (
     <div>
-      {/* L'inquadratura conta solo all'apertura: dopo, l'utente sposta e ingrandisce la mappa come vuole.
-          key={idCampo}: se cambia la key, React butta questa mappa e ne crea una nuova.
-          Così, scegliendo un altro campo nella tendina, la mappa si riapre su quel campo. */}
+      {/* l'inquadratura vale solo quando si apre, dopo l'utente sposta e zooma la mappa come vuole.
+          con key={idCampo}, quando cambia la key React butta via questa mappa e ne fa una nuova,
+          così se si sceglie un altro campo nella tendina la mappa si riapre su quel campo.
+          {...inquadratura} passa tutti i campi dell'oggetto come props (center e zoom, oppure bounds) */}
       <MapContainer key={idCampo} {...inquadratura} className="scelta-posizione">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -67,9 +71,9 @@ function SceltaPosizione({ latitudine, longitudine, alCambio, campi, idCampo }) 
         />
         <AscoltaClic alClic={alCambio} />
 
-        {/* I campi, PRIMA del pallino: quello disegnato dopo sta sopra.
-            Il campo scelto ha il bordo continuo ed è più colorato, gli altri sono tratteggiati e chiari.
-            interactive={false} = la forma non riceve clic: si può cliccare dentro il campo per mettere il punto. */}
+        {/* i campi li disegniamo prima del pallino, perché quello disegnato dopo sta sopra.
+            il campo scelto ha il bordo continuo ed è più colorato, gli altri sono tratteggiati e chiari.
+            con interactive={false} la forma non prende i clic, così si può cliccare dentro il campo per mettere il punto */}
         {disegnati.map((c) => (
           <Polygon
             key={c.idCampo}

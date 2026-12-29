@@ -1,18 +1,18 @@
-// Cornice delle pagine "pubbliche" (Accedi, Registrati, conferma email, password dimenticata): schermo diviso in due.
+// La cornice delle pagine "pubbliche" (Accedi, Registrati, conferma email, password dimenticata), con lo schermo diviso in due
 // A sinistra il pannello del marchio, a destra il modulo (children).
 import Logo from './Logo.jsx'
 import { IconaGoccia, IconaAi, IconaMappa, IconaOk, IconaTermometro } from './Icone.jsx'
 import './CornicePubblica.css'
 
-// I tre punti elencati a sinistra. Icona contiene il componente da disegnare, non un'immagine.
+// i tre punti elencati a sinistra. In Icona c'è il componente da disegnare, non un'immagine
 const puntiForza = [
   { Icona: IconaGoccia, titolo: 'Monitoraggio continuo', testo: 'Suolo, aria e pioggia misurati ogni ora da ogni stazione.' },
   { Icona: IconaAi, titolo: 'Consigli agronomici AI', testo: 'Analisi automatica quando un valore esce dalle soglie.' },
   { Icona: IconaMappa, titolo: 'Visione d\'insieme', testo: 'Tutti i campi e le stazioni su una sola mappa.' },
 ]
 
-// children = tutto quello che la pagina scrive tra <CornicePubblica> e </CornicePubblica>:
-// così la cornice si scrive una volta e ogni pagina ci mette dentro il suo modulo.
+// children è tutto quello che la pagina scrive tra <CornicePubblica> e </CornicePubblica>,
+// così la cornice la scriviamo una volta e ogni pagina ci mette dentro il suo modulo
 function CornicePubblica({ children }) {
   return (
     <div className="pubblica">
@@ -25,7 +25,7 @@ function CornicePubblica({ children }) {
         </div>
 
         <ul className="pubblica-punti">
-          {/* Icona con la maiuscola: React la tratta come un componente e la disegna con <Icona /> */}
+          {/* Icona ha la maiuscola, quindi React la tratta come un componente e la disegna con <Icona /> */}
           {puntiForza.map(({ Icona, titolo, testo }) => (
             <li key={titolo}>
               <span><Icona dimensione={20} /></span>
@@ -59,7 +59,7 @@ function CornicePubblica({ children }) {
         <small className="pubblica-piede">© {new Date().getFullYear()} BIOSYNQ · Politecnico di Bari</small>
       </aside>
 
-      {/* Parte destra: il contenuto della pagina */}
+      {/* la parte destra, col contenuto della pagina */}
       <main className="pubblica-modulo">
         <div className="pubblica-scheda">{children}</div>
       </main>

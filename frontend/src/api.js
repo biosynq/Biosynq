@@ -1,47 +1,51 @@
-// Tutte le chiamate al backend in un posto solo.
-// Le pagine non sanno COME si parla col backend: chiamano solo queste funzioni
-// (es. await caricaStazioni()). Se un giorno cambia un indirizzo, si cambia solo qui.
+// Qui ci sono tutte le chiamate al backend, in un posto solo.
+// Le pagine non sanno come si parla col backend, chiamano solo queste funzioni
+// (tipo await caricaStazioni()). Così se un giorno cambia un indirizzo lo cambiamo solo qui.
 //
-// Gli indirizzi iniziano con /api: in sviluppo il proxy di Vite (vite.config.js)
-// li gira al backend su localhost:8080; su Render sarà lo stesso server.
+// Gli indirizzi iniziano tutti con /api. In sviluppo ci pensa il proxy di Vite (vite.config.js)
+// a girarli al backend su localhost:8080, online invece il server è lo stesso
 
-// Funzione "privata" (non esportata) usata da tutte le altre: fa la richiesta e controlla la risposta.
-// async = dentro si può usare await, cioè "aspetta che arrivi la risposta prima di andare avanti".
+// Questa la usano tutte le altre funzioni: fa la richiesta e controlla la risposta.
+// Non ha export davanti, quindi da fuori questo file non si vede.
+// async vuol dire che dentro si può usare await, cioè "aspetta la risposta prima di andare avanti"
+
+// quando in queste funzioni non viene specificato il metodo, si tratta sempre di GET
 async function richiesta(indirizzo, opzioni = {}) {
   let risposta
   try {
-    // fetch = il "curl" del browser. Il cookie del login viene mandato da solo:
-    // per il browser la richiesta va allo stesso sito (grazie al proxy).
+    // fetch è il modo in cui il browser fa una richiesta a un indirizzo.
+    // il cookie del login lo manda da solo, perché per il browser la richiesta va allo stesso sito (grazie al proxy)
     risposta = await fetch(indirizzo, opzioni)
   } catch {
-    // fetch lancia un errore solo se la richiesta non parte proprio (es. internet assente).
+    // fetch va nel catch solo se la richiesta non parte proprio, tipo quando manca internet
     throw new ErroreApi(0, 'Server non raggiungibile')
   }
 
-  // ok = codice tra 200 e 299 (es. 200 OK, 201 Created). Altrimenti è un errore.
+  // risposta.ok è true se il codice è tra 200 e 299 (200, 201...), sennò è un errore
   if (!risposta.ok) {
-    // 500 e oltre = problema del server; in sviluppo il proxy di Vite risponde 500
-    // anche quando il backend è spento.
+    // da 500 in su è un problema del server. In sviluppo il proxy di Vite risponde 500
+    // anche quando il backend è spento
     if (risposta.status >= 500) {
       throw new ErroreApi(risposta.status, 'Server non raggiungibile')
     }
     throw new ErroreApi(risposta.status, 'Richiesta rifiutata')
   }
 
-  // 204 No Content = "fatto, ma non ti mando niente" (es. dopo DELETE): non c'è un JSON da leggere,
-  // e .json() su un corpo vuoto darebbe errore. Restituiamo null.
+  // 204 vuol dire "fatto, ma non ti mando niente" (succede per esempio dopo un DELETE).
+  // non c'è nessun JSON da leggere e .json() su una risposta vuota darebbe errore, quindi restituiamo null
   if (risposta.status === 204) {
     return null
   }
 
-  // .json() legge il corpo della risposta e lo trasforma da testo JSON a oggetto/array JavaScript.
-  // Anche lui va aspettato (await): il corpo può arrivare un po' dopo l'intestazione.
+  // .json() legge la risposta e la trasforma da testo JSON in un oggetto (o array) JavaScript.
+  // anche questo va aspettato con await, perché il contenuto può arrivare un po' dopo
   return await risposta.json()
 }
 
-// Un errore con dentro anche il codice HTTP (401, 403, 500...), così le pagine possono
-// decidere cosa fare: es. 401 = non sei loggato → vai al login.
-// "extends Error" = è un errore normale di JavaScript con in più il campo "stato" (come in Java).
+// Un errore che si porta dietro anche il codice HTTP (401, 403, 500...), così le pagine possono
+// decidere cosa fare. Per esempio con 401 l'utente non è collegato e lo mandiamo al login.
+// extends Error vuol dire che è un errore normale di JavaScript con in più il campo stato (come in Java).
+// super(messaggio) chiama il costruttore di Error
 export class ErroreApi extends Error {
   constructor(stato, messaggio) {
     super(messaggio)
@@ -49,33 +53,33 @@ export class ErroreApi extends Error {
   }
 }
 
-// POST /api/v1/auth/login → se va bene il browser riceve il cookie e ci arriva il profilo.
-// Se email o password sono sbagliate il backend risponde 401 → ErroreApi con stato 401.
+// POST /api/v1/auth/login. Se va bene il browser riceve il cookie e noi il profilo.
+// se email o password sono sbagliate il backend risponde 401 e arriva un ErroreApi con stato 401
 export function login(email, password) {
   return richiesta('/api/v1/auth/login', {
     method: 'POST',
-    // Diciamo al backend che il corpo è JSON (come -H "Content-Type: ..." in curl).
+    // diciamo al backend che quello che mandiamo è JSON
     headers: { 'Content-Type': 'application/json' },
-    // JSON.stringify trasforma l'oggetto JavaScript in testo JSON: {"email":"...","password":"..."}
-    // { email, password } è una scorciatoia per { email: email, password: password }.
+    // JSON.stringify trasforma l'oggetto JavaScript in testo JSON, viene fuori {"email":"...","password":"..."}.
+    // scrivere { email, password } è una scorciatoia per { email: email, password: password }
     body: JSON.stringify({ email, password }),
   })
 }
 
-// POST /api/v1/auth/registrazione → crea l'utente (201) e restituisce il suo profilo.
-// Il backend NON fa entrare l'utente: l'account va prima confermato col link dell'email.
-// 409 = esiste già un account con questa email; 400 = dati non validi (es. password corta).
+// POST /api/v1/auth/registrazione: crea l'utente (risponde 201) e restituisce il suo profilo.
+// Però non lo fa entrare, prima deve confermare l'account col link dell'email.
+// 409 se c'è già un account con questa email, 400 se i dati non vanno bene (tipo password troppo corta)
 export function registrazione(nomeUtente, email, password) {
   return richiesta('/api/v1/auth/registrazione', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // I nomi dei campi devono essere uguali a quelli di RegistrazioneDto nel backend.
+    // i nomi devono essere gli stessi di RegistrazioneDto nel backend
     body: JSON.stringify({ nomeUtente, email, password }),
   })
 }
 
-// POST /api/v1/auth/conferma → 204 = account confermato (anche se lo era già).
-// 400 = link non valido (codice inventato o tagliato); 410 = link scaduto o già usato.
+// POST /api/v1/auth/conferma. Risponde 204 se l'account è confermato (anche se lo era già),
+// 400 se il link non è valido (codice inventato o tagliato), 410 se è scaduto o già usato
 export function confermaEmail(codice) {
   return richiesta('/api/v1/auth/conferma', {
     method: 'POST',
@@ -84,8 +88,9 @@ export function confermaEmail(codice) {
   })
 }
 
-// POST /api/v1/auth/rimanda-conferma → 204 SEMPRE (anche se l'email non esiste: così nessuno scopre chi è registrato).
-// 503 = l'email c'era ma Brevo non l'ha mandata (per richiesta() è un errore "Server non raggiungibile").
+// POST /api/v1/auth/rimanda-conferma. Risponde sempre 204, anche se l'email non esiste,
+// così nessuno può scoprire chi è registrato. 503 se l'email era giusta ma Brevo non l'ha mandata
+// (per richiesta() diventa un errore "Server non raggiungibile")
 export function rimandaConferma(email) {
   return richiesta('/api/v1/auth/rimanda-conferma', {
     method: 'POST',
@@ -94,7 +99,7 @@ export function rimandaConferma(email) {
   })
 }
 
-// POST /api/v1/auth/password-dimenticata → 204 SEMPRE (come rimandaConferma); 503 = email non partita.
+// POST /api/v1/auth/password-dimenticata. Come rimandaConferma: sempre 204, e 503 se l'email non è partita
 export function passwordDimenticata(email) {
   return richiesta('/api/v1/auth/password-dimenticata', {
     method: 'POST',
@@ -103,7 +108,8 @@ export function passwordDimenticata(email) {
   })
 }
 
-// POST /api/v1/auth/nuova-password → 204 = cambiata; 400 = link non valido; 410 = link scaduto o già usato.
+// POST /api/v1/auth/nuova-password. 204 se la password è cambiata, 400 se il link non è valido,
+// 410 se è scaduto o già usato
 export function nuovaPassword(codice, password) {
   return richiesta('/api/v1/auth/nuova-password', {
     method: 'POST',
@@ -112,40 +118,41 @@ export function nuovaPassword(codice, password) {
   })
 }
 
-// GET /api/v1/auth/me → il profilo dell'utente loggato, oppure 401 se non lo è.
+// GET /api/v1/auth/me, il profilo di chi è collegato, oppure 401 se non c'è nessuno
 export function chiSonoIo() {
   return richiesta('/api/v1/auth/me')
 }
 
-// POST /api/v1/auth/me/chiave → il backend genera una nuova chiave per le stazioni
-// e risponde con il profilo aggiornato (stessa forma di chiSonoIo).
-// POST e non GET perché cambia il database. Niente corpo: l'utente il backend lo sa dal cookie.
+// POST /api/v1/auth/me/chiave: il backend crea una chiave nuova per le stazioni
+// e risponde col profilo aggiornato (fatto come quello di chiSonoIo).
+// è POST e non GET perché cambia il database. Non mandiamo niente, chi è l'utente il backend lo sa dal cookie
 export function rigeneraChiave() {
   return richiesta('/api/v1/auth/me/chiave', { method: 'POST' })
 }
 
-// POST /api/v1/auth/logout → il server butta la sessione, il cookie non vale più.
-// Il backend risponde 200 senza corpo: per questo non usiamo richiesta() (che leggerebbe un JSON vuoto).
+// POST /api/v1/auth/logout: il server butta via la sessione e il cookie non vale più.
+// il backend risponde 200 ma senza niente dentro, per questo qui non usiamo richiesta() (proverebbe a leggere un JSON vuoto)
 export async function logout() {
   await fetch('/api/v1/auth/logout', { method: 'POST' })
 }
 
-// GET /api/v1/stazioni → l'array delle carte della Home (vedi CartaStazioneDto nel backend).
+// GET /api/v1/stazioni, l'array con le carte della Home (vedi CartaStazioneDto nel backend)
 export function caricaStazioni() {
   return richiesta('/api/v1/stazioni')
 }
 
-// GET /api/v1/stazioni/{id} → i dati della pagina di UNA stazione (vedi DettaglioStazioneDto):
-// { carta: {...gli stessi campi della carta della Home...}, colture: [{ coltura, stato, causa }, ...] }
-// Se la stazione non esiste o è di un altro utente il backend risponde 404 → ErroreApi con stato 404.
+// GET /api/v1/stazioni/{id}, i dati della pagina di una stazione (vedi DettaglioStazioneDto):
+//   { carta: {... come la carta della Home ...}, colture: [{ coltura, stato, causa }, ...] }
+// se la stazione non esiste o è di un altro utente il backend risponde 404 (ErroreApi con stato 404)
 export function caricaDettaglio(id) {
-  // Il backtick ` permette di inserire la variabile nel testo: con id = 2 → '/api/v1/stazioni/2'
+  // con il backtick ` si può mettere una variabile dentro il testo con ${}: se id è 2 viene '/api/v1/stazioni/2'
   return richiesta(`/api/v1/stazioni/${id}`)
 }
 
-// PUT /api/v1/stazioni/{id} → modifica nome, campo e colture (vedi ModificaStazioneDto nel backend).
-// dati = { nome, idCampo, idColture: [1, 2] }. Risponde con la pagina aggiornata (come caricaDettaglio).
-// 400 = dati non validi, 404 = stazione non tua, 409 = stazione ancora in attesa di attivazione.
+// PUT /api/v1/stazioni/{id}, modifica nome, campo, colture e posizione (vedi ModificaStazioneDto nel backend).
+// dati è tipo { nome, idCampo, idColture: [1, 2], latitudine, longitudine }.
+// risponde con la pagina aggiornata, come caricaDettaglio.
+// 400 se i dati non vanno bene, 404 se la stazione non è tua, 409 se è ancora in attesa di attivazione
 export function modificaStazione(id, dati) {
   return richiesta(`/api/v1/stazioni/${id}`, {
     method: 'PUT',
@@ -154,16 +161,16 @@ export function modificaStazione(id, dati) {
   })
 }
 
-// GET /api/v1/stazioni/in-attesa → le stazioni registrate dall'ESP32 ma non ancora attivate
-// (endpoint di Gabri, AttivazioneStazioneController). [] = non è arrivata ancora nessuna.
-// Ogni stazione: { idStazione, mac, firmwareVersion, ultimoContatto, ultimoRssi }
+// GET /api/v1/stazioni/in-attesa, le stazioni che l'ESP32 ha registrato ma che non sono ancora attivate
+// (l'endpoint è di Gabri, in AttivazioneStazioneController). Se non ne è arrivata nessuna torna [].
+// ogni stazione è fatta così: { idStazione, mac, firmwareVersion, ultimoContatto, ultimoRssi }
 export function caricaStazioniInAttesa() {
   return richiesta('/api/v1/stazioni/in-attesa')
 }
 
-// POST /api/v1/stazioni/{id}/attiva → la stazione in attesa diventa ATTIVA.
-// dati = gli stessi della modifica: { nome, idCampo, idColture, latitudine, longitudine }.
-// 400 = dati non validi, 404 = stazione non tua, 409 = non è più in attesa (es. doppio clic).
+// POST /api/v1/stazioni/{id}/attiva, la stazione in attesa diventa ATTIVA.
+// i dati sono gli stessi della modifica: { nome, idCampo, idColture, latitudine, longitudine }.
+// 400 se i dati non vanno bene, 404 se non è tua, 409 se non è più in attesa (magari per un doppio clic)
 export function attivaStazione(id, dati) {
   return richiesta(`/api/v1/stazioni/${id}/attiva`, {
     method: 'POST',
@@ -172,81 +179,81 @@ export function attivaStazione(id, dati) {
   })
 }
 
-// POST /api/v1/stazioni/{id}/misura-ora → chiede alla stazione una lettura immediata.
-// 204 = richiesta in coda (la misura arriva dopo, entro un minuto circa);
-// 409 = stazione offline, 429 = finite le letture di oggi.
+// POST /api/v1/stazioni/{id}/misura-ora, chiede alla stazione di misurare subito.
+// 204 vuol dire solo che la richiesta è in coda, la misura arriva dopo (più o meno entro un minuto).
+// 409 se la stazione è offline, 429 se le letture di oggi sono finite
 export function misuraOra(id) {
   return richiesta(`/api/v1/stazioni/${id}/misura-ora`, { method: 'POST' })
 }
 
-// GET allo stesso indirizzo → { rimaste, limite }: quante letture immediate restano oggi.
+// GET allo stesso indirizzo, risponde { rimaste, limite }: quante letture immediate restano oggi
 export function caricaLettureForzate(id) {
   return richiesta(`/api/v1/stazioni/${id}/misura-ora`)
 }
 
-// GET /api/v1/stazioni/{id}/connessione → { online, ultimoContatto }: la targhetta Online / Offline.
+// GET /api/v1/stazioni/{id}/connessione, risponde { online, ultimoContatto } per la targhetta Online / Offline
 export function caricaConnessione(id) {
   return richiesta(`/api/v1/stazioni/${id}/connessione`)
 }
 
-// GET /api/v1/colture → tutte le colture con le soglie (uguali per tutti gli utenti).
-// Servono per le caselle della pagina di modifica.
+// GET /api/v1/colture, tutte le colture con le loro soglie (sono uguali per tutti gli utenti).
+// servono per le caselle da spuntare nella pagina di modifica
 export function caricaColture() {
   return richiesta('/api/v1/colture')
 }
 
-// GET /api/v1/stazioni/{id}/misure?periodo=24h|7g|30g → i punti dei grafici (vedi PuntoGraficoDto):
-// [{ orario, umiditaSuolo, temperaturaAria, ..., pioggiaMm }, ...]
-// 24h = una misura per punto; 7g/30g = un punto per giorno con le medie.
+// GET /api/v1/stazioni/{id}/misure?periodo=24h (oppure 7g o 30g), i punti dei grafici (vedi PuntoGraficoDto):
+//   [{ orario, umiditaSuolo, temperaturaAria, ..., pioggiaMm }, ...]
+// con 24h ogni punto è una misura, con 7g e 30g c'è un punto per giorno con le medie
 export function caricaMisure(id, periodo) {
-  // Dopo il "?" ci sono i parametri facoltativi: nel backend li legge @RequestParam.
+  // dopo il ? ci sono i parametri facoltativi, nel backend li legge @RequestParam
   return richiesta(`/api/v1/stazioni/${id}/misure?periodo=${periodo}`)
 }
 
-// GET /api/v1/stazioni/{id}/suggerimenti → i consigli dell'AI della stazione, dal più recente
-// (endpoint di Mirko, SuggerimentoController). Ogni consiglio:
-// { tipoAnalisi, urgenza, titolo, testo, parametriPassati, dataCreazione, ... }
+// GET /api/v1/stazioni/{id}/suggerimenti, i consigli dell'AI per la stazione, dal più recente
+// (l'endpoint è di Mirko, in SuggerimentoController). Ogni consiglio è fatto così:
+//   { tipoAnalisi, urgenza, titolo, testo, parametriPassati, dataCreazione, ... }
 export function caricaSuggerimenti(id) {
   return richiesta(`/api/v1/stazioni/${id}/suggerimenti`)
 }
 
-// POST /api/v1/stazioni/{id}/suggerimenti → il bottone "Chiedi un consiglio" (requisito AI-2).
-// STESSO indirizzo di caricaSuggerimenti: cambia solo il TIPO di richiesta (POST invece di GET),
-// e il backend lo collega a un metodo diverso (@PostMapping invece di @GetMapping).
-// Non serve un corpo: la stazione è già nell'indirizzo e l'utente lo dice il cookie.
-// Risposta: UN consiglio (stessa forma di quelli dell'elenco).
-// Errori: 429 = finite le richieste di oggi, 400 = la stazione non ha ancora misure.
+// POST /api/v1/stazioni/{id}/suggerimenti, il bottone "Chiedi un consiglio" (requisito AI-2).
+// L'indirizzo è lo stesso di caricaSuggerimenti, cambia solo il tipo di richiesta (POST e non GET)
+// e il backend lo manda a un altro metodo (@PostMapping invece di @GetMapping).
+// non mandiamo niente perché la stazione è già nell'indirizzo e l'utente lo dice il cookie.
+// risponde con un consiglio, fatto come quelli dell'elenco.
+// 429 se le richieste di oggi sono finite, 400 se la stazione non ha ancora misure
 export function chiediConsiglio(id) {
   return richiesta(`/api/v1/stazioni/${id}/suggerimenti`, { method: 'POST' })
 }
 
-// GET /api/v1/stazioni/{id}/richieste-ai → { rimaste, limite }: il contatore accanto al bottone (FE-6).
+// GET /api/v1/stazioni/{id}/richieste-ai, risponde { rimaste, limite } per il contatore vicino al bottone (FE-6)
 export function caricaRichiesteAi(id) {
   return richiesta(`/api/v1/stazioni/${id}/richieste-ai`)
 }
 
-// ----- CAMPI (CampoController nel backend) -----
-// Stesso indirizzo /api/v1/campi, 4 TIPI di richiesta → 4 metodi diversi nel backend.
-// Ogni campo arriva così: { idCampo, nomeCampo, numeroStazioni }
+// I campi (nel backend è CampoController).
+// L'indirizzo è sempre /api/v1/campi, ma con 4 tipi di richiesta diversi che vanno a 4 metodi diversi.
+// ogni campo arriva così: { idCampo, nomeCampo, numeroStazioni, perimetro }
 
-// GET /api/v1/campi → l'array dei campi dell'utente loggato.
+// GET /api/v1/campi, l'array con i campi di chi è collegato
 export function caricaCampi() {
   return richiesta('/api/v1/campi')
 }
 
-// POST /api/v1/campi → crea un campo (201) e risponde con il campo nuovo.
-// 409 = esiste già un tuo campo con questo nome.
+// POST /api/v1/campi, crea un campo (risponde 201) e restituisce il campo nuovo.
+// 409 se hai già un campo con questo nome
 export function creaCampo(nomeCampo) {
   return richiesta('/api/v1/campi', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // Il nome della chiave deve essere uguale a quello di NomeCampoDto nel backend.
+    // nomeCampo deve chiamarsi come in NomeCampoDto nel backend
     body: JSON.stringify({ nomeCampo }),
   })
 }
 
-// PUT /api/v1/campi/{id} → cambia il nome e risponde con il campo aggiornato.
-// Stesso corpo della creazione: il backend usa lo stesso NomeCampoDto. 409 = nome già usato.
+// PUT /api/v1/campi/{id}, cambia il nome e restituisce il campo aggiornato.
+// mandiamo la stessa cosa della creazione perché il backend usa lo stesso NomeCampoDto. 409 se il nome è già usato
 export function rinominaCampo(id, nomeCampo) {
   return richiesta(`/api/v1/campi/${id}`, {
     method: 'PUT',
@@ -255,8 +262,8 @@ export function rinominaCampo(id, nomeCampo) {
   })
 }
 
-// PUT /api/v1/campi/{id}/perimetro → il campo aggiornato.
-// punti = [{ lat, lng }, ...] in ordine di clic (almeno 3). 400 se sono meno di 3 o più di 100.
+// PUT /api/v1/campi/{id}/perimetro, salva il perimetro e restituisce il campo aggiornato.
+// punti è tipo [{ lat, lng }, ...] nell'ordine in cui l'utente ha cliccato. 400 se sono meno di 3 o più di 100
 export function salvaPerimetro(id, punti) {
   return richiesta(`/api/v1/campi/${id}/perimetro`, {
     method: 'PUT',
@@ -265,8 +272,8 @@ export function salvaPerimetro(id, punti) {
   })
 }
 
-// DELETE /api/v1/campi/{id} → 204 senza corpo (richiesta() restituisce null).
-// 409 = il campo ha ancora delle stazioni e non si può eliminare.
+// DELETE /api/v1/campi/{id}. Risponde 204 senza niente dentro, quindi richiesta() restituisce null.
+// 409 se nel campo ci sono ancora stazioni e non si può eliminare
 export function eliminaCampo(id) {
   return richiesta(`/api/v1/campi/${id}`, { method: 'DELETE' })
 }

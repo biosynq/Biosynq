@@ -1,5 +1,5 @@
-// Testi e formati usati da più componenti (carta della Home e pagina della stazione).
-// Stanno qui, in un posto solo, così se cambia una parola si cambia una volta.
+// Testi e formati che usano più componenti (la carta della Home e la pagina della stazione).
+// Li teniamo qui in un posto solo, così se cambia una parola la cambiamo una volta
 
 // Testo da mostrare per ogni stato (il colore da solo non basta:
 // chi non distingue bene i colori deve poter leggere lo stato)
@@ -20,13 +20,13 @@ export function valore(numero, unita) {
   return `${numero}${unita}`
 }
 
-// Testo per una stazione offline, es. "Nessun segnale da 5 ore".
+// il testo per una stazione offline, tipo "Nessun segnale da 5 ore"
 export function testoOffline(ultimoContatto) {
   if (!ultimoContatto) {
     return 'Non si è mai collegata'
   }
-  // new Date(...) legge l'orario del JSON (in UTC, es. "2026-11-25T15:00:17Z").
-  // Sottraendo due date si ottengono i millisecondi passati; 3.600.000 ms = 1 ora.
+  // new Date(...) legge l'orario che arriva nel JSON, che è in UTC (tipo "2026-11-25T15:00:17Z").
+  // se sottrai due date ottieni i millisecondi passati, e 3.600.000 ms sono un'ora
   const ore = Math.floor((Date.now() - new Date(ultimoContatto)) / 3600000)
   // Singolare con 1: "da 1 ora", "da 1 giorno" (non "da 1 ore", "da 1 giorni")
   if (ore < 24) {
@@ -36,9 +36,9 @@ export function testoOffline(ultimoContatto) {
   return `Nessun segnale da ${giorni} ${giorni === 1 ? 'giorno' : 'giorni'}`
 }
 
-// Orario del JSON (in UTC) scritto in ora italiana, es. "26 nov, 10:30".
-// toLocaleString fa la conversione da solo: 'it-IT' = parole e formato italiani,
-// timeZone 'Europe/Rome' = sposta l'ora (anche con l'ora legale), come AT TIME ZONE nel backend.
+// l'orario del JSON (in UTC) scritto in ora italiana, tipo "26 nov, 10:30".
+// la conversione la fa toLocaleString da solo: con 'it-IT' usa parole e formato italiani,
+// con timeZone 'Europe/Rome' sposta l'ora (anche con l'ora legale), come AT TIME ZONE nel backend
 export function orarioItaliano(orarioUtc) {
   return new Date(orarioUtc).toLocaleString('it-IT', {
     timeZone: 'Europe/Rome',
@@ -55,7 +55,7 @@ export function tempoFa(orarioUtc) {
   if (!orarioUtc) {
     return 'mai'
   }
-  // Differenza tra adesso e quell'orario, in millisecondi; diviso 60000 = minuti interi (floor taglia i decimali)
+  // la differenza tra adesso e quell'orario è in millisecondi, diviso 60000 dà i minuti (floor taglia i decimali)
   const minuti = Math.floor((Date.now() - new Date(orarioUtc)) / 60000)
   if (minuti < 1) return 'adesso'
   if (minuti < 60) return `${minuti} min fa`
@@ -67,14 +67,14 @@ export function tempoFa(orarioUtc) {
 // Le iniziali di un nome per l'avatar, es. "Mario Rossi" → "MR", "gabriele" → "GA".
 export function iniziali(nome) {
   if (!nome) return '?'
-  // split(/\s+/) = taglia dove ci sono uno o più spazi: "Mario  Rossi" → ["Mario", "Rossi"]
+  // split(/\s+/) taglia il nome dove ci sono uno o più spazi, quindi "Mario  Rossi" diventa ["Mario", "Rossi"]
   const parole = nome.trim().split(/\s+/)
   const testo = parole.length > 1 ? parole[0][0] + parole[1][0] : nome.slice(0, 2)
   return testo.toUpperCase()
 }
 
 // Lo stato di una carta come lo vede l'utente: se è offline vince il grigio.
-// Dal backend arriva in maiuscolo ("GIALLO"); classi CSS ed etichette sono in minuscolo.
+// Dal backend arriva in maiuscolo ("GIALLO"), ma le classi CSS e le etichette sono in minuscolo.
 export function statoDi(carta) {
   return carta.offline ? 'offline' : carta.stato.toLowerCase()
 }

@@ -1,16 +1,17 @@
-// Calcoli sulle soglie delle colture, usati da più componenti (grafici e tachimetri).
+// Calcoli sulle soglie delle colture, li usano più componenti (grafici e tachimetri).
 
-// Con più colture, la zona "ideale" è quella che va bene per TUTTE:
-// il minimo più alto e il massimo più basso. (Es. Olivo 15–35 e Ciliegio 20–35 → 20–35.)
-// leggiSoglie = funzione che dalla coltura prende [min, max], es. (c) => [c.phMin, c.phMax].
-// Restituisce null se non ci sono soglie.
+// Quando ci sono più colture la zona ideale è quella che va bene per tutte quante,
+// quindi si prende il minimo più alto e il massimo più basso.
+// Per esempio con Olivo 15–35 e Ciliegio 20–35 la zona comune è 20–35.
+// leggiSoglie è una funzione che dalla coltura tira fuori [min, max], tipo (c) => [c.phMin, c.phMax].
+// Se non ci sono soglie restituisce null
 export function sogliaComune(colture, leggiSoglie) {
   if (!leggiSoglie || colture.length === 0) {
     return null
   }
-  const coppie = colture.map((c) => leggiSoglie(c.coltura))   // es. [[15, 35], [20, 35]]
+  const coppie = colture.map((c) => leggiSoglie(c.coltura))   // viene tipo [[15, 35], [20, 35]]
   return {
-    min: Math.max(...coppie.map((coppia) => coppia[0])),        // ... = "spacchetta" l'array
+    min: Math.max(...coppie.map((coppia) => coppia[0])),        // i ... spacchettano l'array, perché Math.max vuole i numeri uno per uno
     max: Math.min(...coppie.map((coppia) => coppia[1])),
   }
 }

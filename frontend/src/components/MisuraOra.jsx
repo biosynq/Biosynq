@@ -1,25 +1,27 @@
-// Bottone "Misura ora": chiede alla stazione una lettura immediata dei sensori.
-// Il server non può chiamare la stazione: la richiesta resta in coda finché la stazione si fa sentire
-// (heartbeat ogni 60 secondi). Intanto qui controlliamo ogni 10 secondi se è arrivata una misura nuova.
+// Il bottone "Misura ora", chiede alla stazione di leggere i sensori subito.
+// Il server non può chiamare lui la stazione, quindi la richiesta resta in coda finché la stazione
+// non si fa sentire (manda un heartbeat ogni 60 secondi). Intanto qui controlliamo ogni 10 secondi
+// se è arrivata una misura nuova
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { caricaDettaglio, caricaLettureForzate, misuraOra } from '../api.js'
 import { IconaSegnale } from './Icone.jsx'
 
-const OGNI_MS = 10000          // un controllo ogni 10 secondi
-const TENTATIVI_MASSIMI = 18   // 18 × 10 s = 3 minuti, poi ci arrendiamo
+const OGNI_MS = 10000          // controlliamo ogni 10 secondi
+const TENTATIVI_MASSIMI = 18   // 18 volte per 10 secondi sono 3 minuti, poi lasciamo perdere
 
-// offline         = true se la stazione non si fa sentire: bottone spento
-// ultimaRicezione = orario dell'ultima misura (undefined se non ce ne sono): se cambia, è arrivata quella nuova
-// alArrivo        = funzione della pagina a cui passare il dettaglio aggiornato
+// Le props che passa la pagina della stazione:
+// offline è true se la stazione non si fa sentire, e allora il bottone è spento.
+// ultimaRicezione è l'orario dell'ultima misura (undefined se non ce ne sono): se cambia vuol dire che è arrivata quella nuova.
+// alArrivo è una funzione della pagina, a cui passiamo il dettaglio aggiornato
 function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
   const [inAttesa, setInAttesa] = useState(false)
   const [messaggio, setMessaggio] = useState('')
-  const [letture, setLetture] = useState(null)   // contatore { rimaste, limite }; null = non ancora arrivato
+  const [letture, setLetture] = useState(null)   // il contatore { rimaste, limite }, null finché non arriva
   const vaiA = useNavigate()
 
-  // Chiede quante letture restano oggi: all'apertura e ogni volta che arriva una misura nuova
-  // (ultimaRicezione cambia), perché una lettura è stata consumata.
+  // chiede quante letture restano oggi. Lo fa quando si apre la pagina e ogni volta che arriva
+  // una misura nuova (cioè cambia ultimaRicezione, che è tra le [] in fondo), perché una lettura è stata usata
   useEffect(() => {
     let annullata = false
     async function conta() {
@@ -27,7 +29,7 @@ function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
         const dati = await caricaLettureForzate(idStazione)
         if (!annullata) setLetture(dati)
       } catch {
-        // niente: senza contatore il bottone funziona comunque (il limite lo controlla il backend)
+        // non facciamo niente: anche senza contatore il bottone funziona (il limite lo controlla il backend)
       }
     }
     conta()
@@ -40,13 +42,13 @@ function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
 
   async function chiedi() {
     setMessaggio('')
-    setInAttesa(true)          // bottone spento e, qui sotto, partono i controlli
+    setInAttesa(true)          // spegne il bottone e fa partire i controlli dell'useEffect qui sotto
     try {
       await misuraOra(idStazione)
     } catch (e) {
       setInAttesa(false)
       if (e.stato === 401) {
-        vaiA('/login')         // sessione scaduta (es. backend riavviato): bisogna rientrare
+        vaiA('/login')         // la sessione è scaduta (magari il backend si è riavviato), bisogna rientrare
       } else if (e.stato === 429) {
         setMessaggio('Hai finito le misure immediate di oggi.')
       } else if (e.stato === 409) {
@@ -57,8 +59,8 @@ function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
     }
   }
 
-  // Parte solo quando inAttesa diventa true. Stesso schema di "Aggiungi stazione":
-  // setInterval per ripetere, e la pulizia lo ferma quando si finisce o si cambia pagina.
+  // questo parte solo quando inAttesa diventa true. setInterval ripete il controllo ogni 10 secondi
+  // e la pulizia nel return lo ferma quando abbiamo finito o si cambia pagina (come in StatoConnessione)
   useEffect(() => {
     if (!inAttesa) {
       return
@@ -71,8 +73,10 @@ function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
       try {
         const dettaglio = await caricaDettaglio(idStazione)
         if (fermata) return
+        // ?. vuol dire: se ultimaMisura è null non andare avanti e dai undefined, invece di dare errore.
+        // se l'orario dell'ultima misura è cambiato, la misura nuova è arrivata
         if (dettaglio.carta.ultimaMisura?.dataRicezione !== ultimaRicezione) {
-          alArrivo(dettaglio)          // la pagina si ridisegna con i valori nuovi
+          alArrivo(dettaglio)          // la pagina si ridisegna coi valori nuovi
           setMessaggio('Misura aggiornata.')
           setInAttesa(false)
           return
@@ -83,7 +87,7 @@ function MisuraOra({ idStazione, offline, ultimaRicezione, alArrivo }) {
           vaiA('/login')
           return
         }
-        // Altri errori (es. rete assente per un attimo) non sono gravi: riproviamo tra 10 secondi.
+        // gli altri errori (tipo internet che salta un attimo) non sono gravi, riproviamo tra 10 secondi
       }
       if (tentativi >= TENTATIVI_MASSIMI) {
         setMessaggio('La stazione non ha ancora risposto. Riprova tra poco.')
