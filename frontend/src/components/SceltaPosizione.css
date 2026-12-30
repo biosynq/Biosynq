@@ -1,0 +1,34 @@
+/* Mappa per scegliere la posizione (l'altezza è obbligatoria per Leaflet) */
+.scelta-posizione {
+  height: 340px;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--linea);
+}
+
+/* Mirino al posto della manina (due classi per vincere su quella di Leaflet) */
+.scelta-posizione.leaflet-container {
+  cursor: crosshair;
+  font-family: inherit;
+  background: #eef3f0;
+}
+
+.scelta-posizione .leaflet-interactive {
+  filter: drop-shadow(0 3px 5px rgba(15, 31, 24, 0.35));
+}
+
+.scelta-posizione .leaflet-bar {
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--ombra-2);
+}
+
+.scelta-posizione-nota {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  color: var(--testo-3);
+}

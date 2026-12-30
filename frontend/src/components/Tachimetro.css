@@ -1,0 +1,125 @@
+.tachimetro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px 18px;
+  text-align: center;
+  background: var(--superficie-2);
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.tachimetro:hover {
+  border-color: var(--linea-forte);
+  box-shadow: var(--ombra-2);
+  transform: translateY(-2px);
+}
+
+.tachimetro p {
+  margin: 0;
+}
+
+.tachimetro-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--testo-2);
+}
+
+.tachimetro-nome svg {
+  color: var(--azzurro-600);
+}
+
+.tachimetro-svg {
+  width: 100%;
+  max-width: 210px;
+  margin: 6px 0 2px;
+  overflow: visible;
+}
+
+.t-binario {
+  fill: none;
+  stroke: #e7eeea;
+  stroke-width: 16;
+  stroke-linecap: butt;
+}
+
+.t-zona {
+  fill: none;
+  stroke-width: 16;
+}
+
+.t-rossa  { stroke: #fecaca; }
+.t-gialla { stroke: #fde68a; }
+.t-verde  { stroke: #34d399; }
+
+.t-tacca {
+  stroke: var(--bosco-800);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+
+.t-lancetta {
+  stroke: var(--bosco-900);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  transform-origin: 100px 104px;
+  animation: lancetta-entra 1s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+@keyframes lancetta-entra {
+  from { transform: rotate(-90deg); opacity: 0; }
+}
+
+.t-perno {
+  fill: var(--bosco-900);
+}
+
+.t-perno-centro {
+  fill: #ffffff;
+}
+
+.tachimetro-valore {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--testo);
+}
+
+.tachimetro-valore.solo {
+  margin: 22px 0 6px !important;
+  font-size: 2rem;
+}
+
+.tachimetro-ideale {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px !important;
+  font-size: 0.76rem;
+  color: var(--testo-3);
+}
+
+.esito {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.esito-ok         { color: #047857; background: var(--ok-chiaro); }
+.esito-attenzione { color: #b45309; background: var(--attenzione-chiaro); }
+.esito-pericolo   { color: #b91c1c; background: var(--pericolo-chiaro); }
+.esito-nd         { color: #475569; background: var(--spento-chiaro); }
+
+/* Stazione offline: tutto grigio, i valori sono vecchi */
+.tachimetro-spento {
+  filter: grayscale(1);
+  opacity: 0.6;
+}

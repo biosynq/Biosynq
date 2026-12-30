@@ -1,0 +1,124 @@
+.modifica {
+  display: grid;
+  gap: 18px;
+  max-width: 900px;
+}
+
+.modifica-sezione-testa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.modifica-sezione-testa h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.modifica-sezione-testa p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--testo-3);
+}
+
+.modifica-campi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .modifica-campi {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Colture come "chip" */
+.modifica-colture {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--testo-2);
+  background: var(--superficie);
+  border: 1px solid var(--linea-forte);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+/* La casella vera resta (accessibile da tastiera) ma è invisibile */
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chip svg {
+  color: var(--testo-3);
+}
+
+.chip:hover {
+  border-color: var(--menta-300);
+}
+
+.chip.acceso {
+  color: var(--bosco-800);
+  background: var(--menta-50);
+  border-color: var(--smeraldo-500);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+}
+
+.chip.acceso svg {
+  color: var(--smeraldo-600);
+}
+
+.chip:has(input:focus-visible) {
+  outline: 3px solid rgba(16, 185, 129, 0.35);
+  outline-offset: 2px;
+}
+
+.modifica-nota {
+  margin: 14px 0 0;
+}
+
+.nascosto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Barra delle azioni appiccicata in basso */
+.modifica-barra {
+  position: sticky;
+  bottom: 16px;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px 12px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--linea);
+  box-shadow: var(--ombra-3);
+}
+
+.modifica-barra .messaggio-errore {
+  margin: 0;
+}

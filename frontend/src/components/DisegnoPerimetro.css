@@ -1,0 +1,30 @@
+/* Mappa su cui si clicca per disegnare il perimetro di un campo.
+   L'altezza è obbligatoria, altrimenti Leaflet la disegna alta 0. */
+.disegno-perimetro {
+  height: 340px;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--linea);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+/* Mirino al posto della manina: si clicca per mettere un angolo */
+.disegno-perimetro.leaflet-container {
+  cursor: crosshair;
+}
+
+/* Sotto la mappa: la nota a sinistra, "Annulla ultimo punto" a destra */
+.disegno-perimetro-piede {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.disegno-perimetro-nota {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--testo-2);
+}

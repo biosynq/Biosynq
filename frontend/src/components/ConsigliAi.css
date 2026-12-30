@@ -1,0 +1,301 @@
+/* =====================================================================
+   Assistente agronomico (consigli dell'AI)
+   Pannello con un leggero alone verde-azzurro in alto: si distingue dagli
+   altri senza gridare.
+   ===================================================================== */
+
+.consigli-ai {
+  overflow: hidden;
+  background:
+    radial-gradient(420px 180px at 100% 0%, rgba(14, 165, 233, 0.10), transparent 70%),
+    radial-gradient(420px 180px at 0% 0%, rgba(16, 185, 129, 0.10), transparent 70%),
+    var(--superficie);
+}
+
+.consigli-testa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.consigli-testa h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.consigli-testa p {
+  margin: 1px 0 0;
+  font-size: 0.8rem;
+  color: var(--testo-3);
+}
+
+.consigli-icona {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #ffffff;
+  background: var(--gradiente-marchio);
+  box-shadow: 0 8px 20px -8px rgba(14, 165, 233, 0.7);
+}
+
+.consigli-vuoto {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--testo-2);
+  background: var(--superficie-2);
+  border: 1px dashed var(--linea-forte);
+  border-radius: 14px;
+}
+
+.consigli-vuoto svg {
+  color: var(--smeraldo-600);
+}
+
+.consigli-vuoto p {
+  margin: 0;
+}
+
+/* Il consiglio */
+.consiglio {
+  --u: var(--azzurro-600);
+  --u-chiaro: var(--azzurro-50);
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  box-shadow: var(--ombra-1);
+  animation: consiglio-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes consiglio-entra {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.urgenza-info       { --u: #0284c7; --u-chiaro: #e0f2fe; }
+.urgenza-attenzione { --u: #b45309; --u-chiaro: #fef3c7; }
+.urgenza-pericolo   { --u: #b91c1c; --u-chiaro: #fee2e2; }
+
+.consiglio-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--testo-3);
+}
+
+.consiglio-urgenza {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--u);
+  background: var(--u-chiaro);
+}
+
+.consiglio h4 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.consiglio-testo {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--testo-2);
+}
+
+.consiglio-dati {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eef3f0;
+}
+
+.consiglio-dati-titolo {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--testo-3);
+}
+
+.consiglio-dati div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.consiglio-dati div span {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  color: var(--testo-2);
+  background: var(--superficie-2);
+  border: 1px solid var(--linea);
+}
+
+.consiglio-dati strong {
+  color: var(--testo);
+}
+
+/* Bottone + contatore */
+.consigli-azione {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.consigli-azione button {
+  flex: 1;
+  min-width: 200px;
+}
+
+.contatore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--testo-3);
+  white-space: nowrap;
+}
+
+.contatore-barra {
+  width: 48px;
+  height: 6px;
+  border-radius: 6px;
+  background: #e5ece8;
+  overflow: hidden;
+}
+
+.contatore-barra span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--smeraldo-500), var(--azzurro-500));
+}
+
+.consigli-avviso {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--testo-3);
+}
+
+/* i consigli di prima (ultimi 7 giorni) */
+.consigli-precedenti {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linea);
+}
+
+.consigli-precedenti h3 {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+/* Il numero di consigli accanto al titolo */
+.consigli-precedenti h3 span {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--testo-3);
+}
+
+/* Se sono tanti l'elenco scorre al suo interno, invece di allungare la pagina */
+.consigli-precedenti ul {
+  display: grid;
+  gap: 8px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.precedente {
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+/* La riga sempre visibile */
+.precedente summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;            /* toglie il triangolino del browser: usiamo la nostra freccia */
+}
+
+.precedente summary::-webkit-details-marker {
+  display: none;               /* lo stesso, per Safari */
+}
+
+.precedente summary > svg {
+  flex: none;
+  color: var(--testo-3);
+  transition: transform 0.2s;
+}
+
+/* [open] vuol dire che il <details> è aperto, e la freccia punta in basso */
+.precedente[open] summary > svg {
+  transform: rotate(90deg);
+}
+
+.precedente-testo {
+  flex: 1;
+  min-width: 0;                /* permette al titolo di andare a capo invece di uscire dal riquadro */
+}
+
+.precedente-testo strong {
+  display: block;
+  font-size: 0.84rem;
+}
+
+.precedente-testo span {
+  font-size: 0.74rem;
+  color: var(--testo-3);
+}
+
+.precedente .consiglio-urgenza {
+  flex: none;
+  font-size: 0.7rem;
+}
+
+/* Il contenuto che compare al clic */
+.precedente .consiglio-testo {
+  padding: 0 12px 12px;
+}
+
+.precedente .consiglio-dati {
+  margin: 0 12px 12px;
+}
+
+/* Rotella di caricamento nel bottone */
+.rotella {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #ffffff;
+  animation: gira 0.8s linear infinite;
+}
+
+@keyframes gira {
+  to { transform: rotate(360deg); }
+}

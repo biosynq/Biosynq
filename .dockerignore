@@ -1,0 +1,28 @@
+# File e cartelle da non passare a Docker durante la build.
+# Stessa sintassi di .gitignore: "**/" vale per qualsiasi sottocartella.
+
+# --- Segreti (su Render si usano le variabili d'ambiente) ---
+**/.env
+**/.env.*
+# Il modello senza valori può passare
+!**/.env.example
+# Password del portale Wi-Fi del firmware
+**/segreti.h
+# Richieste di prova, con le credenziali dell'utente di prova
+backend/prove
+
+# --- File ricreati dalla build ---
+# Le librerie installate su Windows possono non funzionare su Linux
+**/node_modules
+frontend/dist
+backend/target
+
+# --- File che non servono al server ---
+.git
+firmware
+database
+# Appunti personali
+docs
+# Impostazioni degli editor
+**/.vscode
+**/.idea

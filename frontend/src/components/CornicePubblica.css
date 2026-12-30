@@ -1,0 +1,365 @@
+/* =====================================================================
+   Pagine pubbliche: Accedi e Registrati (schermo diviso)
+   ===================================================================== */
+
+.pubblica {
+  display: grid;
+  grid-template-columns: minmax(420px, 1.05fr) 1fr;
+  min-height: 100vh;
+}
+
+/* ----- Pannello del marchio ----- */
+.pubblica-marchio {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: 44px 52px;
+  color: #d7efe4;
+  background:
+    radial-gradient(600px 400px at 100% 0%, rgba(14, 165, 233, 0.35), transparent 65%),
+    radial-gradient(600px 500px at 0% 100%, rgba(16, 185, 129, 0.35), transparent 65%),
+    linear-gradient(150deg, #04251a 0%, #0a3a2a 45%, #0b5a49 80%, #0c6f8f 100%);
+}
+
+/* Trama a puntini e grande foglia stilizzata in trasparenza */
+.pubblica-marchio::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  pointer-events: none;
+}
+
+.pubblica-marchio::after {
+  content: '';
+  position: absolute;
+  right: -140px;
+  bottom: -160px;
+  width: 520px;
+  height: 520px;
+  border-radius: 0 100% 0 100%;
+  border: 1px solid rgba(110, 231, 183, 0.18);
+  background:
+    linear-gradient(135deg, transparent 49.6%, rgba(110, 231, 183, 0.18) 49.8%, rgba(110, 231, 183, 0.18) 50.2%, transparent 50.4%),
+    linear-gradient(160deg, rgba(16, 185, 129, 0.18), rgba(14, 165, 233, 0.06));
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+.pubblica-marchio > * {
+  position: relative;
+  z-index: 1;
+}
+
+.pubblica-messaggio h1 {
+  margin: 0 0 14px;
+  font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.pubblica-messaggio h1 span {
+  background: linear-gradient(90deg, var(--menta-300), var(--azzurro-300));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pubblica-messaggio p {
+  max-width: 440px;
+  font-size: 1.02rem;
+  color: rgba(215, 239, 228, 0.8);
+}
+
+.pubblica-punti {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+  max-width: 440px;
+}
+
+.pubblica-punti li {
+  display: flex;
+  gap: 14px;
+}
+
+.pubblica-punti li > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--menta-300);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.pubblica-punti strong {
+  color: #ffffff;
+  font-size: 0.95rem;
+}
+
+.pubblica-punti p {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: rgba(215, 239, 228, 0.7);
+}
+
+/* Anteprima di dati che galleggia */
+.pubblica-anteprima {
+  position: relative;
+  height: 130px;
+  max-width: 440px;
+}
+
+.anteprima-carta {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  color: var(--testo);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.45);
+}
+
+.anteprima-carta.a1 {
+  left: 0;
+  top: 0;
+  animation: fluttua 6s ease-in-out infinite;
+}
+
+.anteprima-carta.a2 {
+  left: 190px;
+  top: 64px;
+  animation: fluttua 6s ease-in-out -3s infinite;
+}
+
+@keyframes fluttua {
+  50% { transform: translateY(-8px); }
+}
+
+.anteprima-carta small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--testo-3);
+}
+
+.anteprima-carta strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.anteprima-icona {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--smeraldo-700);
+  background: var(--menta-50);
+}
+
+.anteprima-icona.azz {
+  color: var(--azzurro-700);
+  background: var(--azzurro-50);
+}
+
+.anteprima-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #047857;
+  background: var(--ok-chiaro);
+}
+
+.pubblica-piede {
+  margin-top: auto;
+  font-size: 0.75rem;
+  color: rgba(215, 239, 228, 0.5);
+}
+
+/* ----- Lato del modulo ----- */
+.pubblica-modulo {
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+}
+
+.pubblica-scheda {
+  width: 100%;
+  max-width: 420px;
+  animation: pagina-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.pubblica-scheda h2 {
+  margin: 0 0 6px;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.pubblica-scheda .sottotitolo {
+  margin: 0 0 28px;
+  color: var(--testo-2);
+}
+
+.modulo-login {
+  display: grid;
+  gap: 16px;
+}
+
+.modulo-login button[type='submit'] {
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px 18px;
+  font-size: 0.95rem;
+}
+
+.pubblica-cambio {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--linea);
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--testo-2);
+}
+
+.pubblica-sicuro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 18px;
+  font-size: 0.76rem;
+  color: var(--testo-3);
+}
+
+.pubblica-sicuro svg {
+  color: var(--smeraldo-600);
+}
+
+/* Logo sopra il modulo: solo quando il pannello di sinistra è nascosto */
+.pubblica-logo-mobile {
+  display: none;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 960px) {
+  .pubblica {
+    grid-template-columns: 1fr;
+  }
+
+  .pubblica-marchio {
+    display: none;
+  }
+
+  .pubblica-logo-mobile {
+    display: block;
+  }
+}
+
+/* Indicatore di forza della password */
+.forza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--testo-3);
+}
+
+.forza-barre {
+  display: flex;
+  gap: 4px;
+}
+
+.forza-barre span {
+  width: 34px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--linea);
+  transition: background 0.3s;
+}
+
+.forza-1 .piena { background: var(--attenzione); }
+.forza-2 .piena { background: var(--smeraldo-500); }
+.forza-3 .piena,
+.forza-4 .piena { background: linear-gradient(90deg, var(--smeraldo-500), var(--azzurro-500)); }
+.forza-0 { color: #b91c1c; }
+
+/* ---------- Pagine dei link via email (conferma, reset password) ---------- */
+
+/* Tondo con l'icona dell'esito sopra il titolo */
+.esito-icona {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 18px;
+  color: #fff;
+  background: var(--gradiente-azione);
+  border-radius: 18px;
+  box-shadow: 0 10px 24px -10px rgba(16, 163, 127, 0.6);
+}
+
+.esito-icona.azzurro {
+  background: linear-gradient(135deg, var(--azzurro-600, #0284c7), var(--acqua, #06b6d4));
+  box-shadow: 0 10px 24px -10px rgba(14, 165, 233, 0.6);
+}
+
+.esito-icona.errore {
+  background: linear-gradient(135deg, #dc2626, #f97316);
+  box-shadow: 0 10px 24px -10px rgba(220, 38, 38, 0.5);
+}
+
+/* Link che sembra il bottone principale (es. "Accedi" dopo la conferma) */
+.bottone-link {
+  display: block;
+  width: 100%;
+  padding: 13px 18px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: var(--gradiente-azione);
+  border-radius: 12px;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bottone-link:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ombra-2);
+  color: #fff;
+}
+
+/* "Password" a sinistra, "Password dimenticata?" a destra */
+.etichetta-riga {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.link-piccolo {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* "Rimanda l'email" sotto il modulo: un po' staccato */
+.pubblica-scheda > .modulo-login + .modulo-login,
+.pubblica-scheda > .messaggio-ok {
+  margin-top: 14px;
+}

@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Segreti (password, chiavi): mai su GitHub ###
+.env
+
+### Prove e file di Test locali ###
+/prove

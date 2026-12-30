@@ -1,0 +1,226 @@
+/* Grafico dello storico (il pannello bianco viene da .pannello in index.css) */
+
+.grafico-testa {
+  flex-wrap: wrap;
+}
+
+/* Controllo segmentato dei periodi */
+.segmentato {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--superficie-2);
+  border: 1px solid var(--linea);
+}
+
+.segmentato button[type='button'] {
+  padding: 6px 13px;
+  font-size: 0.8rem;
+  color: var(--testo-2);
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+.segmentato button[type='button']:hover:not(:disabled) {
+  color: var(--testo);
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
+.segmentato button[type='button'].scelto {
+  color: var(--bosco-800);
+  background: var(--superficie);
+  box-shadow: var(--ombra-1);
+}
+
+/* Schede dei parametri: linguette sottolineate */
+.grafico-schede {
+  display: flex;
+  gap: 4px;
+  margin: -4px 0 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--linea);
+  scrollbar-width: none;
+}
+
+.grafico-schede button[type='button'] {
+  position: relative;
+  flex: none;              /* le linguette non si stringono: se non ci stanno, la fila scorre di lato */
+  white-space: nowrap;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--testo-3);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.grafico-schede button[type='button']:hover:not(:disabled) {
+  color: var(--testo);
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
+.grafico-schede button[type='button'].scelto {
+  color: var(--bosco-800);
+}
+
+.grafico-schede button[type='button'].scelto::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, var(--smeraldo-500), var(--azzurro-500));
+}
+
+.grafico-vuoto {
+  display: grid;
+  place-items: center;
+  height: 220px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  color: var(--testo-3);
+  background: repeating-linear-gradient(135deg, var(--superficie-2) 0 12px, #f1f5f3 12px 24px);
+}
+
+.grafico-storico .recharts-legend-item-text {
+  color: var(--testo-2) !important;
+}
+
+/* Periodi + "Scarica CSV" sulla stessa riga (sul telefono vanno a capo) */
+.grafico-comandi {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Periodo non incluso nel piano: sbiadito, divieto al posto della manina */
+.segmentato button[type='button'].bloccato {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Piccola etichetta "PRO" accanto al periodo bloccato */
+.etichetta-pro {
+  padding: 1px 6px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--gradiente-marchio);
+  border-radius: 999px;
+}
+
+/* l'avviso "il grafico a 30 giorni è incluso nel piano Pro", compare dopo un tocco sul bottone bloccato */
+.grafico-avviso-pro {
+  margin: 0 0 12px;
+}
+
+/* la frase sotto le schede che spiega come leggere il grafico (pioggia, conducibilità) */
+.grafico-spiegazione {
+  margin: -6px 0 10px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--testo-3);
+}
+
+/* per la pioggia, i tre riquadri del riepilogo (totale, giorni o ore di pioggia, ora più forte) */
+.pioggia-riepilogo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.pioggia-riepilogo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  min-width: 0;
+}
+.pioggia-riepilogo span {
+  font-size: 0.78rem;
+  color: var(--testo-3);
+}
+.pioggia-riepilogo strong {
+  font-size: 1.15rem;
+  color: #075985;
+}
+.pioggia-riepilogo small {
+  font-size: 0.75rem;
+  color: var(--testo-3);
+}
+.pioggia-nessuna {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: var(--testo-3);
+}
+
+/* per la pioggia, la legenda dei colori della forza */
+.pioggia-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--testo-3);
+}
+.pioggia-legenda li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pioggia-legenda b {
+  color: var(--testo);
+}
+.pioggia-pallino {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* per la pioggia, il riquadro che compare quando si tocca una barra */
+.tooltip-pioggia {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 240px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e9e5;
+  background: #ffffff;
+  box-shadow: 0 10px 30px -10px rgba(15, 31, 24, 0.25);
+  font-size: 13px;
+}
+.tooltip-avviso {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 12px;
+}
+
+/* sul telefono i tre riquadri vanno uno sotto l'altro */
+@media (max-width: 520px) {
+  .pioggia-riepilogo {
+    grid-template-columns: 1fr;
+  }
+}
